@@ -19,11 +19,16 @@ COLUMNS = {
 }
 
 
+# Average odds collected a few days before the match. Blank if a file lacks them.
+EARLY_ODDS = {"AvgH": "early_h", "AvgD": "early_d", "AvgA": "early_a"}
+
+
 def load_matches(league="E0", seasons=SEASONS):
     frames = []
     for season in seasons:
         df = pd.read_csv(URL.format(season=season, league=league), encoding="utf-8-sig")
-        df = df[list(COLUMNS)].rename(columns=COLUMNS)
+        early = df.reindex(columns=list(EARLY_ODDS))
+        df = df[list(COLUMNS)].join(early).rename(columns={**COLUMNS, **EARLY_ODDS})
         df["season"] = season
         frames.append(df)
     matches = pd.concat(frames, ignore_index=True)

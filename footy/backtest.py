@@ -42,14 +42,14 @@ def walk_forward(matches, first_season=FIRST_SEASON, **settings):
     return pd.concat(rows), np.array(model_probs), np.array(baseline_probs)
 
 
-def bookmaker_probabilities(matches):
+def bookmaker_probabilities(matches, columns=ODDS):
     """Turn decimal odds into probabilities; NaN where any odds are missing.
 
     Odds of 2.00 imply a 1/2 chance. The three implied chances add up to a bit
     more than 1, and the extra is the bookmaker's margin. Dividing by the total
     removes it.
     """
-    odds = matches[ODDS].apply(pd.to_numeric, errors="coerce").to_numpy(dtype=float)
+    odds = matches[columns].apply(pd.to_numeric, errors="coerce").to_numpy(dtype=float)
     usable = np.all(np.isfinite(odds) & (odds > 1), axis=1)
     implied = 1 / np.where(usable[:, None], odds, np.nan)
     return implied / implied.sum(axis=1, keepdims=True)
