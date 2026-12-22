@@ -1,0 +1,355 @@
+{
+  "kind": "historical_example",
+  "generated_at": "2026-12-22T12:00:00Z",
+  "match": {
+    "competition": "La Liga",
+    "season": "2024/25",
+    "date": "2025-05-11",
+    "home": "Barcelona",
+    "away": "Real Madrid"
+  },
+  "data_through": "2025-05-10",
+  "prediction": {
+    "probs": {
+      "home": 0.5,
+      "draw": 0.23,
+      "away": 0.27
+    },
+    "expected_goals": {
+      "home": 1.9,
+      "away": 1.3
+    },
+    "likely_score": {
+      "home": 1,
+      "away": 1,
+      "prob": 0.1
+    }
+  },
+  "head_to_head": [
+    {
+      "date": "2024-10-26",
+      "home": "Real Madrid",
+      "away": "Barcelona",
+      "home_goals": 0,
+      "away_goals": 4,
+      "home_formation": "4-4-2",
+      "away_formation": "4-2-3-1"
+    }
+  ],
+  "teams": [
+    {
+      "name": "Barcelona",
+      "side": "home",
+      "matches_used": 10,
+      "record": {
+        "won": 7,
+        "drawn": 2,
+        "lost": 1,
+        "goals_for": 24,
+        "goals_against": 11
+      },
+      "formations": [
+        {
+          "formation": "4-3-3",
+          "matches": 8,
+          "goals_for": 20,
+          "goals_against": 8
+        }
+      ],
+      "rotation": {
+        "average_changes": 2.4,
+        "most_used": [
+          {
+            "player": "Sample Player",
+            "starts": 10
+          }
+        ]
+      },
+      "predicted_lineup": {
+        "formation": "4-3-3",
+        "players": [
+          {
+            "name": "Sample 1",
+            "position": "G",
+            "starts": 8
+          },
+          {
+            "name": "Sample 2",
+            "position": "D",
+            "starts": 8
+          },
+          {
+            "name": "Sample 3",
+            "position": "D",
+            "starts": 8
+          },
+          {
+            "name": "Sample 4",
+            "position": "D",
+            "starts": 8
+          },
+          {
+            "name": "Sample 5",
+            "position": "D",
+            "starts": 8
+          },
+          {
+            "name": "Sample 6",
+            "position": "M",
+            "starts": 8
+          },
+          {
+            "name": "Sample 7",
+            "position": "M",
+            "starts": 8
+          },
+          {
+            "name": "Sample 8",
+            "position": "M",
+            "starts": 8
+          },
+          {
+            "name": "Sample 9",
+            "position": "F",
+            "starts": 8
+          },
+          {
+            "name": "Sample 10",
+            "position": "F",
+            "starts": 8
+          },
+          {
+            "name": "Sample 11",
+            "position": "F",
+            "starts": 8
+          }
+        ],
+        "actual": {
+          "formation": "4-2-3-1",
+          "players": [
+            "Sample 1",
+            "Sample 2",
+            "Sample 3",
+            "Sample 4",
+            "Sample 5",
+            "Sample 6",
+            "Sample 7",
+            "Sample 8",
+            "Sample 9",
+            "Other A",
+            "Other B"
+          ]
+        },
+        "correct": 9,
+        "same_as_last_correct": 8
+      },
+      "substitutions": {
+        "first_change_minute": 61,
+        "by_state": [
+          {
+            "state": "losing",
+            "matches": 3,
+            "substitutions": 9,
+            "first_change_minute": 55,
+            "goals_for_after": 2,
+            "goals_against_after": 1,
+            "minutes_after": 101
+          }
+        ],
+        "common": [
+          {
+            "off": "Sample 9",
+            "on": "Other A",
+            "times": 4
+          }
+        ]
+      },
+      "goals_by_period": [
+        {
+          "period": "0-15",
+          "goals_for": 3,
+          "goals_against": 1
+        }
+      ],
+      "insights": [
+        {
+          "kind": "weakness",
+          "condition": null,
+          "text": "Made-up example text.",
+          "evidence": "5 of 11 goals conceded after minute 60",
+          "sample": 10
+        },
+        {
+          "kind": "tweak",
+          "condition": "Losing after 60 minutes",
+          "text": "Made-up example text.",
+          "evidence": "2 goals in 101 minutes",
+          "sample": 3
+        }
+      ]
+    },
+    {
+      "name": "Real Madrid",
+      "side": "away",
+      "matches_used": 10,
+      "record": {
+        "won": 7,
+        "drawn": 2,
+        "lost": 1,
+        "goals_for": 24,
+        "goals_against": 11
+      },
+      "formations": [
+        {
+          "formation": "4-3-3",
+          "matches": 8,
+          "goals_for": 20,
+          "goals_against": 8
+        }
+      ],
+      "rotation": {
+        "average_changes": 2.4,
+        "most_used": [
+          {
+            "player": "Sample Player",
+            "starts": 10
+          }
+        ]
+      },
+      "predicted_lineup": {
+        "formation": "4-3-3",
+        "players": [
+          {
+            "name": "Sample 1",
+            "position": "G",
+            "starts": 8
+          },
+          {
+            "name": "Sample 2",
+            "position": "D",
+            "starts": 8
+          },
+          {
+            "name": "Sample 3",
+            "position": "D",
+            "starts": 8
+          },
+          {
+            "name": "Sample 4",
+            "position": "D",
+            "starts": 8
+          },
+          {
+            "name": "Sample 5",
+            "position": "D",
+            "starts": 8
+          },
+          {
+            "name": "Sample 6",
+            "position": "M",
+            "starts": 8
+          },
+          {
+            "name": "Sample 7",
+            "position": "M",
+            "starts": 8
+          },
+          {
+            "name": "Sample 8",
+            "position": "M",
+            "starts": 8
+          },
+          {
+            "name": "Sample 9",
+            "position": "F",
+            "starts": 8
+          },
+          {
+            "name": "Sample 10",
+            "position": "F",
+            "starts": 8
+          },
+          {
+            "name": "Sample 11",
+            "position": "F",
+            "starts": 8
+          }
+        ],
+        "actual": {
+          "formation": "4-2-3-1",
+          "players": [
+            "Sample 1",
+            "Sample 2",
+            "Sample 3",
+            "Sample 4",
+            "Sample 5",
+            "Sample 6",
+            "Sample 7",
+            "Sample 8",
+            "Sample 9",
+            "Other A",
+            "Other B"
+          ]
+        },
+        "correct": 9,
+        "same_as_last_correct": 8
+      },
+      "substitutions": {
+        "first_change_minute": 61,
+        "by_state": [
+          {
+            "state": "losing",
+            "matches": 3,
+            "substitutions": 9,
+            "first_change_minute": 55,
+            "goals_for_after": 2,
+            "goals_against_after": 1,
+            "minutes_after": 101
+          }
+        ],
+        "common": [
+          {
+            "off": "Sample 9",
+            "on": "Other A",
+            "times": 4
+          }
+        ]
+      },
+      "goals_by_period": [
+        {
+          "period": "0-15",
+          "goals_for": 3,
+          "goals_against": 1
+        }
+      ],
+      "insights": [
+        {
+          "kind": "weakness",
+          "condition": null,
+          "text": "Made-up example text.",
+          "evidence": "5 of 11 goals conceded after minute 60",
+          "sample": 10
+        },
+        {
+          "kind": "tweak",
+          "condition": "Losing after 60 minutes",
+          "text": "Made-up example text.",
+          "evidence": "2 goals in 101 minutes",
+          "sample": 3
+        }
+      ]
+    }
+  ],
+  "lineup_test": {
+    "team_matches": 20,
+    "model_correct": 8.9,
+    "same_as_last_correct": 8.6
+  },
+  "actual": {
+    "home_goals": 4,
+    "away_goals": 3
+  },
+  "notes": [
+    "Made-up sample data."
+  ]
+}

@@ -19,11 +19,12 @@ Build options:
 - `--today 2026-12-22` uses only results from before that date (default: today, UTC)
 - `--days 14` sets how many days of fixtures to list
 - `--out FILE` writes somewhere else
+- `--record` saves predictions 1–3 days ahead to the ledger (off by default)
+- `--ledger PATH` sets the ledger CSV path (default: `ledger/predictions.csv`)
 
-If a source can't be read, the build prints one line, exits with an error and
-leaves the previous file as it was. To work offline, set `FOOTY_RESULTS_URL` to
-a path such as `/my/folder/{season}_{league}.csv`, and `FOOTY_FIXTURES_URL` to
-one such as `/my/folder/{season}_{file}.json`.
+If a source or existing ledger can't be read or is damaged, the build prints one line, exits with an error and leaves existing files as they were. To work offline, set `FOOTY_RESULTS_URL` to a path such as `/my/folder/{season}_{league}.csv`, and `FOOTY_FIXTURES_URL` to one such as `/my/folder/{season}_{file}.json`.
+
+See `docs/match-report.md` for an example match report, and `footy/mcp_server.py` for connecting AI assistants.
 
 Tests:
 
@@ -62,6 +63,42 @@ The code is in `footy/model.py`.
 6. **Everything shown comes from the same grid.** Home win, draw and away win are
    sums over parts of it. Expected goals are its averages, and the likeliest
    score is its largest cell.
+
+## Form and head-to-heads
+
+Each fixture in the output includes both teams' recent league matches across
+seasons and their latest head-to-head meetings (`footy/form.py`). These are for
+display only: the model does not feed them in as separate numbers, because its
+time decay already weights every past result smoothly by age.
+
+## The prediction ledger
+
+A backtest shows how the model would have done in the past, whereas the ledger
+(`footy/ledger.py`, saved to `ledger/predictions.csv`) proves what the model
+actually predicted before kickoff. When `--record` is passed, fixtures 1 to 3
+days ahead are appended to the CSV and later scored against real results in
+each league's `track_record`.
+
+The **first prediction wins**: existing rows are never edited, reordered or
+deleted, and their bytes stay untouched on disk. The git history,
+where each day's new rows are committed, is the evidence that forecasts were not
+changed after the result came in. Without `--record`,
+the ledger is read for scoring only and never written.
+
+## Daily GitHub workflow
+
+`.github/workflows/daily.yml` runs the tests, builds `site/data/predictions.json`
+with `--record`, commits `ledger/predictions.csv` when new predictions are
+added, and deploys `site/` to GitHub Pages every day at 06:17 UTC. To turn it on:
+
+1. Create a GitHub repository and push this project.
+2. In **Settings > Pages > Source**, choose **GitHub Actions**.
+3. Open the **Actions** tab and run the **Daily predictions** workflow once by
+   hand (`workflow_dispatch`) to publish right away.
+
+The example match report is not published this way: it needs the downloaded
+API-Football data, which stays on your computer. On the public site its page
+says the report has not been built yet, and the main page hides its link.
 
 ## How the backtest avoids using the future
 
@@ -138,3 +175,22 @@ great deal of betting money. Don't use this model to bet.
   old date for a while.
 - Method: M. Dixon and S. Coles, "Modelling Association Football Scores and
   Inefficiencies in the Football Betting Market", *Applied Statistics*, 1997.
+
+## Previews of upcoming matches
+
+```
+python3 -m footy.collect_current   # this season's lineups, about 40 matches a day
+python3 -m footy.build             # score predictions
+python3 -m footy.preview           # lineups and tactics for each fixture
+```
+
+Lineups come from [Highlightly](https://highlightly.net/)'s free plan (100
+requests a day; save the key as `HIGHLIGHTLY_KEY` in `~/.config/matchday/env`).
+`footy/highlightly.py` translates its answers so that past reports and previews
+share the same counting code. A fixture gets a preview once both teams have at
+least 3 downloaded matches. The previews have no expected-goals insights, because
+that would cost a third request per match.
+
+The daily GitHub workflow does all three steps if the repository has a secret
+called `HIGHLIGHTLY_KEY` (**Settings > Secrets and variables > Actions**). Both
+places share the same 100 requests a day, so don't also run the collector at home.
