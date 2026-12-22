@@ -1,4 +1,5 @@
 """Tests for footy.fixtures."""
+import http.client
 import json
 
 import pandas as pd
@@ -317,7 +318,9 @@ def test_api_times_are_local_and_only_unplayed_matches_count(monkeypatch):
     assert list(frame["time"]) == [None, "00:30"]
 
 
-def test_openfootball_is_used_when_the_api_fails(monkeypatch, capsys):
-    fixtures = _use_api(monkeypatch, OSError("offline"))
+@pytest.mark.parametrize("problem", [
+    OSError("offline"), http.client.IncompleteRead(b""), [_api_match("TIMED", None)]])
+def test_openfootball_is_used_when_the_api_fails(monkeypatch, capsys, problem):
+    fixtures = _use_api(monkeypatch, problem)
     assert list(fixtures.load_fixtures("SP1")["home"]) == ["Barcelona"]
     assert "using openfootball" in capsys.readouterr().err

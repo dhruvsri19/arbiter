@@ -167,7 +167,7 @@ def load_fixtures(league: str, season: str = "2627") -> pd.DataFrame:
     if key:
         try:
             return _as_frame(_rows_from_api(league, season, key))
-        except (OSError, ValueError, KeyError, TypeError) as error:
+        except Exception as error:  # networks and parsers fail in many ways
             print(f"warning: football-data.org fixtures failed for {league} "
                   f"({type(error).__name__}: {error}); using openfootball", file=sys.stderr)
     return _as_frame(_rows_from_openfootball(league, season))

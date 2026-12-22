@@ -178,6 +178,12 @@ function renderFixtureItem(fixture) {
 
   item.append(head, bar, stats);
 
+  if (Array.isArray(fixture.no_domestic_results) && fixture.no_domestic_results.length > 0) {
+    item.append(
+      el("p", "meta", `Less certain: we have no domestic results for ${fixture.no_domestic_results.join(" or ")}.`)
+    );
+  }
+
   const previewId = state.previewIds.get(
     [fixture.date, fixture.home, fixture.away].join("|")
   );
@@ -214,7 +220,7 @@ function renderFixturesSection(league) {
   const note = el(
     "p",
     "section-note",
-    "Kickoff times are local to the venue. Dates without a kickoff time are provisional and may change. The likeliest exact score can differ from the likeliest match result."
+    `${league.code === "CL" ? "Kickoff times are Central European Time." : "Kickoff times are local to the venue."} Dates without a kickoff time are provisional and may change. The likeliest exact score can differ from the likeliest match result.`
   );
   section.append(note);
 
@@ -388,19 +394,23 @@ function renderBacktestSection(league) {
   const tbody = el("tbody");
   tbody.append(
     renderAccuracyRow("Model", bt.model),
-    renderAccuracyRow("Bookmakers", bt.bookmaker),
+    ...(bt.bookmaker ? [renderAccuracyRow("Bookmakers", bt.bookmaker)] : []),
     renderAccuracyRow("Simple baseline", bt.baseline)
   );
 
   table.append(thead, tbody);
   section.append(renderTableWrap(table, "Backtest accuracy comparison"));
 
-  const vsBookmaker = compareBrier(bt.model.brier, bt.bookmaker.brier);
   const vsBaseline = compareBrier(bt.model.brier, bt.baseline.brier);
   const summary = el(
     "p",
     "brier-summary",
-    `On Brier score, the model (${bt.model.brier.toFixed(3)}) is ${vsBookmaker} the bookmakers (${bt.bookmaker.brier.toFixed(3)}) and ${vsBaseline} the simple baseline (${bt.baseline.brier.toFixed(3)}).`
+    `On Brier score, the model (${bt.model.brier.toFixed(3)}) is ` +
+      (bt.bookmaker
+        ? `${compareBrier(bt.model.brier, bt.bookmaker.brier)} the bookmakers (${bt.bookmaker.brier.toFixed(3)}) and `
+        : "") +
+      `${vsBaseline} the simple baseline (${bt.baseline.brier.toFixed(3)}).` +
+      (bt.bookmaker ? "" : " We have no free bookmaker odds to compare with here.")
   );
 
   const explanation = el(

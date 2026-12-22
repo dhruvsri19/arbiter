@@ -49,14 +49,24 @@ jobs:
           fi
 
       # Lineups are an extra: if any of these steps fail, the site still updates.
-      # Raw answers live only in the private Actions cache, never in the repo.
+      # Raw answers never go in the repo. They are kept between runs in the Actions
+      # cache, which others may be able to read on a public repo, so it is encrypted.
       - name: Restore downloaded lineups
         uses: actions/cache/restore@v4
         continue-on-error: true
         with:
-          path: api_cache/highlightly
-          key: highlightly-${{ github.run_id }}
-          restore-keys: highlightly-
+          path: lineups.enc
+          key: lineups-encrypted-${{ github.run_id }}
+          restore-keys: lineups-encrypted-
+
+      - name: Decrypt downloaded lineups
+        if: ${{ hashFiles('lineups.enc') != '' }}
+        continue-on-error: true
+        env:
+          HIGHLIGHTLY_KEY: ${{ secrets.HIGHLIGHTLY_KEY }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:HIGHLIGHTLY_KEY -in lineups.enc -out "$RUNNER_TEMP/lineups.tgz"
+          tar -xzf "$RUNNER_TEMP/lineups.tgz"
 
       - name: Download new lineups
         continue-on-error: true
@@ -69,13 +79,25 @@ jobs:
             echo "No HIGHLIGHTLY_KEY secret, so no lineup previews."
           fi
 
-      - name: Save downloaded lineups
+      - name: Encrypt downloaded lineups
+        id: encrypt
         if: ${{ hashFiles('api_cache/highlightly/**') != '' }}
+        continue-on-error: true
+        env:
+          HIGHLIGHTLY_KEY: ${{ secrets.HIGHLIGHTLY_KEY }}
+        run: |
+          rm -f lineups.enc
+          test -n "$HIGHLIGHTLY_KEY"
+          tar -czf "$RUNNER_TEMP/lineups.tgz" api_cache/highlightly
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:HIGHLIGHTLY_KEY -in "$RUNNER_TEMP/lineups.tgz" -out lineups.enc
+
+      - name: Save downloaded lineups
+        if: ${{ steps.encrypt.outcome == 'success' }}
         uses: actions/cache/save@v4
         continue-on-error: true
         with:
-          path: api_cache/highlightly
-          key: highlightly-${{ github.run_id }}
+          path: lineups.enc
+          key: lineups-encrypted-${{ github.run_id }}
 
       - name: Build lineup previews
         continue-on-error: true

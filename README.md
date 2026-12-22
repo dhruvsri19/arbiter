@@ -1,8 +1,9 @@
 # Football predictions
 
-Win, draw and loss chances for upcoming Premier League and La Liga matches,
-from a Dixon-Coles goals model. A backtest compares the model with the
-bookmakers, and a small website shows both.
+Win, draw and loss chances for upcoming Premier League, La Liga and Champions
+League matches, from a Dixon-Coles goals model. Backtests compare it with the
+bookmakers, or with a simple baseline where there are no free odds, and a small
+website shows both.
 
 ## Run it
 
@@ -182,6 +183,19 @@ With a free [football-data.org](https://www.football-data.org/) key, saved as
 `FOOTBALL_DATA_KEY` in `~/.config/matchday/env` and as a repository secret,
 fixtures get up-to-date days and kickoff times. Without it, or if it fails, they
 come from openfootball, where some days are provisional.
+
+## Champions League
+
+`footy/europe.py` fits one model to 15 domestic leagues and the Champions League
+together. Each team's strength is its league's strength plus how it compares
+within that league; matches between leagues show how strong each league is. On
+486 matches since September 2024 its log loss was 0.921, against 1.012 for a
+baseline that always gives the usual home/draw/away shares. `python3 -m
+footy.europe` repeats the test. There are no free bookmaker odds to compare with.
+
+Teams without free domestic results (such as Shakhtar and Slavia Prague) are
+judged on their European matches only, and the site says so. It needs the
+football-data.org key (see "Fixture dates"); without it, the site shows just the two leagues.
 
 ## Previews of upcoming matches
 

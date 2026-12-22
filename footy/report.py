@@ -33,7 +33,9 @@ HEAD_TO_HEADS = 5
 WEAK_SAMPLE = 5              # fewer matches than this must be called weak evidence
 MIN_GOALS = 6                # shares of fewer goals than this mean little
 BIG_HALF_SHARE = 0.6         # this share of goals in one half is lopsided
-FEW_LATE_GOALS = 0.25        # at most this share conceded after minute 60
+# With goals spread evenly, a third come after minute 60. This few happens by
+# chance about once in ten.
+FEW_LATE_GOALS, MIN_CONCEDED = 0.1, 10
 MANY_XG = 1.8                # expected goals per match: a lot created...
 FEW_XG = 1.0                 # ...and little allowed
 LEAKY_XG = 1.3               # allowed per match: a defence giving up chances
@@ -125,7 +127,7 @@ def comes_back(facts):
 def strengths(us):
     found = []
     if has_chance_data(us) and us["xg_for"] >= us["many_xg"]:
-        text = ("They control the chances at both ends: plenty created, very little allowed."
+        text = ("They control the chances at both ends: plenty created, not much allowed."
                 if us["xg_against"] <= us["few_xg"] else
                 "They make enough good chances to trouble anyone, whatever the final scores say.")
         found.append(insight(
@@ -263,10 +265,10 @@ def tweaks(us, them, meetings):
             "tweak", f"Go to the bench early, around minute {behind['first_change_minute']}, and keep attacking. "
                      "Matches have turned after changes made from behind, though the changes may not be the reason.",
             after_changes(behind), behind["matches"], "Losing around the hour"))
-    elif (them["goals_against"] >= MIN_GOALS
+    elif (them["goals_against"] >= MIN_CONCEDED
           and them["against_after_60"] <= FEW_LATE_GOALS * them["goals_against"]):
         found.append(insight(
-            "tweak", f"Make attacking changes before the hour instead of saving them for a late push. {them['name']} rarely concede late.",
+            "tweak", f"Make attacking changes before the hour instead of saving them for a late push. {them['name']} have conceded few of their goals late.",
             f"{them['name']} conceded {them['against_after_60']} of {them['goals_against']} goals after minute 60 "
             f"and {them['against_after_75']} after minute 75", them["matches"], "Losing early in the second half"))
     late = sum(decided_late(match) for match in meetings)

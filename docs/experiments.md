@@ -107,3 +107,23 @@ The code for both is on the branch `experiment/xg`.
 ![StatsBomb](https://raw.githubusercontent.com/hudl/open-data/master/img/SB%20-%20Icon%20Lockup%20-%20Colour%20positive.png)
 
 Data for experiments 3 and 4: [StatsBomb Open Data](https://github.com/statsbomb/open-data).
+
+## 5. Champions League: one model across leagues (adopted)
+
+Rule set beforehand: publish only if it clearly beats a simple baseline (the
+usual shares of home wins, draws and away wins so far). Each match was predicted
+from earlier days only, September 2024 to December 2026, 486 matches.
+
+| | Log loss | Brier | Right result |
+|---|---|---|---|
+| Model | 0.921 | 0.539 | 59% |
+| Same, without league strengths | 0.944 | 0.557 | 56% |
+| Baseline | 1.012 | 0.612 | 50% |
+
+Gain over the baseline: 0.091 (95% range 0.047 to 0.133), and positive in each of
+the three seasons, though for 2024/25 alone the range (-0.006 to 0.161) includes zero. League strengths gained 0.023, but the range (-0.013 to 0.059)
+includes zero, so that part is likely, not proven.
+
+Limits: the baseline is easy to beat, and there are no free odds for a harder
+comparison. The prior strengths were set by judgement and not tuned.
+Finals are at a neutral ground, so the home advantage is split between both teams.
