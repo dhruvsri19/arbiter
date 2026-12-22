@@ -1,9 +1,11 @@
 import {
   el,
   renderCommandMessage,
-  renderPredictionStats,
-  renderProbBar,
+  renderOutcomes,
   renderTableWrap,
+  renderVersus,
+  teamBadge,
+  teamLabel,
 } from "./dom.js";
 import {
   compareLineupTest,
@@ -14,22 +16,116 @@ import {
   groupPlayersByPosition,
 } from "./format.js";
 
+const COMPETITION_CODES = {
+  "Premier League": "E0",
+  "La Liga": "SP1",
+  "Champions League": "CL",
+};
+
 const appEl = document.getElementById("app");
-const titleEl = document.getElementById("report-title");
-const subtitleEl = document.getElementById("report-subtitle");
 const updatedAtEl = document.getElementById("updated-at");
 
 const matchId = new URLSearchParams(window.location.search).get("match");
+let cleanupScrollSpy = null;
+
+function isNum(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function numText(value, format = String) {
+  if (!isNum(value)) {
+    return "\u2014";
+  }
+  return typeof format === "number" ? value.toFixed(format) : format(value);
+}
+
+function matchCount(n, adjective = "") {
+  const unit = n === 1 ? "match" : "matches";
+  return `${n} ${adjective ? `${adjective} ` : ""}${unit}`;
+}
+
+/** " (3 times)", or nothing when the count is unknown. */
+function countNote(n, unit) {
+  return isNum(n) ? ` (${n} ${unit}${n === 1 ? "" : "s"})` : "";
+}
+
+function safeFormatDate(isoDate) {
+  if (typeof isoDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    return formatDate(isoDate);
+  }
+  return typeof isoDate === "string" && isoDate ? isoDate : "";
+}
+
+function safeFormatShortDate(isoDate) {
+  if (typeof isoDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    return formatShortDate(isoDate);
+  }
+  return typeof isoDate === "string" && isoDate ? isoDate : "\u2014";
+}
+
+function formatPercent(value) {
+  return numText(value, (v) => `${Math.round(v * 100)}%`);
+}
+
+function formatMeasure(value, unit) {
+  return numText(value, (v) =>
+    unit === "percent" ? `${Math.round(v * 100)}%` : v.toFixed(1)
+  );
+}
+
+function resolveCompetitionCode(competitionName, id) {
+  if (competitionName && Object.hasOwn(COMPETITION_CODES, competitionName)) {
+    return COMPETITION_CODES[competitionName];
+  }
+  if (typeof id === "string") {
+    const prefix = id.split("_")[0];
+    if (Object.values(COMPETITION_CODES).includes(prefix)) {
+      return prefix;
+    }
+  }
+  return null;
+}
+
+function setActiveCompetition(code) {
+  const tabs = document.querySelectorAll(".topbar nav.tabs a.tab[data-code]");
+  for (const tab of tabs) {
+    if (code && tab.dataset.code === code) {
+      tab.setAttribute("aria-current", "true");
+    } else {
+      tab.removeAttribute("aria-current");
+    }
+  }
+}
+
+function buildBackLink(code) {
+  const link = el("a", "back", "All predictions");
+  link.href = code ? `index.html#${code}` : "index.html";
+  return link;
+}
+
+function renderStatusState(node, compCode = null) {
+  cleanupScrollSpy?.();
+  cleanupScrollSpy = null;
+  setActiveCompetition(compCode);
+  const title = matchId ? "Match preview" : "Example match report";
+  document.title = `${title} \u2013 Matchday Model`;
+  appEl.replaceChildren(buildBackLink(compCode), el("h1", "page-title", title), node);
+}
 
 function renderUnknownMatch() {
-  titleEl.textContent = "Match preview";
-  appEl.replaceChildren(
-    el("p", "status", "There is no preview for this match. It may have been played already, or its lineup data has not been collected yet.")
+  const compCode = resolveCompetitionCode(null, matchId);
+  renderStatusState(
+    el(
+      "p",
+      "status",
+      "There is no preview for this match. It may have been played already, or its lineup data has not been collected yet."
+    ),
+    compCode
   );
 }
 
 function renderMissingFile() {
-  appEl.replaceChildren(
+  renderStatusState(
     renderCommandMessage(
       "The example report has not been built yet. Run ",
       "python3 -m footy.report",
@@ -39,7 +135,7 @@ function renderMissingFile() {
 }
 
 function renderBrokenFile() {
-  appEl.replaceChildren(
+  renderStatusState(
     renderCommandMessage(
       "The example report could not be loaded because the file is unreadable or invalid. Run ",
       "python3 -m footy.report",
@@ -49,7 +145,7 @@ function renderBrokenFile() {
 }
 
 function buildTable(headers, rows, ariaLabel, { textCols = [] } = {}) {
-  const table = el("table", "accuracy-table data-table");
+  const table = el("table", "table");
   const thead = el("thead");
   const headRow = el("tr");
   headers.forEach((label, index) => {
@@ -64,7 +160,7 @@ function buildTable(headers, rows, ariaLabel, { textCols = [] } = {}) {
     const row = el("tr");
     cells.forEach((value, index) => {
       const td = el("td", textCols.includes(index) ? "cell-text" : null);
-      td.append(value); // text or an element; append never parses HTML
+      td.append(value ?? "\u2014");
       row.append(td);
     });
     tbody.append(row);
@@ -73,59 +169,627 @@ function buildTable(headers, rows, ariaLabel, { textCols = [] } = {}) {
   return renderTableWrap(table, ariaLabel);
 }
 
-function renderPreviewNote() {
-  const banner = el("aside", "report-banner");
-  banner.setAttribute("aria-label", "About this preview");
-  banner.append(
-    el("p", null, "This match has not been played yet. The lineups are our guesses from recent team sheets, and do not know about injuries.")
-  );
-  return banner;
+function buildTeamCardHeader(team, extraText) {
+  const head = el("div", "team");
+  const name = team?.name || (team?.side === "away" ? "Away" : "Home");
+  head.append(teamBadge(name), el("h3", "card-title", name));
+  if (extraText) {
+    head.append(el("span", "muted", extraText));
+  }
+  return head;
 }
 
-function renderExampleNote(data) {
-  const banner = el("aside", "report-banner");
-  banner.setAttribute("aria-label", "Historical example note");
-  const throughText = data.data_through ? formatDate(data.data_through) : "match day";
-  banner.append(
-    el(
-      "p",
-      null,
-      `This is a past match. The report uses only matches played up to ${throughText}, and shows what the site could provide for upcoming games if current lineup and match-event data were available.`
-    )
-  );
-  return banner;
+function buildFacts(items) {
+  if (items.length === 0) {
+    return null;
+  }
+  const facts = el("dl", "facts");
+  for (const [label, value] of items) {
+    const row = el("div", "fact");
+    row.append(el("dt", null, label), el("dd", null, value));
+    facts.append(row);
+  }
+  return facts;
 }
 
-function renderPredictionSection(data) {
-  const section = el("section");
-  section.setAttribute("aria-labelledby", "prediction-heading");
+function buildSection(id, title, note) {
+  const section = el("section", "section");
+  section.id = id;
+  const headingId = `${id}-heading`;
+  section.setAttribute("aria-labelledby", headingId);
 
-  const heading = el("h2", null, "Prediction");
-  heading.id = "prediction-heading";
+  const heading = el("h2", "section-title", title);
+  heading.id = headingId;
   section.append(heading);
+  if (note) {
+    section.append(el("p", "section-note", note));
+  }
+  return section;
+}
 
-  const pred = data.prediction;
-  section.append(
-    renderProbBar(pred.probs),
-    renderPredictionStats(pred.likely_score, pred.expected_goals)
-  );
+function renderHero(data) {
+  const match = data.match ?? {};
+  const home = match.home || "Home";
+  const away = match.away || "Away";
+  const upcoming = data.kind === "upcoming";
+  const pred = data.prediction ?? {};
 
-  if (data.kind === "upcoming") {
-    return section;
+  const section = el("section", "card hero");
+  section.append(el("h1", "visually-hidden", `${home} v ${away}`));
+
+  const compPart = match.competition
+    ? match.season
+      ? `${match.competition} (${match.season})`
+      : match.competition
+    : null;
+  const datePart = safeFormatDate(match.date) || null;
+  const metaText = [compPart, datePart].filter(Boolean).join(" \u00b7 ");
+  if (metaText) {
+    section.append(el("p", "hero-meta", metaText));
   }
 
-  section.append(el("h3", null, "What happened"));
-  if (data.actual) {
-    const scoreText = `${data.match.home} ${data.actual.home_goals}\u2013${data.actual.away_goals} ${data.match.away}`;
-    section.append(el("p", "actual-result", `Final score: ${scoreText}`));
+  const ls = pred.likely_score;
+  const hasLikely = ls && isNum(ls.home) && isNum(ls.away);
+  const actual = data.actual;
+  const hasActual =
+    !upcoming && actual && isNum(actual.home_goals) && isNum(actual.away_goals);
+
+  if (hasActual) {
+    section.append(
+      renderVersus(
+        home,
+        away,
+        { home: actual.home_goals, away: actual.away_goals },
+        "Final score"
+      )
+    );
+  } else if (hasLikely) {
+    section.append(renderVersus(home, away, ls, "Likeliest score"));
   } else {
-    section.append(el("p", "empty-message", "Final score is not available."));
+    section.append(
+      renderVersus(
+        home,
+        away,
+        { home: "\u2014", away: "\u2014" },
+        upcoming ? "Likeliest score unavailable" : "Score unavailable"
+      )
+    );
+  }
+
+  const probs = pred.probs;
+  if (probs && isNum(probs.home) && isNum(probs.draw) && isNum(probs.away)) {
+    if (!upcoming) {
+      section.append(el("h2", "hero-label", "What we predicted before the match"));
+    }
+    section.append(renderOutcomes(home, away, probs));
+  }
+
+  const factItems = [];
+  if (!upcoming && !hasActual) {
+    factItems.push(["Final score", "Not available"]);
+  }
+  if (!upcoming && hasLikely) {
+    const chance = isNum(ls.prob) ? ` (${formatPercent(ls.prob)})` : "";
+    factItems.push(["Predicted likeliest score", `${ls.home}\u2013${ls.away}${chance}`]);
+  } else if (upcoming && hasLikely && isNum(ls.prob)) {
+    factItems.push(["Chance of that exact score", formatPercent(ls.prob)]);
+  }
+
+  const xg = pred.expected_goals;
+  if (xg && isNum(xg.home) && isNum(xg.away)) {
+    factItems.push([upcoming ? "Expected goals" : "Predicted expected goals", `${xg.home.toFixed(1)}\u2013${xg.away.toFixed(1)}`]);
+  }
+
+  const facts = buildFacts(factItems);
+  if (facts) {
+    section.append(facts);
+  }
+
+  if (upcoming) {
+    section.append(
+      el(
+        "p",
+        "warning",
+        "This match has not been played yet. The lineups are our guesses from recent team sheets, and do not know about injuries."
+      )
+    );
+  } else {
+    const throughText = safeFormatDate(data.data_through) || "match day";
+    section.append(
+      el(
+        "p",
+        "warning",
+        `This is a past match. The report uses only matches played up to ${throughText}, and shows what the site could provide for upcoming games if current lineup and match-event data were available.`
+      )
+    );
   }
 
   return section;
 }
 
-// "4-4-2 v 4-2-3-1", which may wrap at the "v" but never inside a formation.
+function renderSubnav(sections) {
+  const nav = el("nav", "subnav tabs");
+  nav.setAttribute("aria-label", "Sections");
+  sections.forEach((sec, index) => {
+    const link = el("a", "tab", sec.label);
+    link.href = `#${sec.id}`;
+    link.setAttribute("aria-current", index === 0 ? "true" : "false");
+    nav.append(link);
+  });
+  return nav;
+}
+
+function setupScrollSpy(nav, sections) {
+  if (sections.length === 0) {
+    return () => {};
+  }
+  const links = new Map(
+    sections.map((sec, index) => [sec.id, nav.children[index]])
+  );
+  const visible = new Set();
+
+  const markCurrent = (activeId) => {
+    for (const [id, link] of links) {
+      const isCurrent = id === activeId;
+      if (isCurrent && link.getAttribute("aria-current") !== "true") {
+        // Keep the marked link in view when the bar is wider than a phone.
+        nav.scrollTo({ left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2 });
+      }
+      link.setAttribute("aria-current", String(isCurrent));
+    }
+  };
+
+  const isAtBottom = () =>
+    window.innerHeight + window.scrollY >=
+    document.documentElement.scrollHeight - 4;
+
+  const updateFromViewport = () => {
+    if (isAtBottom()) {
+      markCurrent(sections[sections.length - 1].id);
+      return;
+    }
+    const firstVisible = sections.find((sec) => visible.has(sec.id));
+    if (firstVisible) {
+      markCurrent(firstVisible.id);
+      return;
+    }
+    let fallbackId = sections[0].id;
+    for (const sec of sections) {
+      if (sec.element.getBoundingClientRect().top <= 160) {
+        fallbackId = sec.id;
+      }
+    }
+    markCurrent(fallbackId);
+  };
+
+  for (const sec of sections) {
+    links.get(sec.id)?.addEventListener("click", () => markCurrent(sec.id));
+  }
+
+  let observer = null;
+  if (typeof IntersectionObserver !== "undefined") {
+    observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            visible.add(entry.target.id);
+          } else {
+            visible.delete(entry.target.id);
+          }
+        }
+        updateFromViewport();
+      },
+      { rootMargin: "-130px 0px -55% 0px" }
+    );
+    for (const sec of sections) {
+      observer.observe(sec.element);
+    }
+  }
+
+  window.addEventListener("scroll", updateFromViewport, { passive: true });
+  return () => {
+    observer?.disconnect();
+    window.removeEventListener("scroll", updateFromViewport);
+  };
+}
+
+function renderTacticsSection(teams) {
+  const section = buildSection(
+    "tactics",
+    "Tactics",
+    "What each team does well, where it struggles, and how it could play this match."
+  );
+
+  const pair = el("div", "pair");
+  for (const team of teams) {
+    const card = el("section", "card card-pad");
+    const sideLabel = team.side === "home" ? "Home" : team.side === "away" ? "Away" : "";
+    card.append(buildTeamCardHeader(team, sideLabel));
+
+    const grouped = groupInsights(team.insights);
+    if (grouped.length === 0) {
+      card.append(el("p", "note", "No insights recorded."));
+    } else {
+      for (const group of grouped) {
+        card.append(el("h4", "insight-group", group.title));
+        const list = el("ul");
+        for (const insight of group.items) {
+          const li = el("li", "insight");
+          if (insight?.condition) {
+            li.append(el("p", "insight-when", insight.condition));
+          }
+          li.append(el("p", "insight-text", insight?.text ?? ""));
+          const evidence = insight?.evidence ? String(insight.evidence) : "";
+          const sample = isNum(insight?.sample) ? matchCount(insight.sample) : "";
+          const meta =
+            evidence && sample
+              ? `${evidence} (${sample})`
+              : evidence || (sample ? `Based on ${sample}` : "");
+          if (meta) {
+            li.append(el("p", "insight-evidence", meta));
+          }
+          list.append(li);
+        }
+        card.append(list);
+      }
+    }
+    pair.append(card);
+  }
+  section.append(pair);
+  return section;
+}
+
+function sliceByCounts(list, counts) {
+  const lines = [];
+  let offset = 0;
+  for (const count of counts) {
+    lines.push(list.slice(offset, offset + count));
+    offset += count;
+  }
+  return lines;
+}
+
+function splitFormationLines(formation, players) {
+  const groups = groupPlayersByPosition(players);
+  if (groups.length === 0) {
+    return [];
+  }
+  const ordered = groups.flatMap((g) => g.players);
+  const parts =
+    typeof formation === "string" && formation.trim()
+      ? formation.trim().split("-").map((n) => Number(n))
+      : [];
+  const validParts =
+    parts.length > 0 && parts.every((n) => Number.isInteger(n) && n > 0);
+  if (!validParts) {
+    return groups.map((g) => g.players);
+  }
+
+  const totalParts = parts.reduce((sum, n) => sum + n, 0);
+  const gkGroup = groups[0]?.code === "G" ? groups[0].players : [];
+  const outfield = gkGroup.length > 0 ? ordered.slice(gkGroup.length) : ordered;
+
+  if (gkGroup.length === 1 && totalParts === outfield.length) {
+    return [gkGroup, ...sliceByCounts(outfield, parts)];
+  }
+  if (
+    (gkGroup.length === 0 || parts[0] === gkGroup.length) &&
+    totalParts === ordered.length
+  ) {
+    return sliceByCounts(ordered, parts);
+  }
+  return groups.map((g) => g.players);
+}
+
+function renderLineupsSection(teams) {
+  const section = buildSection(
+    "lineups",
+    "Predicted lineups",
+    "Our guess from recent team sheets. The number is how many recent matches a player started. It does not know about injuries."
+  );
+
+  const pair = el("div", "pair");
+  for (const team of teams) {
+    const card = el("section", "card card-pad");
+    const pl = team.predicted_lineup;
+    const formationLabel = pl?.formation || "Unknown formation";
+    card.append(buildTeamCardHeader(team, formationLabel));
+
+    if (!pl) {
+      card.append(el("p", "note", "No predicted lineup available."));
+      pair.append(card);
+      continue;
+    }
+
+    const actualPlayers = Array.isArray(pl.actual?.players)
+      ? pl.actual.players
+      : null;
+    const actualSet = actualPlayers ? new Set(actualPlayers) : null;
+    const lines = splitFormationLines(pl.formation, pl.players);
+
+    if (lines.length === 0) {
+      card.append(el("p", "note", "No predicted players listed."));
+    } else {
+      const pitch = el("div", "pitch");
+      for (const line of lines) {
+        const row = el("div", "pitch-line");
+        for (const player of line) {
+          const name = player?.name || "Unknown";
+          const starts = isNum(player?.starts) ? player.starts : null;
+          const started = actualSet ? actualSet.has(name) : null;
+
+          const playerEl = el(
+            "div",
+            started === false ? "player player--missed" : "player"
+          );
+          const dot = el(
+            "span",
+            "player-dot",
+            starts !== null ? String(starts) : "\u2014"
+          );
+          dot.setAttribute("aria-hidden", "true");
+          playerEl.append(dot, el("span", null, name));
+
+          const position = groupPlayersByPosition([player])[0]?.label;
+          const srParts = position ? [position.replace(/s$/, "").toLowerCase()] : [];
+          if (starts !== null) {
+            srParts.push(`${starts} ${starts === 1 ? "start" : "starts"}`);
+          }
+          if (started === true) {
+            srParts.push("started");
+          } else if (started === false) {
+            srParts.push("did not start");
+          }
+          if (srParts.length > 0) {
+            playerEl.append(
+              el("span", "visually-hidden", ` (${srParts.join(", ")})`)
+            );
+          }
+          row.append(playerEl);
+        }
+        pitch.append(row);
+      }
+      card.append(pitch);
+    }
+
+    if (actualSet) {
+      card.append(el("p", "note", "Outlined circles did not start."));
+    }
+
+    const factItems = [];
+    if (pl.actual) {
+      factItems.push(["Actual formation", pl.actual.formation || "\u2014"]);
+      if (actualPlayers && actualPlayers.length > 0) {
+        factItems.push(["Actual starters", actualPlayers.join(", ")]);
+      }
+    }
+    if (isNum(pl.correct)) {
+      factItems.push(["Predicted lineup", `${pl.correct} / 11 correct`]);
+    }
+    if (isNum(pl.same_as_last_correct)) {
+      factItems.push([
+        "Same lineup as last match",
+        `${pl.same_as_last_correct} / 11 correct`,
+      ]);
+    }
+
+    const facts = buildFacts(factItems);
+    if (facts) {
+      card.append(facts);
+    }
+
+    pair.append(card);
+  }
+  section.append(pair);
+  return section;
+}
+
+function formatTeamRecord(team) {
+  const r = team?.record;
+  if (!r) {
+    return "\u2014";
+  }
+  return [r.won, r.drawn, r.lost].every(isNum) ? `${r.won}-${r.drawn}-${r.lost}` : "\u2014";
+}
+
+function formatTeamGoals(team) {
+  const r = team?.record;
+  if (!r) {
+    return "\u2014";
+  }
+  return [r.goals_for, r.goals_against].every(isNum) ? `${r.goals_for}\u2013${r.goals_against}` : "\u2014";
+}
+
+function formatMatchCountNote(label, homeName, homeCount, awayName, awayCount) {
+  if (isNum(homeCount) && isNum(awayCount)) {
+    if (homeCount === awayCount) {
+      return `${label}: ${matchCount(homeCount)} each.`;
+    }
+    return `${label}: ${matchCount(homeCount)} for ${homeName}, ${awayCount} for ${awayName}.`;
+  }
+  if (isNum(homeCount)) {
+    return `${label}: ${matchCount(homeCount)} for ${homeName}.`;
+  }
+  if (isNum(awayCount)) {
+    return `${label}: ${matchCount(awayCount)} for ${awayName}.`;
+  }
+  return null;
+}
+
+function compareGroupHeading(
+  equalLabel,
+  diffBase,
+  homeName,
+  homeCount,
+  awayName,
+  awayCount
+) {
+  if (isNum(homeCount) && isNum(awayCount)) {
+    return homeCount === awayCount
+      ? equalLabel(homeCount)
+      : `${diffBase} (${homeCount} for ${homeName}, ${awayCount} for ${awayName})`;
+  }
+  if (isNum(homeCount)) {
+    return `${diffBase} (${homeCount} for ${homeName})`;
+  }
+  if (isNum(awayCount)) {
+    return `${diffBase} (${awayCount} for ${awayName})`;
+  }
+  return diffBase;
+}
+
+function renderCompareSection(teams, dataThrough) {
+  const home =
+    teams.find((t) => t?.side === "home") ??
+    (teams.every((t) => t?.side !== "away") ? teams[0] ?? null : null);
+  const away =
+    teams.find((t) => t?.side === "away" && t !== home) ??
+    teams.find((t) => t !== home) ??
+    null;
+
+  const homeName = home?.name || "Home";
+  const awayName = away?.name || "Away";
+
+  const section = buildSection(
+    "compare",
+    "Compare",
+    "Recent record, goals, expected goals, and lineup rotation side by side."
+  );
+
+  const card = el("div", "card card-pad");
+  const teamHeader = el("div", "compare-teams");
+  teamHeader.append(teamLabel(homeName), teamLabel(awayName));
+  card.append(teamHeader);
+
+  const makeCompareCell = (teamName, value) => {
+    const cell = el("b");
+    cell.append(el("span", "visually-hidden", `${teamName}: `), value);
+    return cell;
+  };
+
+  const appendCompareGroup = (headingText, rows) => {
+    card.append(el("h3", "insight-group", headingText));
+    const compare = el("div", "compare");
+    for (const [leftVal, label, rightVal] of rows) {
+      const row = el("div", "compare-row");
+      row.append(
+        makeCompareCell(homeName, leftVal),
+        el("span", null, label),
+        makeCompareCell(awayName, rightVal)
+      );
+      compare.append(row);
+    }
+    card.append(compare);
+  };
+
+  if (home?.chances || away?.chances) {
+    appendCompareGroup(
+      compareGroupHeading(
+        (n) => `Last ${matchCount(n, "league")}`,
+        "Recent league matches",
+        homeName,
+        home?.chances?.matches,
+        awayName,
+        away?.chances?.matches
+      ),
+      [
+        ["goals_for", "Goals per match", 1],
+        ["goals_against", "Goals conceded per match", 1],
+        ["xg_for", "Expected goals per match", 2],
+        ["xg_against", "Expected goals against per match", 2],
+      ].map(([field, label, digits]) => [
+        numText(home?.chances?.[field], digits),
+        label,
+        numText(away?.chances?.[field], digits),
+      ])
+    );
+  }
+
+  appendCompareGroup(
+    compareGroupHeading(
+      (n) => `Last ${matchCount(n)} with lineups`,
+      "Matches with lineups",
+      homeName,
+      home?.matches_used,
+      awayName,
+      away?.matches_used
+    ),
+    [
+      [formatTeamRecord(home), "Record (W-D-L)", formatTeamRecord(away)],
+      [formatTeamGoals(home), "Goals (for\u2013against)", formatTeamGoals(away)],
+      [
+        numText(home?.rotation?.average_changes, 1),
+        "Lineup changes per match",
+        numText(away?.rotation?.average_changes, 1),
+      ],
+    ]
+  );
+
+  const throughDate = safeFormatDate(dataThrough);
+  if (throughDate) {
+    card.append(el("p", "note", `Up to ${throughDate}.`));
+  }
+
+  section.append(card);
+
+  if (home?.style || away?.style) {
+    section.append(renderStyleCard(home, away, homeName, awayName));
+  }
+
+  return section;
+}
+
+function renderStyleCard(home, away, homeName, awayName) {
+  const card = el("div", "card card-pad");
+  card.append(el("h3", "card-title", "Playing style"));
+
+  const styleNote = formatMatchCountNote(
+    "Matches with full statistics",
+    homeName,
+    home?.style?.matches,
+    awayName,
+    away?.style?.matches
+  );
+  if (styleNote) {
+    card.append(el("p", "note", styleNote));
+  }
+
+  const homeMeasures = home?.style?.measures ?? {};
+  const awayMeasures = away?.style?.measures ?? {};
+  const keys = Array.from(
+    new Set([...Object.keys(homeMeasures), ...Object.keys(awayMeasures)])
+  );
+
+  const rows = keys.map((key) => {
+    const hm = homeMeasures[key];
+    const am = awayMeasures[key];
+    const label = hm?.label || am?.label || key;
+    const unit = hm?.unit || am?.unit;
+    const homeVal = hm ? formatMeasure(hm.value, hm.unit) : "\u2014";
+    const awayVal = am ? formatMeasure(am.value, am.unit) : "\u2014";
+
+    let leagueVal = "\u2014";
+    if (hm && am && isNum(hm.league) && isNum(am.league) && hm.league !== am.league) {
+      leagueVal = `${formatMeasure(hm.league, hm.unit)} / ${formatMeasure(am.league, am.unit)}`;
+    } else if (hm && isNum(hm.league)) {
+      leagueVal = formatMeasure(hm.league, unit);
+    } else if (am && isNum(am.league)) {
+      leagueVal = formatMeasure(am.league, unit);
+    }
+    return [label, homeVal, awayVal, leagueVal];
+  });
+
+  card.append(
+    buildTable(
+      ["Measure", homeName, awayName, "League average"],
+      rows,
+      "Playing style against the league average",
+      { textCols: [0] }
+    )
+  );
+  return card;
+}
+
 function formationPair(home, away) {
   const pair = el("span");
   pair.append(
@@ -137,29 +801,31 @@ function formationPair(home, away) {
 }
 
 function renderHeadToHeadSection(meetings) {
-  const section = el("section");
-  section.setAttribute("aria-labelledby", "h2h-heading");
+  const section = buildSection("head-to-head", "Head-to-head");
 
-  const heading = el("h2", null, "Head-to-head");
-  heading.id = "h2h-heading";
-  section.append(heading);
-
+  const card = el("div", "card card-pad");
   if (!Array.isArray(meetings) || meetings.length === 0) {
-    section.append(el("p", "empty-message", "No earlier matches in our data."));
+    card.append(el("p", "note", "No earlier matches in our data."));
+    section.append(card);
     return section;
   }
 
-  const hasFormations = meetings.some((m) => m.home_formation || m.away_formation);
+  const hasFormations = meetings.some(
+    (m) => m.home_formation || m.away_formation
+  );
   const rows = meetings.map((m) => {
+    const hg = numText(m.home_goals);
+    const ag = numText(m.away_goals);
     const cells = [
-      formatShortDate(m.date),
-      `${m.home} ${m.home_goals}\u2013${m.away_goals} ${m.away}`,
+      safeFormatShortDate(m.date),
+      `${m.home ?? "Unknown"} ${hg}\u2013${ag} ${m.away ?? "Unknown"}`,
     ];
     return hasFormations
       ? [...cells, formationPair(m.home_formation, m.away_formation)]
       : cells;
   });
-  section.append(
+
+  card.append(
     buildTable(
       hasFormations ? ["Date", "Match", "Formations"] : ["Date", "Match"],
       rows,
@@ -167,429 +833,307 @@ function renderHeadToHeadSection(meetings) {
       { textCols: [0, 1, 2] }
     )
   );
+  section.append(card);
   return section;
 }
 
-function renderLineupBlock(pl) {
-  const wrap = el("div", "team-subblock");
-  wrap.append(el("h3", null, "Predicted lineup"));
-
-  if (!pl) {
-    wrap.append(el("p", "empty-message", "No predicted lineup available."));
-    return wrap;
-  }
-
-  wrap.append(
-    el("p", "meta", `Predicted formation: ${pl.formation || "\u2014"}`)
+function renderSubstitutionsSection(teams) {
+  const section = buildSection(
+    "substitutions",
+    "Substitutions and rotation",
+    "When each team makes changes, formations used, most used players, and goals by period."
   );
 
-  const actualPlayers = Array.isArray(pl.actual?.players) ? pl.actual.players : null;
-  const actualSet = actualPlayers ? new Set(actualPlayers) : null;
+  const pair = el("div", "pair");
+  for (const team of teams) {
+    const card = el("section", "card card-pad");
+    const sideLabel = team.side === "home" ? "Home" : team.side === "away" ? "Away" : "";
+    card.append(buildTeamCardHeader(team, sideLabel));
 
-  const groups = groupPlayersByPosition(pl.players);
-  if (groups.length === 0) {
-    wrap.append(el("p", "empty-message", "No predicted players listed."));
-  } else {
-    const grid = el("div", "lineup-groups");
-    for (const group of groups) {
-      const box = el("div", "lineup-group");
-      box.append(el("h4", "details-heading", group.label));
-      const list = el("ul", "lineup-list");
-      for (const player of group.players) {
-        const li = el("li", "lineup-player");
-        li.append(el("span", "player-name", player.name));
-        if (player.starts !== undefined && player.starts !== null) {
-          li.append(el("span", "player-starts", `(${player.starts} ${player.starts === 1 ? "start" : "starts"})`));
-        }
-        if (actualSet) {
-          const started = actualSet.has(player.name);
-          li.append(
-            el(
-              "span",
-              `badge ${started ? "badge--win" : "badge--loss"}`,
-              started ? "Started" : "Did not start"
-            )
-          );
-        }
-        list.append(li);
-      }
-      box.append(list);
-      grid.append(box);
-    }
-    wrap.append(grid);
-  }
+    const subs = team.substitutions;
+    const firstMinText = !subs
+      ? "No substitution data available"
+      : isNum(subs.first_change_minute)
+        ? `Minute ${subs.first_change_minute}`
+        : "Not enough data";
+    card.append(buildFacts([["Average first substitution", firstMinText]]));
 
-  const comparison = el("div", "lineup-actual");
-  if (pl.actual) {
-    comparison.append(
-      el(
-        "p",
-        "lineup-actual-formation",
-        `Actual formation: ${pl.actual.formation || "\u2014"}`
-      )
-    );
-    if (actualPlayers && actualPlayers.length > 0) {
-      comparison.append(
-        el("p", "meta", `Actual starters: ${actualPlayers.join(", ")}`)
-      );
-    }
-  }
-
-  if (pl.correct !== undefined && pl.correct !== null) {
-    const counts = el("p", "lineup-scores");
-    counts.append("Predicted lineup: ");
-    counts.append(el("strong", null, `${pl.correct} / 11 correct`));
-    if (pl.same_as_last_correct !== undefined && pl.same_as_last_correct !== null) {
-      counts.append(" \u00b7 Same lineup as last match: ");
-      counts.append(el("strong", null, `${pl.same_as_last_correct} / 11 correct`));
-    }
-    comparison.append(counts);
-  }
-
-  if (comparison.hasChildNodes()) {
-    wrap.append(comparison);
-  }
-  return wrap;
-}
-
-function renderSubstitutionsBlock(subs) {
-  const wrap = el("div", "team-subblock");
-  wrap.append(el("h3", null, "Substitutions"));
-
-  if (!subs) {
-    wrap.append(el("p", "empty-message", "No substitution data available."));
-    return wrap;
-  }
-
-  const firstMinText =
-    subs.first_change_minute !== null && subs.first_change_minute !== undefined
-      ? `Average first substitution: minute ${subs.first_change_minute}`
-      : "Average first substitution: not enough data";
-  wrap.append(el("p", "meta", firstMinText));
-
-  if (Array.isArray(subs.by_state) && subs.by_state.length > 0) {
-    const rows = subs.by_state.map((row) => [
-      row.state ? row.state.charAt(0).toUpperCase() + row.state.slice(1) : "\u2014",
-      String(row.matches),
-      String(row.substitutions),
-      row.first_change_minute !== null && row.first_change_minute !== undefined
-        ? `${row.first_change_minute}'`
-        : "\u2014",
-      String(row.goals_for_after),
-      String(row.goals_against_after),
-      String(row.minutes_after),
-    ]);
-    wrap.append(
-      buildTable(
-        [
-          "Game state",
-          "Matches",
-          "Subs",
-          "First change",
-          "Goals for after",
-          "Goals against after",
-          "Minutes after",
-        ],
-        rows,
-        "Substitutions by game state",
-        { textCols: [0] }
-      )
-    );
-  } else {
-    wrap.append(el("p", "empty-message", "No substitution by game state data."));
-  }
-
-  wrap.append(el("h4", "details-heading", "Common changes"));
-  if (Array.isArray(subs.common) && subs.common.length > 0) {
-    const list = el("ul", "compact-list");
-    for (const change of subs.common) {
-      const unit = change.times === 1 ? "time" : "times";
-      list.append(
-        el("li", null, `${change.off} off for ${change.on} (${change.times} ${unit})`)
-      );
-    }
-    wrap.append(list);
-  } else {
-    wrap.append(el("p", "details-empty", "No repeated substitution pairs recorded."));
-  }
-
-  return wrap;
-}
-
-function renderChancesBlock(chances) {
-  const wrap = el("div", "team-subblock");
-  wrap.append(el("h3", null, "Chance quality"));
-  const unit = chances.matches === 1 ? "match" : "matches";
-  wrap.append(el("p", "meta", `Average per match over the last ${chances.matches} league ${unit}.`));
-  const rows = [
-    ["Attack", chances.goals_for.toFixed(1), chances.xg_for.toFixed(1)],
-    ["Defence (conceded)", chances.goals_against.toFixed(1), chances.xg_against.toFixed(1)],
-  ];
-  wrap.append(
-    buildTable(["Part of the game", "Goals", "Expected goals (xG)"], rows, "Goals and expected goals", { textCols: [0] })
-  );
-  return wrap;
-}
-
-function formatMeasure(value, unit) {
-  return unit === "percent" ? `${Math.round(value * 100)}%` : value.toFixed(1);
-}
-
-function renderStyleBlock(style) {
-  const wrap = el("div", "team-subblock");
-  wrap.append(el("h3", null, "Playing style"));
-  wrap.append(el("p", "meta", `Based on ${style.matches} matches with full statistics.`));
-  const rows = Object.values(style.measures).map((m) => [
-    m.label,
-    formatMeasure(m.value, m.unit),
-    formatMeasure(m.league, m.unit),
-  ]);
-  wrap.append(
-    buildTable(["Measure", "Team", "League average"], rows, "Playing style against the league average", { textCols: [0] })
-  );
-  return wrap;
-}
-
-function renderTeamSection(team, dataThrough) {
-  const section = el("section", "team-section");
-  const sideLabel = team.side === "home" ? "Home" : "Away";
-  const heading = el("h2", null, `${team.name} (${sideLabel})`);
-  heading.id = `team-${team.side}-heading`;
-  section.setAttribute("aria-labelledby", heading.id);
-  section.append(heading);
-
-  const throughText = dataThrough ? `, up to ${formatDate(dataThrough)}` : "";
-  section.append(
-    el("p", "meta", `Based on ${team.matches_used} matches${throughText}.`)
-  );
-
-  // Record
-  section.append(el("h3", null, "Record"));
-  if (team.record) {
-    const r = team.record;
-    section.append(
-      el(
-        "p",
-        "team-record",
-        `Won ${r.won}, Drawn ${r.drawn}, Lost ${r.lost} \u2014 ${r.goals_for} goals scored, ${r.goals_against} conceded.`
-      )
-    );
-  } else {
-    section.append(el("p", "empty-message", "No record available."));
-  }
-
-  if (team.chances) {
-    section.append(renderChancesBlock(team.chances));
-  }
-  if (team.style) {
-    section.append(renderStyleBlock(team.style));
-  }
-
-  // Formations used
-  section.append(el("h3", null, "Formations used"));
-  if (Array.isArray(team.formations) && team.formations.length > 0) {
-    const rows = team.formations.map((f) => [
-      f.formation,
-      String(f.matches),
-      String(f.goals_for),
-      String(f.goals_against),
-    ]);
-    section.append(
-      buildTable(
-        ["Formation", "Matches", "Goals for", "Goals against"],
-        rows,
-        `${team.name} formations used`,
-        { textCols: [0] }
-      )
-    );
-  } else {
-    section.append(el("p", "empty-message", "No formation data available."));
-  }
-
-  // Rotation
-  section.append(el("h3", null, "Rotation"));
-  if (team.rotation) {
-    if (
-      team.rotation.average_changes !== null &&
-      team.rotation.average_changes !== undefined
-    ) {
-      section.append(
-        el(
-          "p",
-          "meta",
-          `Average lineup changes per match: ${team.rotation.average_changes.toFixed(1)}`
-        )
-      );
-    }
-    if (Array.isArray(team.rotation.most_used) && team.rotation.most_used.length > 0) {
-      const list = el("ul", "compact-list");
-      for (const item of team.rotation.most_used) {
-        const unit = item.starts === 1 ? "start" : "starts";
-        list.append(el("li", null, `${item.player} (${item.starts} ${unit})`));
-      }
-      section.append(list);
-    } else {
-      section.append(el("p", "empty-message", "No player usage data available."));
-    }
-  } else {
-    section.append(el("p", "empty-message", "No rotation data available."));
-  }
-
-  // Predicted lineup
-  section.append(renderLineupBlock(team.predicted_lineup));
-
-  // Substitutions
-  section.append(renderSubstitutionsBlock(team.substitutions));
-
-  // Goals by period
-  section.append(el("h3", null, "Goals by period"));
-  if (Array.isArray(team.goals_by_period) && team.goals_by_period.length > 0) {
-    const rows = team.goals_by_period.map((p) => [
-      p.period,
-      String(p.goals_for),
-      String(p.goals_against),
-    ]);
-    section.append(
-      buildTable(
-        ["Period", "Goals scored", "Goals conceded"],
-        rows,
-        `${team.name} goals by period`,
-        { textCols: [0] }
-      )
-    );
-  } else {
-    section.append(el("p", "empty-message", "No goal timing data available."));
-  }
-
-  // Insights
-  section.append(el("h3", null, "Insights"));
-  const grouped = groupInsights(team.insights);
-  if (grouped.length === 0) {
-    section.append(el("p", "empty-message", "No insights recorded."));
-  } else {
-    for (const group of grouped) {
-      section.append(el("h4", "details-heading", group.title));
-      const list = el("ul", "insight-list");
-      for (const insight of group.items) {
-        const li = el("li", "insight-item");
-        if (insight.condition) {
-          li.append(el("p", "insight-condition", `Condition: ${insight.condition}`));
-        }
-        li.append(el("p", "insight-text", insight.text));
-        const unit = insight.sample === 1 ? "match" : "matches";
-        li.append(
+    card.append(el("h4", "insight-group", "Common changes"));
+    if (Array.isArray(subs?.common) && subs.common.length > 0) {
+      const list = el("ul", "list");
+      for (const change of subs.common) {
+        list.append(
           el(
-            "p",
-            "insight-meta",
-            `${insight.evidence} \u2014 based on ${insight.sample} ${unit}`
+            "li",
+            null,
+            `${change.off ?? "Unknown"} off for ${change.on ?? "Unknown"}${countNote(change.times, "time")}`
           )
         );
-        list.append(li);
       }
-      section.append(list);
+      card.append(list);
+    } else {
+      card.append(el("p", "note", "No repeated substitution pairs recorded."));
     }
-  }
 
+    // By game state (dense table inside details.more)
+    const stateDetails = el("details", "more");
+    stateDetails.append(el("summary", null, "Substitutions by game state"));
+    if (Array.isArray(subs?.by_state) && subs.by_state.length > 0) {
+      const rows = subs.by_state.map((row) => [
+        row.state
+          ? row.state.charAt(0).toUpperCase() + row.state.slice(1)
+          : "\u2014",
+        numText(row.matches),
+        numText(row.substitutions),
+        numText(row.first_change_minute, (v) => `${v}'`),
+        numText(row.goals_for_after),
+        numText(row.goals_against_after),
+        numText(row.minutes_after),
+      ]);
+      stateDetails.append(
+        buildTable(
+          [
+            "Game state",
+            "Matches",
+            "Subs",
+            "First change",
+            "Goals for after",
+            "Goals against after",
+            "Minutes after",
+          ],
+          rows,
+          `${team.name || "Team"} substitutions by game state`,
+          { textCols: [0] }
+        )
+      );
+    } else {
+      stateDetails.append(el("p", "note", "No substitution by game state data."));
+    }
+    card.append(stateDetails);
+
+    // Formations used & Most used players (inside details.more)
+    const squadDetails = el("details", "more");
+    squadDetails.append(
+      el("summary", null, "Formations used and most used players")
+    );
+    squadDetails.append(el("h4", "insight-group", "Formations used"));
+    if (Array.isArray(team.formations) && team.formations.length > 0) {
+      const rows = team.formations.map((f) => [
+        f.formation || "unknown",
+        numText(f.matches),
+        numText(f.goals_for),
+        numText(f.goals_against),
+      ]);
+      squadDetails.append(
+        buildTable(
+          ["Formation", "Matches", "Goals for", "Goals against"],
+          rows,
+          `${team.name || "Team"} formations used`,
+          { textCols: [0] }
+        )
+      );
+    } else {
+      squadDetails.append(el("p", "note", "No formation data available."));
+    }
+
+    squadDetails.append(el("h4", "insight-group", "Most used players"));
+    if (
+      Array.isArray(team.rotation?.most_used) &&
+      team.rotation.most_used.length > 0
+    ) {
+      const list = el("ul", "list");
+      for (const item of team.rotation.most_used) {
+        list.append(
+          el("li", null, `${item.player ?? "Unknown"}${countNote(item.starts, "start")}`)
+        );
+      }
+      squadDetails.append(list);
+    } else {
+      squadDetails.append(el("p", "note", "No player usage data available."));
+    }
+    card.append(squadDetails);
+
+    // Goals by period (inside details.more)
+    const periodDetails = el("details", "more");
+    periodDetails.append(el("summary", null, "Goals by period"));
+    if (Array.isArray(team.goals_by_period) && team.goals_by_period.length > 0) {
+      const rows = team.goals_by_period.map((p) => [
+        p.period || "\u2014",
+        numText(p.goals_for),
+        numText(p.goals_against),
+      ]);
+      periodDetails.append(
+        buildTable(
+          ["Period", "Goals scored", "Goals conceded"],
+          rows,
+          `${team.name || "Team"} goals by period`,
+          { textCols: [0] }
+        )
+      );
+    } else {
+      periodDetails.append(el("p", "note", "No goal timing data available."));
+    }
+    card.append(periodDetails);
+
+    pair.append(card);
+  }
+  section.append(pair);
   return section;
 }
 
-function renderLineupTestSection(lineupTest) {
-  if (!lineupTest) {
-    return null;
+function renderAboutSection(data) {
+  const section = buildSection("about", "About");
+
+  const lt = data.lineup_test;
+  if (lt) {
+    const testCard = el("div", "card card-pad");
+    testCard.append(el("h3", "card-title", "Lineup prediction test"));
+    if (isNum(lt.team_matches)) {
+      testCard.append(
+        el("p", "note", `Tested across ${lt.team_matches} team lineups.`)
+      );
+    }
+
+    const factItems = [];
+    if (isNum(lt.model_correct)) {
+      factItems.push([
+        "Model average correct starters",
+        `${lt.model_correct.toFixed(1)} / 11`,
+      ]);
+    }
+    if (isNum(lt.same_as_last_correct)) {
+      factItems.push([
+        "Same lineup as last match",
+        `${lt.same_as_last_correct.toFixed(1)} / 11`,
+      ]);
+    }
+    const facts = buildFacts(factItems);
+    if (facts) {
+      testCard.append(facts);
+    }
+
+    if (isNum(lt.model_correct) && isNum(lt.same_as_last_correct)) {
+      const outcome = compareLineupTest(
+        lt.model_correct,
+        lt.same_as_last_correct
+      );
+      let verdict;
+      if (outcome === "model") {
+        verdict =
+          "The model predicted more starters correctly on average than repeating the same lineup as last match.";
+      } else if (outcome === "same_as_last") {
+        verdict =
+          "Repeating the same lineup as last match predicted more starters correctly on average than the model.";
+      } else {
+        verdict =
+          "The model and repeating the same lineup as last match tied on average correct starters.";
+      }
+      testCard.append(el("p", "note", verdict));
+    }
+    section.append(testCard);
   }
 
-  const section = el("section");
-  section.setAttribute("aria-labelledby", "lineup-test-heading");
+  const notesCard = el("div", "card card-pad");
+  notesCard.append(el("h3", "card-title", "Notes"));
+  if (data.data_through) {
+    notesCard.append(
+      el("p", "note", `Data through ${safeFormatDate(data.data_through)}.`)
+    );
+  }
 
-  const heading = el("h2", null, "Lineup prediction test");
-  heading.id = "lineup-test-heading";
-  section.append(heading);
-
-  section.append(
-    el("p", "meta", `Tested across ${lineupTest.team_matches} team lineups.`)
-  );
-
-  const stats = el("p", "lineup-scores");
-  stats.append("Model average correct starters: ");
-  stats.append(el("strong", null, `${lineupTest.model_correct.toFixed(1)} / 11`));
-  stats.append(" \u00b7 Same lineup as last match: ");
-  stats.append(
-    el("strong", null, `${lineupTest.same_as_last_correct.toFixed(1)} / 11`)
-  );
-  section.append(stats);
-
-  const outcome = compareLineupTest(
-    lineupTest.model_correct,
-    lineupTest.same_as_last_correct
-  );
-  let verdict;
-  if (outcome === "model") {
-    verdict =
-      "The model predicted more starters correctly on average than repeating the same lineup as last match.";
-  } else if (outcome === "same_as_last") {
-    verdict =
-      "Repeating the same lineup as last match predicted more starters correctly on average than the model.";
+  const notes = Array.isArray(data.notes)
+    ? data.notes.filter((n) => n !== null && n !== undefined && n !== "")
+    : [];
+  if (notes.length === 0) {
+    notesCard.append(el("p", "note", "No additional notes."));
   } else {
-    verdict =
-      "The model and repeating the same lineup as last match tied on average correct starters.";
+    const list = el("ul", "list list--notes");
+    for (const note of notes) {
+      list.append(el("li", null, String(note)));
+    }
+    notesCard.append(list);
   }
-  section.append(el("p", "brier-summary", verdict));
+  section.append(notesCard);
 
   return section;
 }
 
-function renderNotesSection(notes) {
-  const section = el("section");
-  section.setAttribute("aria-labelledby", "notes-heading");
-
-  const heading = el("h2", null, "Notes");
-  heading.id = "notes-heading";
-  section.append(heading);
-
-  if (!Array.isArray(notes) || notes.length === 0) {
-    section.append(el("p", "empty-message", "No additional notes."));
-    return section;
+function orderTeams(teams) {
+  if (!Array.isArray(teams) || teams.length === 0) {
+    return [];
   }
-
-  const list = el("ul", "compact-list");
-  for (const note of notes) {
-    list.append(el("li", null, note));
-  }
-  section.append(list);
-  return section;
+  const home = teams.find((t) => t?.side === "home");
+  const away = teams.find((t) => t?.side === "away" && t !== home);
+  const rest = teams.filter((t) => t && t !== home && t !== away);
+  return [home, away, ...rest].filter(Boolean);
 }
 
 function renderReport(data) {
-  const match = data.match;
-  const matchTitle = `${match.home} vs ${match.away}`;
-  const upcoming = data.kind === "upcoming";
-  document.title = `${matchTitle} — ${upcoming ? "Match Preview" : "Example Match Report"}`;
-  titleEl.textContent = matchTitle;
+  cleanupScrollSpy?.();
+  cleanupScrollSpy = null;
 
-  const seasonPart = match.season ? ` (${match.season})` : "";
-  subtitleEl.textContent = `${match.competition}${seasonPart} \u00b7 ${formatDate(match.date)}`;
+  const match = data.match ?? {};
+  const home = match.home || "Home";
+  const away = match.away || "Away";
+  const upcoming = data.kind === "upcoming";
+  document.title = `${home} v ${away} — ${
+    upcoming ? "Match Preview" : "Example Match Report"
+  }`;
+
+  const compCode = resolveCompetitionCode(match.competition, data.id || matchId);
+  setActiveCompetition(compCode);
   updatedAtEl.textContent = formatGeneratedAt(data.generated_at);
 
+  const teams = orderTeams(data.teams);
+  const sections = [];
+
+  if (teams.length > 0) {
+    sections.push({
+      id: "tactics",
+      label: "Tactics",
+      element: renderTacticsSection(teams),
+    });
+    sections.push({
+      id: "lineups",
+      label: "Lineups",
+      element: renderLineupsSection(teams),
+    });
+    sections.push({
+      id: "compare",
+      label: "Compare",
+      element: renderCompareSection(teams, data.data_through),
+    });
+  }
+
+  sections.push({
+    id: "head-to-head",
+    label: "Head-to-head",
+    element: renderHeadToHeadSection(data.head_to_head),
+  });
+
+  if (teams.length > 0) {
+    sections.push({
+      id: "substitutions",
+      label: "Substitutions",
+      element: renderSubstitutionsSection(teams),
+    });
+  }
+
+  sections.push({
+    id: "about",
+    label: "About",
+    element: renderAboutSection(data),
+  });
+
+  const subnav = renderSubnav(sections);
   const fragment = document.createDocumentFragment();
-  fragment.append(
-    upcoming ? renderPreviewNote() : renderExampleNote(data),
-    renderPredictionSection(data),
-    renderHeadToHeadSection(data.head_to_head)
-  );
-
-  if (Array.isArray(data.teams)) {
-    for (const team of data.teams) {
-      fragment.append(renderTeamSection(team, data.data_through));
-    }
+  fragment.append(buildBackLink(compCode), renderHero(data), subnav);
+  for (const sec of sections) {
+    fragment.append(sec.element);
   }
 
-  const lineupTestSection = renderLineupTestSection(data.lineup_test);
-  if (lineupTestSection) {
-    fragment.append(lineupTestSection);
-  }
-
-  fragment.append(renderNotesSection(data.notes));
   appEl.replaceChildren(fragment);
+  cleanupScrollSpy = setupScrollSpy(subnav, sections);
 }
 
 async function initPreview() {
@@ -603,15 +1147,21 @@ async function initPreview() {
       throw new Error(`HTTP ${response.status}`);
     }
     const data = await response.json();
-    const preview = data.previews.find((item) => item.id === matchId);
+    const previews = Array.isArray(data?.previews) ? data.previews : [];
+    const preview = previews.find((item) => item?.id === matchId);
     if (!preview) {
       renderUnknownMatch();
       return;
     }
     renderReport({ ...preview, generated_at: data.generated_at });
   } catch {
-    appEl.replaceChildren(
-      renderCommandMessage("This preview could not be loaded. Run ", "python3 -m footy.preview", " to rebuild it.")
+    renderStatusState(
+      renderCommandMessage(
+        "This preview could not be loaded. Run ",
+        "python3 -m footy.preview",
+        " to rebuild it."
+      ),
+      resolveCompetitionCode(null, matchId)
     );
   }
 }

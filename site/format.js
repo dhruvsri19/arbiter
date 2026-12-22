@@ -78,50 +78,17 @@ export function formatShortDate(isoDate) {
 }
 
 /**
- * Format an ISO timestamp ("2026-12-22T09:00:00Z") as
- * "Updated Tuesday 22 December 2026 at 09:00 UTC".
+ * Format an ISO timestamp ("2026-12-22T18:03:00Z") as
+ * "Updated 22 Dec, 18:03 UTC". Empty when there is no usable time.
  */
 export function formatGeneratedAt(isoTimestamp) {
-  if (!isoTimestamp) {
+  const time = new Date(isoTimestamp || NaN);
+  if (Number.isNaN(time.getTime())) {
     return "";
   }
-  const parsed = new Date(isoTimestamp);
-  if (Number.isNaN(parsed.getTime())) {
-    return `Updated ${isoTimestamp}`;
-  }
-  const isoDate = parsed.toISOString().slice(0, 10);
-  const hh = String(parsed.getUTCHours()).padStart(2, "0");
-  const mm = String(parsed.getUTCMinutes()).padStart(2, "0");
-  return `Updated ${formatDate(isoDate)} at ${hh}:${mm} UTC`;
-}
-
-/**
- * Convert a venue code ("H" or "A") to a full word.
- */
-export function formatVenue(venue) {
-  if (venue === "H") {
-    return "Home";
-  }
-  if (venue === "A") {
-    return "Away";
-  }
-  return String(venue ?? "");
-}
-
-/**
- * Convert a form result code ("W", "D", or "L") to a full word.
- */
-export function formatFormResult(result) {
-  if (result === "W") {
-    return "Win";
-  }
-  if (result === "D") {
-    return "Draw";
-  }
-  if (result === "L") {
-    return "Loss";
-  }
-  return String(result ?? "");
+  const iso = time.toISOString();
+  const dayAndMonth = formatShortDate(iso.slice(0, 10)).replace(/ \d+$/, "");
+  return `Updated ${dayAndMonth}, ${iso.slice(11, 16)} UTC`;
 }
 
 /**

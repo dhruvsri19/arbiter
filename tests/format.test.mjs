@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { outcomePercents } from "../site/dom.js";
 import {
   actualResultChance,
   compareBrier,
   compareLineupTest,
   formatDate,
-  formatFormResult,
   formatGeneratedAt,
   formatShortDate,
-  formatVenue,
   groupByDate,
   groupInsights,
   groupPlayersByPosition,
@@ -73,22 +72,11 @@ test("formatShortDate formats ISO dates compactly in UTC", () => {
 test("formatGeneratedAt formats timestamps in UTC and handles empty or invalid input", () => {
   assert.equal(
     formatGeneratedAt("2026-12-22T09:05:00Z"),
-    "Updated Tuesday 22 December 2026 at 09:05 UTC"
+    "Updated 22 Dec, 09:05 UTC"
   );
   assert.equal(formatGeneratedAt(""), "");
   assert.equal(formatGeneratedAt(null), "");
-  assert.equal(formatGeneratedAt("not-a-date"), "Updated not-a-date");
-});
-
-test("formatVenue and formatFormResult return clear words", () => {
-  assert.equal(formatVenue("H"), "Home");
-  assert.equal(formatVenue("A"), "Away");
-  assert.equal(formatVenue("N"), "N");
-
-  assert.equal(formatFormResult("W"), "Win");
-  assert.equal(formatFormResult("D"), "Draw");
-  assert.equal(formatFormResult("L"), "Loss");
-  assert.equal(formatFormResult("?"), "?");
+  assert.equal(formatGeneratedAt("not-a-date"), "");
 });
 
 test("actualResultChance extracts probability for H, D, or A", () => {
@@ -149,4 +137,11 @@ test("compareLineupTest compares averages rounded to one decimal place", () => {
   assert.equal(compareLineupTest(8.9, 8.6), "model");
   assert.equal(compareLineupTest(8.4, 8.7), "same_as_last");
   assert.equal(compareLineupTest(8.54, 8.51), "tied");
+});
+
+test("outcomePercents highlights the likeliest result even when rounding makes a tie", () => {
+  assert.deepEqual(outcomePercents({ home: 0.3681, draw: 0.2601, away: 0.3718 }), {
+    percents: [37, 26, 37],
+    top: 2,
+  });
 });
