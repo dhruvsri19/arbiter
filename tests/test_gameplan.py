@@ -32,6 +32,7 @@ def fixture(home="Team A", away="Team L", date="2026-12-26"):
     """The forecast follows the alphabet: Team A is the strongest."""
     edge = (ord(away[-1]) - ord(home[-1])) / 12 if home in TEAMS and away in TEAMS else 0
     return {"date": date, "home": home, "away": away, "expected_goals": {"home": 1.5 + edge, "away": 1.5 - edge},
+            "likely_score": {"home": 1 + (edge > 0), "away": 1 + (edge < 0), "prob": 0.1},
             "probs": {"home": 0.37 + 0.35 * edge, "draw": 0.26, "away": 0.37 - 0.35 * edge}}
 
 
@@ -208,6 +209,55 @@ def test_missing_statistics_are_left_out_and_the_rest_is_written(results):
     plan, = gameplan.build(predictions(fixture()))["plans"]
     assert not re.search("xG|corner", json.dumps([team["plan"] for team in plan["teams"]]))
     assert plan["teams"][0]["last_matches"][0]["xg_for"] is None
+
+
+@pytest.mark.parametrize("lost", ["HTHG HTAG", "HxG AxG", "HS AS", "HST AST", "HC AC", "HF AF", "HR AR", "AC", "HxG", "HTAG",
+                                  "HxG AxG HS AS HST AST", "HTHG HTAG HxG AxG HS AS HST AST HC AC HF AF HR AR"])
+def test_any_statistic_may_be_missing_from_one_league(results, monkeypatch, lost):
+    """Also when a Champions League opponent's league still has it."""
+    abroad = season()
+    for column in ("HomeTeam", "AwayTeam"):
+        abroad[column] = abroad[column].str.replace("Team", "Squadra")
+    results["I1"] = abroad.drop(columns=lost.split())
+    fixtures = [fixture(home, away.replace("Team", "Squadra")) for home in TEAMS[::3] for away in TEAMS]
+    result = gameplan.build(predictions(*fixtures, code="CL"))
+    assert not [item for item in result["left_out"] if "could not" in item["reason"] and "worked out" in item["reason"]]
+    assert len(result["plans"]) == len(fixtures)
+    results["E0"] = season().drop(columns=lost.split())
+    result = gameplan.build(predictions(*(fixture(home, away) for home in TEAMS for away in TEAMS if home != away)))
+    assert not result["left_out"]
+
+
+def test_one_broken_fixture_is_left_out_alone(results, tmp_path):
+    broken = {key: value for key, value in fixture("Team B", "Team C").items() if key != "probs"}
+    result = gameplan.build(predictions(fixture(), broken))
+    assert len(result["plans"]) == 1 and "could not be worked out" in result["left_out"][0]["reason"]
+    (tmp_path / "gameplans.json").write_text("old")
+    code, out = run(tmp_path, predictions(broken))
+    assert code == 1 and out.read_text() == "old"
+
+
+def test_shown_numbers_are_rounded_once():
+    rating = {"value": 1.35, "exact": 1.3462, "rank": 3, "of": 20, "below": 17, "average": 1.4349}
+    text = ratings.show({"name": "Us", "competition": "La Liga"}, "create {} xG", rating, False)
+    assert "1.35 xG" in text and "average 1.43" in text
+    table = ratings.rate_league(ratings.team_rows(season()))
+    assert all(round(row["exact"], 2) == row["value"] for team in table.values() for key, row in team.items() if key == "xg_for")
+
+
+def test_only_this_season_is_used(results):
+    plan, = gameplan.build(predictions(fixture()))["plans"]
+    for team in plan["teams"]:
+        assert all(match["date"] >= "2026-07-01" for match in team["last_matches"])
+        assert team["last_matches_label"].startswith(f"Last {len(team['last_matches'])} ")
+
+
+def test_teasers_are_the_right_length_and_varied(results):
+    every = [fixture(home, away) for home in TEAMS for away in TEAMS if home != away]
+    teasers = [plan["teaser"] for plan in gameplan.build(predictions(*every[::2]))["plans"]]
+    assert all(220 <= len(text) <= 340 and "{" not in text for text in teasers)
+    assert len(set(teasers)) == len(teasers)
+    assert 0 < sum("?" in text for text in teasers) < len(teasers)
 
 
 def test_blank_cells_and_new_teams(results):

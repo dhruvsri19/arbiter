@@ -10,13 +10,14 @@ and rule works is in docs/gameplan.md.
 import argparse
 import json
 import sys
+from collections import Counter
 from datetime import datetime, timezone
 from math import ceil, floor
 from pathlib import Path
 
 import pandas as pd
 
-from footy.approach import make_tactics
+from footy.approach import make_sides, make_tactics
 from footy.build import CURRENT_SEASON, describe, write_atomically
 from footy.build import DEFAULT_OUT as PREDICTIONS
 from footy.europe import CL, MAIN_LEAGUES
@@ -25,6 +26,7 @@ from footy.postmortem import (A_LITTLE, A_LOT, RECENT, beaten_by, day, last_matc
 from footy.preview import match_id
 from footy.ratings import (LEAGUE_NAMES, MEASURES, MIN_MATCHES, by_team, can_drive, level, load_champions_league, load_rows,
                            name_league_once, pick, quality, rate_league, show, standing)
+from footy.teaser import write_teaser
 
 DEFAULT_OUT = PREDICTIONS.with_name("gameplans.json")
 MAX_POINTS = 4
@@ -33,7 +35,7 @@ CLOSE = 0.15   # duel: the ranks are even if they differ by less than this share
 
 
 class NoSource(Exception):
-    """No results file could be read at all."""
+    """There is nothing to write, so the old file is better."""
 
 
 # ---------------------------------------------------------------- The plan
@@ -132,6 +134,11 @@ def disagree(ratings, side):
     return {"strong", "weak"} <= {level(ratings[key]) for key in keys if key in ratings}
 
 
+def share_chances(us, them):
+    """True if both teams have xG or both have shots. If not, goals are all we can compare."""
+    return any({f"{name}_for", f"{name}_against"} <= set(us["ratings"]) & set(them["ratings"]) for name in ("xg", "shots", "target"))
+
+
 def candidates(us, them, attacking):
     """(score, name, our rating, their rating) for each kind of number both teams have.
 
@@ -143,7 +150,7 @@ def candidates(us, them, attacking):
     has_xg = getattr(MEETINGS["xg"], our_side) in us["ratings"] and getattr(MEETINGS["xg"], their_side) in them["ratings"]
     mixed = has_xg and (disagree(us["ratings"], our_side) or disagree(them["ratings"], their_side))
     for name, meeting in MEETINGS.items():
-        if mixed and name in ("shots", "target") or name == "goals" and (has_xg or "shots_for" in us["ratings"]):
+        if mixed and name in ("shots", "target") or name == "goals" and share_chances(us, them):
             continue
         our_key, their_key = getattr(meeting, our_side), getattr(meeting, their_side)
         if our_key in us["ratings"] and their_key in them["ratings"] and can_drive(our_key) and can_drive(their_key):
@@ -208,7 +215,7 @@ def make_duels(home, away):
     """Rank against rank: who has the better of each meeting on paper."""
     pairs = []
     names = (("xg", "chances"), ("target", "shots on target"), ("corners", "corners"))
-    if "xg_for" not in home["ratings"] and "shots_for" not in home["ratings"]:
+    if not share_chances(home, away):
         names = (("goals", "goals"), ("second half", "goals after half-time"))
     for name, label in names:
         for side, att, dfn in (("home", home, away), ("away", away, home)):
@@ -247,15 +254,16 @@ def describe_team(team, side, opponent, tactics):
     }
 
 
-def make_gameplan(code, fixture, home, away):
-    """The whole plan for one match, or a reason why there is none."""
+def make_gameplan(code, fixture, home, away, used):
+    """The whole plan for one match, or a reason why there is none. used: see teaser.py."""
     for team in (home, away):
         if team["rated"] < MIN_MATCHES:
             return None, f"{team['name']} have played only {team['rated']} {team['competition']} matches this season"
         if not {"goals_for", "goals_against"} <= set(team["ratings"]):
             return None, "too few teams in the results files to compare with"
         team["problems"] = problems(team["rows"], team["league_rows"], team["averages"])
-    cards = make_tactics(home, away, fixture)
+    sides = make_sides(home, away, fixture)
+    cards = make_tactics(sides, fixture)
     teams = [describe_team(home, "home", away, cards["home"]), describe_team(away, "away", home, cards["away"])]
     if min(len(team["plan"]) for team in teams) < MIN_POINTS:
         return None, "too few statistics in the results files"
@@ -268,7 +276,8 @@ def make_gameplan(code, fixture, home, away):
         team["plan"][0]["text"] += note
         team["tactics"]["approach"]["evidence"] += f".{note}" if note else ""
     return {"id": match_id(code, fixture), "league": code, "date": fixture["date"], "home": home["name"], "away": away["name"],
-            "headline": write_headline(home, away), "duels": make_duels(home, away), "teams": teams}, None
+            "headline": write_headline(home, away), "teaser": write_teaser(sides["home"], sides["away"], fixture, used),
+            "duels": make_duels(home, away), "teams": teams}, None
 
 
 class Sources:
@@ -331,13 +340,18 @@ class Sources:
 
 def build(predictions):
     sources, plans, left_out = Sources(), [], []
+    used, crashed = Counter(), 0
     for league in predictions["leagues"]:
         made = 0
         for fixture in league["fixtures"]:
             teams, reason = sources.find_teams((fixture["home"], fixture["away"]), league["code"], fixture["date"])
             plan = None
             if teams:
-                plan, reason = make_gameplan(league["code"], fixture, *teams)
+                try:
+                    plan, reason = make_gameplan(league["code"], fixture, *teams, used)
+                except Exception as error:  # one odd match must not cost the reader all the others
+                    reason, crashed = f"the plan could not be worked out ({describe(error)})", crashed + 1
+                    print(f"warning: {fixture['home']} v {fixture['away']}: {reason}", file=sys.stderr)
             if plan:
                 plans.append(plan)
                 made += 1
@@ -346,6 +360,8 @@ def build(predictions):
         print(f"{league['name']}: {made} of {len(league['fixtures'])} fixtures have a game plan")
     if sources.files and len(sources.failed) == len(sources.files):
         raise NoSource("no results file could be read")
+    if crashed and not plans:
+        raise NoSource("no plan could be worked out")
     return {"generated_at": f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "plans": plans, "left_out": left_out}
 
 

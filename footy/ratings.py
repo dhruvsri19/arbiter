@@ -168,10 +168,11 @@ def can_drive(key):
 
 
 def rate_league(rows):
-    """{team: {measure: {"value", "rank", "of", "below", "average"}}}. Rank 1 is best for that team.
+    """{team: {measure: {"value", "rank", "of", "below", "exact", "average"}}}. Rank 1 is best.
 
     Values are rounded before they are ranked, so two teams that show the same
-    number share a rank.
+    number share a rank. Text is written from the exact ones: rounding a rounded
+    number again can be off by one.
     """
     teams = by_team(rows)
     ratings = {team: {} for team in teams}
@@ -186,7 +187,7 @@ def rate_league(rows):
             lower = sum(other < value for other in shown.values())
             better, worse = (higher, lower) if measure.high_is_good else (lower, higher)
             ratings[team][key] = {"value": value, "rank": better + 1, "of": len(shown), "below": worse,
-                                  "average": round(average, 3)}
+                                  "exact": league[team], "average": average}
     return ratings
 
 
@@ -238,7 +239,7 @@ def ordinal(number):
 
 def show(team, phrase, rating, mixed_leagues):
     digits = 1 if rating["value"] >= 3 else 2
-    amount = phrase.format(f"{rating['value']:.{digits}f}")
+    amount = phrase.format(f"{rating['exact']:.{digits}f}")
     where = f" in {in_league(team['competition'])}" if mixed_leagues else ""
     return (f"{team['name']} {amount} per match ({ordinal(rating['rank'])} of {rating['of']}{where}, "
             f"league average {rating['average']:.{digits}f})")

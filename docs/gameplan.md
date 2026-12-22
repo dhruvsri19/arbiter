@@ -15,6 +15,7 @@ teams need one request to football-data.org (see below).
 | `footy/gameplan.py` | Sets the two teams against each other and writes the file |
 | `footy/gameplan_words.py` | The wording of the plan, kept away from the calculations |
 | `footy/approach.py` | The tactics card: an approach, then what to do in each phase |
+| `footy/teaser.py` | Two or three sentences per match for the front page |
 
 ## Which numbers may give advice
 
@@ -166,6 +167,14 @@ are **our suggestion, not measured positions**. Each comes from the rule that ch
 instruction, not from its text. The two teams' boards are then fitted
 together: one team's back line limits the other's forwards, as offside does, and
 there must be room between the two lines.
+
+## The teaser
+
+Something that went wrong lately, what the other side can do about it, and what
+stays open, in 220 to 340 characters. Striking facts come first, such as a lost
+two-goal lead in the last six matches. A sentence, answer or ending that other matches on the page
+already use counts against a version, so the page does not repeat itself. The
+first and last parts are facts or our forecast; the middle one is judgement.
 
 ## Champions League teams without league statistics
 
