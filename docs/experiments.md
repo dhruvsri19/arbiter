@@ -31,3 +31,32 @@ shots on target can tell us. Shots on target also ignore how good each chance
 was. The code is on the branch `experiment/shots`. These matches have now been
 used to judge an idea, so each further idea tested on them is a little less
 trustworthy: the live track record is the clean test.
+
+## 2. Mixing in the bookmakers' odds (22 December 2026): not adopted
+
+**Idea.** Average our chances with the bookmakers' to get something better than
+either.
+
+**Method.** We used early odds, collected a few days before each match, because
+closing odds don't exist yet when we predict. The weight was chosen on 2021/22
+to 2023/24, from 0% to 100% market in steps of 5%.
+
+**Rules, set beforehand.** Show the blend only if it beats our model in both
+leagues with the 95% range above zero. Say our model adds something only if the
+blend also beats the early odds on their own.
+
+**Result.** The best weight was 100% market: every step towards the bookmakers
+helped. So the blend is just the early odds, and our model added nothing to them.
+
+| Log loss since August 2024 | Our model | Early odds | Closing odds |
+|---|---|---|---|
+| Premier League (920) | 1.0056 | 0.9996 | 0.9964 |
+| La Liga (932) | 0.9711 | 0.9515 | 0.9472 |
+
+The early odds beat our model by 0.0196 in La Liga (95% range 0.0110 to 0.0281).
+In the Premier League the gap was 0.0060 (-0.0040 to 0.0161), which could be luck.
+
+**What we learned.** The odds seem to contain everything our model gets from
+past scores, plus things it can't see, such as injuries, transfers and lineups.
+To add anything, the model needs new information, not another way of using the
+same results. The code is on the branch `experiment/market`.
