@@ -1,8 +1,11 @@
+import math
+
 import numpy as np
 import pandas as pd
+import pytest
 
 from footy import build, europe
-from footy.model import at_neutral_ground, outcome_probabilities, score_grid
+from footy.model import adjust_for_form, at_neutral_ground, form_history, outcome_probabilities, score_grid
 
 
 def api_match(stage="LEAGUE_STAGE", status="FINISHED", score=None, home="Arsenal FC", away="Viking FK"):
@@ -76,8 +79,11 @@ def test_knockout_rematch_is_predicted_and_recorded(monkeypatch):
     assert [(f["home"], f["away"]) for f in league["fixtures"]] == [("S1", "W1"), ("S2", "W3")]
     assert league["fixtures"][1]["no_domestic_results"] == ["W3"]
     model = fake_prepare(None, pd.Timestamp("2026-04-01"))[2]["model"]
-    expected = outcome_probabilities(score_grid(model, "S1", "W1"))
+    matches = fake_prepare(None, pd.Timestamp("2026-04-01"))[0]
+    averages, _ = adjust_for_form(model, form_history(matches), "S1", "W1", pd.Timestamp("2026-04-01"))
+    expected = outcome_probabilities(score_grid(model, "S1", "W1", averages))
     assert np.allclose(list(league["fixtures"][0]["probs"].values()), expected, atol=1e-4)
+    assert league["fixtures"][0]["form_effect"].keys() == {"home", "away", "without"}
     assert [(r["league"], r["season"]) for r in rows] == [("CL", "2627-KO"), ("CL", "2627")]
 
 
@@ -158,7 +164,7 @@ def test_neutral_matches_are_neutral_in_the_fit_the_backtest_and_the_website():
     assert (final[-2:, 0] < usual[-2:, 0]).all()
 
     pair = pd.DataFrame({"date": when, "time": None, "home": ["S1", "W1"], "away": ["W1", "S1"], "neutral": True})
-    one, other = (build.predict_fixture(model, f)["probs"] for f in pair.itertuples())
+    one, other = (build.predict_fixture(model, f, {}, pd.Timestamp("2026-04-01"))["probs"] for f in pair.itertuples())
     assert abs(one["home"] - other["away"]) < 1e-3
 
 
@@ -167,3 +173,48 @@ def test_a_finished_match_without_a_score_is_left_out(capsys):
     frame = europe.parse_champions_league([api_match(), missing])
     assert list(frame["home"]) == ["Arsenal"]
     assert "FC Barcelona" in capsys.readouterr().err
+
+
+def test_form_uses_domestic_competition_level_and_neutral_ground():
+    rows = []
+    # Domestic league D is high-scoring (4-2); domestic league W and CL are low-scoring (1-0).
+    for day in range(25):
+        for h, a in ((1, 2), (2, 1), (3, 4), (4, 3)):
+            rows.append((day, f"D{h}", f"D{a}", 4, 2, "D", False))
+            rows.append((day, f"W{h}", f"W{a}", 1, 0, "W", False))
+    for day in range(25, 40):
+        rows.append((day, f"D{day % 4 + 1}", f"W{day % 4 + 1}", 1, 0, europe.CL, False))
+        rows.append((day, f"W{day % 4 + 1}", f"D{day % 4 + 1}", 1, 0, europe.CL, False))
+    frame = pd.DataFrame(rows, columns=["date", "home", "away", "home_goals", "away_goals", "competition", "neutral"])
+    frame["date"] = pd.Timestamp("2026-01-01") + pd.to_timedelta(frame["date"], unit="D")
+    league_of = {f"{league}{n}": league for league in "DW" for n in range(1, 5)}
+
+    when = pd.Timestamp("2026-03-01")
+    model, _ = europe.fit(frame, league_of, when)
+    d_base, d_adv = model.competitions["D"]
+    assert d_base > model.base + 0.5  # domestic D scores much more than CL
+
+    recent = pd.DataFrame([
+        (pd.Timestamp("2026-02-20"), "D1", "D2", 4, 2, "D", False),
+        (pd.Timestamp("2026-02-25"), "D1", "W1", 1, 1, europe.CL, True),
+    ], columns=["date", "home", "away", "home_goals", "away_goals", "competition", "neutral"])
+
+    _, effect = adjust_for_form(model, form_history(recent), "D1", "W2", when)
+    cl_base, cl_adv = model.competitions[europe.CL]
+    exp_d1_for = (
+        math.exp(d_base + d_adv + model.attack["D1"] - model.defence["D2"])
+        + math.exp(cl_base + cl_adv / 2 + model.attack["D1"] - model.defence["W1"])
+    )
+    exp_d1_against = (
+        math.exp(d_base + model.attack["D2"] - model.defence["D1"])
+        + math.exp(cl_base + cl_adv / 2 + model.attack["W1"] - model.defence["D1"])
+    )
+    assert effect["home"]["matches"] == 2
+    assert effect["home"]["expected_for"] == pytest.approx(exp_d1_for)
+    assert effect["home"]["expected_against"] == pytest.approx(exp_d1_against)
+    # Using CL's level for the domestic match would underestimate D1's expected goals badly.
+    wrong_for = (
+        math.exp(cl_base + cl_adv + model.attack["D1"] - model.defence["D2"])
+        + math.exp(cl_base + cl_adv / 2 + model.attack["D1"] - model.defence["W1"])
+    )
+    assert effect["home"]["expected_for"] > wrong_for + 1.0

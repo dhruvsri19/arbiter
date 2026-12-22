@@ -28,7 +28,8 @@ from scipy.sparse import csr_matrix, diags, hstack, vstack
 from check_api_football import read_key
 from footy.backtest import OUTCOMES, metrics
 from footy.model import (HALF_LIFE_DAYS, MIN_TAU, PRIOR_STRENGTH, RHO_LIMIT, TYPICAL_BASE,
-                         TYPICAL_HOME_ADVANTAGE, Model, at_neutral_ground, decay_weights, outcome_probabilities, score_grid, tau)
+                         TYPICAL_HOME_ADVANTAGE, Model, adjust_for_form, at_neutral_ground,
+                         decay_weights, form_history, outcome_probabilities, score_grid, tau)
 
 CL = "CL"
 OTHER = "other"  # the "league" of teams whose domestic results we don't have
@@ -210,10 +211,12 @@ def fit(matches, league_of, as_of, use_leagues=True):
     strength = params[2 * n:2 * n + k]
     level, advantage = params[2 * n + k:2 * n + k + c], params[2 * n + k + c:]
     european = competitions.index(CL)
+    levels = {comp: (float(level[i]), float(advantage[i])) for i, comp in enumerate(competitions)}
     model = Model(attack=dict(zip(teams, (params[:n] + strength[team_league]).tolist())),
                   defence=dict(zip(teams, (params[n:2 * n] + strength[team_league]).tolist())),
                   base=float(level[european]), home_advantage=float(advantage[european]), rho=float(rho),
-                  unseen=float(strength[leagues.index(OTHER)]) if OTHER in leagues else 0.0)
+                  unseen=float(strength[leagues.index(OTHER)]) if OTHER in leagues else 0.0,
+                  competitions=levels)
     return model, dict(zip(leagues, strength.round(3).tolist()))
 
 
@@ -225,6 +228,7 @@ def result_of(match):
 
 def walk_forward(matches, league_of, first_season="2425", use_leagues=True):
     """(rows, model chances, baseline chances), each made before the match day."""
+    history = form_history(matches)
     european = matches[matches["competition"] == CL]
     european = european.assign(result=[result_of(m) for m in european.itertuples()])
     rows, chances, baseline = [], [], []
@@ -234,7 +238,8 @@ def walk_forward(matches, league_of, first_season="2425", use_leagues=True):
         usual = [(earlier == outcome).mean() for outcome in OUTCOMES]
         for match in today.itertuples():
             venue = at_neutral_ground(model) if match.neutral else model
-            chances.append(outcome_probabilities(score_grid(venue, match.home, match.away)))
+            averages, _ = adjust_for_form(venue, history, match.home, match.away, date)
+            chances.append(outcome_probabilities(score_grid(venue, match.home, match.away, averages)))
             baseline.append(usual)
         rows.append(today)
     return pd.concat(rows), np.array(chances), np.array(baseline)

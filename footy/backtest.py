@@ -10,7 +10,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pandas as pd
 
-from footy.model import fit_model, outcome_probabilities, score_grid
+from footy.model import adjust_for_form, fit_model, form_history, outcome_probabilities, score_grid
 
 FIRST_SEASON = "2425"
 OUTCOMES = ["H", "D", "A"]  # the column order of every probability array here
@@ -24,6 +24,7 @@ def walk_forward(matches, first_season=FIRST_SEASON, **settings):
     [home, draw, away] probabilities per match from each method.
     """
     rows, model_probs, baseline_probs = [], [], []
+    history = form_history(matches)
     to_predict = matches[matches["season"] >= first_season]
     for (season, date), today in to_predict.groupby(["season", "date"]):
         past = matches[matches["date"] < date]
@@ -31,7 +32,8 @@ def walk_forward(matches, first_season=FIRST_SEASON, **settings):
             continue  # nothing to learn from yet
         model = fit_model(past, date, season, **settings)
         for match in today.itertuples():
-            model_probs.append(outcome_probabilities(score_grid(model, match.home, match.away)))
+            averages, _ = adjust_for_form(model, history, match.home, match.away, date)
+            model_probs.append(outcome_probabilities(score_grid(model, match.home, match.away, averages)))
         # The baseline ignores who is playing: it only knows how often each
         # outcome has happened so far.
         frequency = [(past["result"] == outcome).mean() for outcome in OUTCOMES]

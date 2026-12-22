@@ -19,7 +19,7 @@ import data
 from footy import tactics
 from footy.build import SourceError, describe, predict_fixture, write_atomically
 from footy.collect import CACHE, RECENT_MATCHES, REPORT_DATE, REPORT_TEAMS, teams_of
-from footy.model import fit_model
+from footy.model import fit_model, form_history
 from footy.tactics import CacheError
 
 DEFAULT_OUT = Path(__file__).resolve().parent.parent / "site" / "data" / "report.json"
@@ -66,7 +66,7 @@ def predict_score():
     except Exception as error:  # networks and parsers fail in many ways
         raise SourceError(f"could not predict from SP1 results: {describe(error)}") from error
     match = SimpleNamespace(date=kickoff_day, time=None, home=NAMES[HOME], away=NAMES[AWAY])
-    prediction = predict_fixture(model, match)
+    prediction = predict_fixture(model, match, form_history(results), kickoff_day)
     return ({key: prediction[key] for key in ("probs", "expected_goals", "likely_score", "top_scores")},
             f"{results['date'].max():%Y-%m-%d}")
 
