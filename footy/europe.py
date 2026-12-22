@@ -125,6 +125,10 @@ def parse_champions_league(matches):
         # fullTime includes extra time and even penalties, so prefer regularTime.
         score = match["score"].get("regularTime") or match["score"]["fullTime"]
         played = match["status"] == "FINISHED"
+        if played and (score["home"] is None or score["away"] is None):
+            # One missing number would spoil the whole fit without any error.
+            print(f"warning: left out {home} v {away}: finished, but no score", file=sys.stderr)
+            continue
         kickoff = pd.Timestamp(match["utcDate"]).tz_convert("Europe/Paris").tz_localize(None)
         rows.append({
             "date": kickoff.normalize(), "time": f"{kickoff:%H:%M}" if match["status"] == "TIMED" else None,

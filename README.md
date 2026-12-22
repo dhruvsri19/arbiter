@@ -1,8 +1,9 @@
 # Football predictions
 
-Win, draw and loss chances for upcoming Premier League and La Liga matches,
-from a Dixon-Coles goals model. A backtest compares the model with the
-bookmakers, and a small website shows both.
+Win, draw and loss chances for upcoming Premier League, La Liga and Champions
+League matches, from a Dixon-Coles goals model. Backtests compare it with the
+bookmakers, or with a simple baseline where there are no free odds, and a small
+website shows both.
 
 ## Run it
 

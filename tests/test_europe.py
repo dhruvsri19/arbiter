@@ -160,3 +160,10 @@ def test_neutral_matches_are_neutral_in_the_fit_the_backtest_and_the_website():
     pair = pd.DataFrame({"date": when, "time": None, "home": ["S1", "W1"], "away": ["W1", "S1"], "neutral": True})
     one, other = (build.predict_fixture(model, f)["probs"] for f in pair.itertuples())
     assert abs(one["home"] - other["away"]) < 1e-3
+
+
+def test_a_finished_match_without_a_score_is_left_out(capsys):
+    missing = api_match(score={"fullTime": {"home": None, "away": None}}, home="FC Barcelona")
+    frame = europe.parse_champions_league([api_match(), missing])
+    assert list(frame["home"]) == ["Arsenal"]
+    assert "FC Barcelona" in capsys.readouterr().err
