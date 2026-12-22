@@ -1,0 +1,26 @@
+"""Loads past results and bookmaker odds from football-data.co.uk."""
+import pandas as pd
+
+URL = "https://www.football-data.co.uk/mmz4281/{season}/{league}.csv"
+SEASONS = ["2223", "2324", "2425", "2526", "2627"]  # 2627 = 2026/27, in progress
+LEAGUES = {"E0": "Premier League", "SP1": "La Liga"}
+
+COLUMNS = {
+    "Date": "date", "HomeTeam": "home", "AwayTeam": "away",
+    "FTHG": "home_goals", "FTAG": "away_goals", "FTR": "result",  # H, D or A
+    # Average bookmaker odds just before kickoff ("closing" odds)
+    "AvgCH": "odds_h", "AvgCD": "odds_d", "AvgCA": "odds_a",
+}
+
+
+def load_matches(league="E0", seasons=SEASONS):
+    frames = []
+    for season in seasons:
+        df = pd.read_csv(URL.format(season=season, league=league), encoding="utf-8-sig")
+        df = df[list(COLUMNS)].rename(columns=COLUMNS)
+        df["season"] = season
+        frames.append(df)
+    matches = pd.concat(frames, ignore_index=True)
+    matches = matches.dropna(subset=["home", "away", "home_goals", "away_goals"])
+    matches["date"] = pd.to_datetime(matches["date"], dayfirst=True)
+    return matches.sort_values("date").reset_index(drop=True)
