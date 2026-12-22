@@ -127,3 +127,36 @@ includes zero, so that part is likely, not proven.
 Limits: the baseline is easy to beat, and there are no free odds for a harder
 comparison. The prior strengths were set by judgement and not tuned.
 Finals are at a neutral ground, so the home advantage is split between both teams.
+
+## 6. Predicted score: following the likeliest result (adopted)
+
+**Problem.** Picking the single highest-probability cell in the score grid made
+1-1 the headline score in 73% of Premier League matches and 39% of La Liga
+matches, even when one team was a clear favourite to win. A single draw score
+like 1-1 can sit slightly higher than any individual win score (such as 1-0 or
+2-1), while all the win scores together add up to a much larger chance than a
+draw.
+
+The model was not overrating 1-1 itself: across the same period its average
+chance of 1-1 was 11.1% in the Premier League and 11.3% in La Liga, compared
+with real shares of 12.1% and 14.7%.
+
+**Change.** Pick the likeliest exact score among the scores that give the
+likeliest result (home win, draw or away win), and publish the three likeliest
+exact scores overall separately as `top_scores`. Outcome probabilities,
+expected goals and backtest numbers do not change.
+
+**Measured comparison** on 920 Premier League matches and 932 La Liga matches
+since August 2024:
+
+| League (matches) | Method | 1-1 share | Exact score | Right result |
+|---|---|---|---|---|
+| Premier League (920) | Single likeliest score | 73% | 12.0% | 38.7% |
+| Premier League (920) | Follows likeliest result | — | 10.4% | 50.0% |
+| La Liga (932) | Single likeliest score | 39% | 14.8% | 47.2% |
+| La Liga (932) | Follows likeliest result | — | 13.2% | 52.6% |
+
+**Cost.** Slightly fewer exact hits: 10.4% instead of 12.0% in the Premier
+League, and 13.2% instead of 14.8% in La Liga. Choosing within the likeliest
+result trades about 1.6 percentage points of exact-score hits so that the
+headline score always agrees with the predicted match result.

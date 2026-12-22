@@ -54,7 +54,11 @@ def cache(tmp_path, monkeypatch):
 def predictions(date="2026-12-26"):
     fixture = {"date": date, "time": "15:00", "home": "Hull", "away": "Arsenal",
                "probs": {"home": .3, "draw": .3, "away": .4}, "expected_goals": {"home": 1, "away": 1.5},
-               "likely_score": {"home": 1, "away": 1, "prob": .1}, "head_to_head": []}
+               "likely_score": {"home": 0, "away": 1, "prob": .1},
+               "top_scores": [{"home": 1, "away": 1, "prob": .12},
+                              {"home": 0, "away": 1, "prob": .1},
+                              {"home": 1, "away": 2, "prob": .08}],
+               "head_to_head": []}
     return {"leagues": [{"code": "E0", "name": "Premier League", "fixtures": [fixture]}]}
 
 
@@ -80,6 +84,7 @@ def test_preview_uses_only_earlier_matches(cache):
     assert report["id"] == "E0_Hull_Arsenal"
     assert report["actual"] is None and report["data_through"] == "2026-12-15"
     assert [team["matches_used"] for team in report["teams"]] == [3, 3]
+    assert report["prediction"]["top_scores"] == predictions()["leagues"][0]["fixtures"][0]["top_scores"]
 
 
 def test_red_card_rules_out_only_the_next_match(cache):

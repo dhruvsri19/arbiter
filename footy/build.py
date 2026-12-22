@@ -19,7 +19,8 @@ from footy import europe
 from footy.backtest import run_backtest
 from footy.form import head_to_head, recent_form
 from footy.ledger import LedgerError, append_ledger, ledger_key, read_ledger, track_record
-from footy.model import at_neutral_ground, expected_goals, fit_model, likeliest_score, outcome_probabilities, score_grid
+from footy.model import (at_neutral_ground, expected_goals, fit_model, likeliest_score,
+                         outcome_probabilities, score_grid, top_scores)
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = ROOT / "site" / "data" / "predictions.json"
@@ -83,6 +84,10 @@ def predict_fixture(model, fixture):
         "probs": {"home": home, "draw": draw, "away": away},
         "expected_goals": {"home": round(home_goals, 2), "away": round(away_goals, 2)},
         "likely_score": {"home": x, "away": y, "prob": round(prob, 4)},
+        "top_scores": [
+            {"home": sx, "away": sy, "prob": round(sprob, 4)}
+            for sx, sy, sprob in top_scores(grid)
+        ],
     }
 
 

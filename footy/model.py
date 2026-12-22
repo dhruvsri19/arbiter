@@ -209,6 +209,22 @@ def expected_goals(grid):
 
 
 def likeliest_score(grid):
-    """(home goals, away goals, probability) of the single likeliest score."""
-    x, y = np.unravel_index(np.argmax(grid), grid.shape)
+    """(home goals, away goals, probability) of the likeliest score for the likeliest result.
+
+    Picks the likeliest of [home win, draw, away win] (ties take the first),
+    then the highest-probability score in that part of the grid. Its
+    probability stays its chance over the whole grid.
+    """
+    rows, cols = np.indices(grid.shape)
+    masks = (rows > cols, rows == cols, rows < cols)
+    # Adding decimals leaves errors around 1e-17, so round before calling a tie.
+    mask = masks[int(np.argmax(outcome_probabilities(grid).round(12)))]
+    x, y = np.unravel_index(np.argmax(np.where(mask, grid, -1.0)), grid.shape)
     return int(x), int(y), float(grid[x, y])
+
+
+def top_scores(grid, count=3):
+    """The count likeliest exact scores overall, [(home, away, probability)], highest first."""
+    # Stable sort on -grid preserves row-major order on ties, matching np.argmax.
+    flat = np.argsort(-grid, axis=None, kind="stable")[:count]
+    return [(int(x), int(y), float(grid[x, y])) for x, y in zip(*np.unravel_index(flat, grid.shape))]

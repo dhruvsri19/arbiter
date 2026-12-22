@@ -67,7 +67,7 @@ def predict_score():
         raise SourceError(f"could not predict from SP1 results: {describe(error)}") from error
     match = SimpleNamespace(date=kickoff_day, time=None, home=NAMES[HOME], away=NAMES[AWAY])
     prediction = predict_fixture(model, match)
-    return ({key: prediction[key] for key in ("probs", "expected_goals", "likely_score")},
+    return ({key: prediction[key] for key in ("probs", "expected_goals", "likely_score", "top_scores")},
             f"{results['date'].max():%Y-%m-%d}")
 
 

@@ -86,7 +86,11 @@ def build_preview(league, prediction, fixtures, history, left_out, ids, already_
         "match": {"competition": league["name"], "season": SEASON, "date": prediction["date"],
                   "home": names[0], "away": names[1]},
         "data_through": max(m[-1].kickoff[:10] for m in matches.values()),
-        "prediction": {key: prediction[key] for key in ("probs", "expected_goals", "likely_score")},
+        "prediction": {
+            key: prediction[key]
+            for key in ("probs", "expected_goals", "likely_score", "top_scores")
+            if key in prediction
+        },
         "head_to_head": prediction["head_to_head"],
         "teams": described,
         "lineup_test": tactics.lineup_test(history, previous),
