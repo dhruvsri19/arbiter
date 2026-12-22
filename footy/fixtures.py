@@ -160,4 +160,7 @@ def load_fixtures(league: str, season: str = "2627") -> pd.DataFrame:
 
     # Sort in Python so None stays Python None (never NaN) and sorts last within a day.
     rows.sort(key=lambda r: (r["date"], r["time"] is None, r["time"] or ""))
-    return pd.DataFrame(rows, columns=COLUMNS).reset_index(drop=True)
+    fixtures = pd.DataFrame(rows, columns=COLUMNS)
+    # pandas 3 would store this as text and turn None into NaN.
+    fixtures["time"] = pd.Series([row["time"] for row in rows], dtype="object")
+    return fixtures
