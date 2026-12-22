@@ -183,6 +183,19 @@ With a free [football-data.org](https://www.football-data.org/) key, saved as
 fixtures get up-to-date days and kickoff times. Without it, or if it fails, they
 come from openfootball, where some days are provisional.
 
+## Champions League
+
+`footy/europe.py` fits one model to 15 domestic leagues and the Champions League
+together. Each team's strength is its league's strength plus how it compares
+within that league; matches between leagues show how strong each league is. On
+486 matches since September 2024 its log loss was 0.921, against 1.012 for a
+baseline that always gives the usual home/draw/away shares. `python3 -m
+footy.europe` repeats the test. There are no free bookmaker odds to compare with.
+
+Teams without free domestic results (such as Shakhtar and Slavia Prague) are
+judged on their European matches only, and the site says so. It needs the
+football-data.org key (see "Fixture dates"); without it, the site shows just the two leagues.
+
 ## Previews of upcoming matches
 
 ```
