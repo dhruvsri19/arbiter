@@ -10,7 +10,7 @@ seasons before 2024/25.
 they might show sooner how well a team plays.
 
 **Method.** Fit team strengths to a blend of real goals and the goals a team's
-shots on target would normally bring. We tried 109 combinations of settings on
+shots on target would normally bring. We tried just over 100 combinations of settings on
 2021/22 to 2023/24. The best was 40% shots, a 270-day half-life and a prior
 strength of 2. Counting shots off target did not help.
 
