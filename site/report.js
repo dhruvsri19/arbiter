@@ -102,11 +102,12 @@ function renderStatusState(node, compCode = null) {
   cleanupScrollSpy?.();
   cleanupScrollSpy = null;
   setActiveCompetition(compCode);
-  appEl.replaceChildren(buildBackLink(compCode), node);
+  const title = matchId ? "Match preview" : "Example match report";
+  document.title = `${title} \u2013 Matchday Model`;
+  appEl.replaceChildren(buildBackLink(compCode), el("h1", "page-title", title), node);
 }
 
 function renderUnknownMatch() {
-  document.title = "Match preview — Matchday Model";
   const compCode = resolveCompetitionCode(null, matchId);
   renderStatusState(
     el(
@@ -574,7 +575,7 @@ function formatTeamRecord(team) {
   if (!r) {
     return "\u2014";
   }
-  return `${r.won ?? 0}-${r.drawn ?? 0}-${r.lost ?? 0}`;
+  return [r.won, r.drawn, r.lost].every(isNum) ? `${r.won}-${r.drawn}-${r.lost}` : "\u2014";
 }
 
 function formatTeamGoals(team) {
@@ -582,7 +583,7 @@ function formatTeamGoals(team) {
   if (!r) {
     return "\u2014";
   }
-  return `${r.goals_for ?? 0}\u2013${r.goals_against ?? 0}`;
+  return [r.goals_for, r.goals_against].every(isNum) ? `${r.goals_for}\u2013${r.goals_against}` : "\u2014";
 }
 
 function formatMatchCountNote(label, homeName, homeCount, awayName, awayCount) {
@@ -653,7 +654,7 @@ function renderCompareSection(teams, dataThrough) {
   };
 
   const appendCompareGroup = (headingText, rows) => {
-    card.append(el("h4", "insight-group", headingText));
+    card.append(el("h3", "insight-group", headingText));
     const compare = el("div", "compare");
     for (const [leftVal, label, rightVal] of rows) {
       const row = el("div", "compare-row");

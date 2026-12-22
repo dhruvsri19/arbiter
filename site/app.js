@@ -56,6 +56,8 @@ function dayTitle(date) {
   return isThisYear ? formatDate(date).replace(/ \d+$/, "") : formatDate(date);
 }
 
+const teamName = (name) => name || "Unknown team";
+
 function hasChances(fixture) {
   const { home, draw, away } = fixture.probs ?? {};
   return [home, draw, away].every(isNumber);
@@ -124,7 +126,7 @@ function renderFormResult(match) {
   const venue = { H: " (home)", A: " (away)" }[match.venue] ?? "";
   row.append(
     renderPill(match.result ?? "?"),
-    el("span", null, `${match.opponent ?? "Unknown team"}${venue}`),
+    el("span", null, `${teamName(match.opponent)}${venue}`),
     el("span", "nowrap", scoreText(match.goals_for, match.goals_against)),
     el("span", "result-date nowrap", shortDate(match.date))
   );
@@ -134,7 +136,7 @@ function renderFormResult(match) {
 function renderMeeting(match) {
   const row = el("li", "result result--plain");
   row.append(
-    el("span", null, `${match.home} ${scoreText(match.home_goals, match.away_goals)} ${match.away}`),
+    el("span", null, `${teamName(match.home)} ${scoreText(match.home_goals, match.away_goals)} ${teamName(match.away)}`),
     el("span", "result-date nowrap", shortDate(match.date))
   );
   return row;
@@ -460,7 +462,7 @@ function renderRecentScored(matches) {
   const rows = matches.map((match) => {
     const chance = actualResultChance(match);
     return [
-      `${match.home} v ${match.away}`,
+      `${teamName(match.home)} v ${teamName(match.away)}`,
       shortDate(match.date),
       scoreText(match.home_goals, match.away_goals),
       isNumber(chance) ? percent(chance) : "\u2013",
