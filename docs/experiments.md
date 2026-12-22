@@ -60,3 +60,50 @@ In the Premier League the gap was 0.0060 (-0.0040 to 0.0161), which could be luc
 past scores, plus things it can't see, such as injuries, transfers and lineups.
 To add anything, the model needs new information, not another way of using the
 same results. The code is on the branch `experiment/market`.
+
+## 3. Learning from expected goals (22 December 2026): not adopted yet
+
+**Idea.** xG measures how good each chance was, so it might beat goals and
+shots on target as a guide to how well a team plays.
+
+**Method.** We only have xG for 2026/27, which is too little to test on. StatsBomb
+publishes 2015/16 for free, so we used the four leagues where it has nearly every
+match: Premier League, La Liga, Serie A and Ligue 1. That is 1,520 matches this
+project had never touched. As now, xG was known for the current season only, with
+goals before it. The weight given to xG in each league was chosen on the other three.
+
+**Rule, set beforehand.** Count it as an improvement only if the 95% range of the
+gain in log loss is above zero.
+
+| League | Gain from xG | 95% range |
+|---|---|---|
+| Premier League | +0.0026 | -0.0018 to 0.0068 |
+| La Liga | +0.0042 | -0.0009 to 0.0094 |
+| Serie A | +0.0035 | -0.0027 to 0.0096 |
+| Ligue 1 | -0.0039 | -0.0115 to 0.0042 |
+| **All four** | **+0.0016** | **-0.0014 to 0.0046** |
+
+**Result.** Not adopted: the range includes zero. It is still the most promising
+idea so far, because three of the four leagues improved, and it is worth repeating
+when we have a full season of our own xG.
+
+## 4. Is our pressing estimate any good? (22 December 2026): yes, as a rough guide
+
+The previews estimate pressing without knowing where on the pitch anything
+happened. StatsBomb's data does have locations, so we compared the two on 1,551
+matches from 2015/16.
+
+- Over 10 matches, our estimate and the usual location-based measure (opponent
+  passes per defensive action, away from the pressing team's own goal) had a
+  correlation of 0.81.
+- Of the 19 teams our rule would call heavy pressers, 18 pressed more than their
+  league's average, and 15 clearly more.
+
+So "seem to press more than most" is fair wording, but the exact number is not
+real pressing data.
+
+The code for both is on the branch `experiment/xg`.
+
+![StatsBomb](https://raw.githubusercontent.com/hudl/open-data/master/img/SB%20-%20Icon%20Lockup%20-%20Colour%20positive.png)
+
+Data for experiments 3 and 4: [StatsBomb Open Data](https://github.com/statsbomb/open-data).
