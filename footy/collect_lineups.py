@@ -21,6 +21,7 @@ import argparse
 import json
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -41,6 +42,7 @@ DETAILS = ["lineups", "events"]
 FIRST_DAY = f"{SEASON}-09-01"  # rounds 1 to 3 also list the summer's qualifying matches
 FINISHED = {"FT", "AET", "PEN"}
 NEWEST_ROUNDS = 3  # enough lineups for a first suggestion
+FAR_DAYS = 14  # rounds that start later than this can wait
 RETRY_DAYS = 3  # an empty answer about a match this recent may still be filled in
 
 # TheSportsDB name -> the name in predictions.json. Every team is listed, even
@@ -75,9 +77,15 @@ TEAM_NAMES |= {  # the league teams that are not in the Champions League
 def fetch_round(competition, number):
     query = urllib.parse.urlencode({"id": ROUNDS[competition][0], "r": number, "s": f"{SEASON}-{SEASON + 1}"})
     request = urllib.request.Request(f"{ROUNDS_URL}?{query}", headers={"User-Agent": "matchday-model"})
-    time.sleep(2.1)  # 30 requests a minute
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)
+    for last_try in (False, True):
+        time.sleep(2.5)  # about 30 requests a minute are allowed
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code != 429 or last_try:
+                raise
+            time.sleep(60)  # the limit starts afresh each minute
 
 
 def round_file(cache, competition, number):
@@ -105,25 +113,29 @@ def round_is_current(events, now, saved):
 def refresh_rounds(cache, now):
     """Asks again for each round that may have changed. True unless a request failed.
 
-    The first run asks for every round, which takes about three minutes.
+    The first run needs about 50 requests, or two to four minutes.
     """
     failures, in_a_row = 0, 0
-    for competition, number in ((c, n) for c, (_, numbers, _) in ROUNDS.items() for n in numbers):
-        file = round_file(cache, competition, number)
-        saved = datetime.fromtimestamp(file.stat().st_mtime, timezone.utc).date() if file.exists() else None
-        if saved and round_is_current(read_round(cache, competition, number), now, saved):
-            continue
-        try:
-            answer = fetch_round(competition, number)
-            if answer.get("events"):  # never swap a list we have for an empty one
-                write_atomically(file, json.dumps(answer, ensure_ascii=False))
-            in_a_row = 0
-        except FAILURES as error:
-            print(f"warning: no new list for {competition} round {number}: {type(error).__name__}: {error}",
-                  file=sys.stderr)
-            failures, in_a_row = failures + 1, in_a_row + 1  # the copy we have, if any, is still there
-            if in_a_row == MAX_FAILURES:
-                break
+    far_away = f"{now + timedelta(days=FAR_DAYS):%Y-%m-%d}"
+    for competition, (_, numbers, _) in ROUNDS.items():
+        for number in numbers:
+            file, events = round_file(cache, competition, number), read_round(cache, competition, number)
+            saved = datetime.fromtimestamp(file.stat().st_mtime, timezone.utc).date() if file.exists() else None
+            if not (saved and round_is_current(events, now, saved)):
+                try:
+                    answer = fetch_round(competition, number)
+                    if answer.get("events"):  # never swap a list we have for an empty one
+                        write_atomically(file, json.dumps(answer, ensure_ascii=False))
+                        events = read_round(cache, competition, number)
+                    in_a_row = 0
+                except FAILURES as error:
+                    print(f"warning: no new list for {competition} round {number}: {type(error).__name__}: {error}",
+                          file=sys.stderr)
+                    failures, in_a_row = failures + 1, in_a_row + 1  # the copy we have, if any, is still there
+                    if in_a_row == MAX_FAILURES:
+                        return False
+            if events and min(e["dateEvent"] for e in events) > far_away:
+                break  # later rounds are even further away
     return failures == 0
 
 
