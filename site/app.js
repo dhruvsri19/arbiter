@@ -476,13 +476,11 @@ function renderTrackRecord(record) {
     "Track record",
     "Predictions saved before match day and scored afterwards. They are never edited."
   );
-  if (!record) {
+  const { recorded, scored } = record ?? {};
+  if (!isNumber(recorded) || !isNumber(scored)) {
     section.append(renderCard(el("p", "prose", "The track record is not available yet.")));
     return section;
   }
-
-  const recorded = record.recorded ?? 0;
-  const scored = record.scored ?? 0;
   const since = isDate(record.since) ? ` since ${formatDate(record.since)}` : "";
   const saved = `${recorded} ${recorded === 1 ? "prediction" : "predictions"} saved${since}, ${scored} scored.`;
   if (scored === 0) {

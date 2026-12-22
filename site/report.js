@@ -44,6 +44,11 @@ function matchCount(n, adjective = "") {
   return `${n} ${adjective ? `${adjective} ` : ""}${unit}`;
 }
 
+/** " (3 times)", or nothing when the count is unknown. */
+function countNote(n, unit) {
+  return isNum(n) ? ` (${n} ${unit}${n === 1 ? "" : "s"})` : "";
+}
+
 function safeFormatDate(isoDate) {
   if (typeof isoDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
     return formatDate(isoDate);
@@ -253,6 +258,9 @@ function renderHero(data) {
 
   const probs = pred.probs;
   if (probs && isNum(probs.home) && isNum(probs.draw) && isNum(probs.away)) {
+    if (!upcoming) {
+      section.append(el("h2", "hero-label", "What we predicted before the match"));
+    }
     section.append(renderOutcomes(home, away, probs));
   }
 
@@ -269,7 +277,7 @@ function renderHero(data) {
 
   const xg = pred.expected_goals;
   if (xg && isNum(xg.home) && isNum(xg.away)) {
-    factItems.push(["Expected goals", `${xg.home.toFixed(1)}\u2013${xg.away.toFixed(1)}`]);
+    factItems.push([upcoming ? "Expected goals" : "Predicted expected goals", `${xg.home.toFixed(1)}\u2013${xg.away.toFixed(1)}`]);
   }
 
   const facts = buildFacts(factItems);
@@ -322,7 +330,12 @@ function setupScrollSpy(nav, sections) {
 
   const markCurrent = (activeId) => {
     for (const [id, link] of links) {
-      link?.setAttribute("aria-current", id === activeId ? "true" : "false");
+      const isCurrent = id === activeId;
+      if (isCurrent && link.getAttribute("aria-current") !== "true") {
+        // Keep the marked link in view when the bar is wider than a phone.
+        nav.scrollTo({ left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2 });
+      }
+      link.setAttribute("aria-current", String(isCurrent));
     }
   };
 
@@ -517,7 +530,8 @@ function renderLineupsSection(teams) {
           dot.setAttribute("aria-hidden", "true");
           playerEl.append(dot, el("span", null, name));
 
-          const srParts = [];
+          const position = groupPlayersByPosition([player])[0]?.label;
+          const srParts = position ? [position.replace(/s$/, "").toLowerCase()] : [];
           if (starts !== null) {
             srParts.push(`${starts} ${starts === 1 ? "start" : "starts"}`);
           }
@@ -848,12 +862,11 @@ function renderSubstitutionsSection(teams) {
     if (Array.isArray(subs?.common) && subs.common.length > 0) {
       const list = el("ul", "list");
       for (const change of subs.common) {
-        const unit = change.times === 1 ? "time" : "times";
         list.append(
           el(
             "li",
             null,
-            `${change.off ?? "Unknown"} off for ${change.on ?? "Unknown"} (${change.times ?? 0} ${unit})`
+            `${change.off ?? "Unknown"} off for ${change.on ?? "Unknown"}${countNote(change.times, "time")}`
           )
         );
       }
@@ -930,9 +943,8 @@ function renderSubstitutionsSection(teams) {
     ) {
       const list = el("ul", "list");
       for (const item of team.rotation.most_used) {
-        const unit = item.starts === 1 ? "start" : "starts";
         list.append(
-          el("li", null, `${item.player ?? "Unknown"} (${item.starts ?? 0} ${unit})`)
+          el("li", null, `${item.player ?? "Unknown"}${countNote(item.starts, "start")}`)
         );
       }
       squadDetails.append(list);

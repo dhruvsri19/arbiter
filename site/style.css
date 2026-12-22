@@ -92,6 +92,8 @@ button, summary { font: inherit; color: inherit; cursor: pointer; }
 .versus-team { display: grid; justify-items: center; gap: 10px; font-weight: 600; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
 .versus-score { font-size: 38px; font-weight: 700; letter-spacing: -.04em; line-height: 1; white-space: nowrap; font-variant-numeric: proportional-nums; }
 .versus-caption { margin-top: 6px; color: var(--muted); font-size: 13px; }
+.hero-label { margin-top: 26px; text-align: center; font-size: 15px; }
+.hero-label + .split { margin-top: 12px; }
 .split { margin-top: 24px; display: flex; gap: 3px; height: 8px; }
 .split span { border-radius: 3px; min-width: 3px; background: var(--quiet-bar); }
 .split .is-top { background: var(--accent); } /* green always means the likeliest result */
