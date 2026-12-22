@@ -64,11 +64,14 @@ button, summary { font: inherit; color: inherit; cursor: pointer; }
 .pair { margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .pair .card { margin: 0; }
 
-/* Team name with its colour disc */
+/* Team name with its crest, or a colour disc */
 .team { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 500; }
 .team-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.disc { flex: none; width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(90deg, var(--c1, #8b949c) 50%, var(--c2, #b9c0c6) 50%); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .16), 0 0 0 1px rgb(255 255 255 / .22); }
-.disc--large { width: 44px; height: 44px; }
+.crest { flex: none; width: 20px; height: 20px; object-fit: contain; }
+.crest--large { width: 52px; height: 52px; }
+@media (prefers-color-scheme: dark) { .crest--navy { filter: brightness(0) invert(1); } }
+.disc { flex: none; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(90deg, var(--c1, #8b949c) 50%, var(--c2, #b9c0c6) 50%); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .16), 0 0 0 1px rgb(255 255 255 / .22); }
+.disc--large { width: 52px; height: 52px; }
 
 /* Match list */
 .day { display: grid; grid-template-columns: minmax(0, 1fr) 204px; align-items: center; padding: 14px 20px 10px; }

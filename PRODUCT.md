@@ -19,7 +19,7 @@ Every prediction is recorded before kickoff in a public ledger that is never edi
 - Static site (plain HTML, CSS and JavaScript modules, no framework or build step) on GitHub Pages, updated once a day.
 - All running costs stay zero.
 - Lineup previews exist only for some matches; Champions League has no bookmaker comparison.
-- No club crests, player photos or league logos: we have no rights to them.
+- Club crests are linked from football-data.org (the owner chose this on 2026-12-23), never copied into the repo.
 - Data and other people's text are inserted as text only.
 - Required credits: football-data.co.uk, openfootball and "Football data provided by the Football-Data.org API".
 

@@ -1,6 +1,26 @@
-// Club colours, [main, second], for the small discs beside team names. These
-// stand in for crests, which we have no rights to use. An unlisted team gets a
-// plain grey disc.
+// Official crests, loaded from football-data.org, which supplies our fixtures.
+// They belong to the clubs. The files are linked, not copied into this project.
+export const CREST_BASE = "https://crests.football-data.org/";
+export const TEAM_CRESTS = {
+  AEK: "1899.png", Alaves: "263.png", Arsenal: "57.png", "Aston Villa": "58.png", "Ath Bilbao": "77.png",
+  "Ath Madrid": "78.png", Barcelona: "81.png", "Bayern Munich": "5.png", Betis: "90.png",
+  "Bodo/Glimt": "5721.png", Bournemouth: "bournemouth.png", Brentford: "402.png", Brighton: "397.png",
+  Celta: "558.png", Chelsea: "61.png", "Club Brugge": "851.png", Como: "7397.png", Coventry: "1076.png",
+  "Crystal Palace": "354.png", Dortmund: "4.png", Elche: "285.png", Espanol: "80.png", Everton: "62.png",
+  "FK Shakhtar Donetsk": "1887.png", Fenerbahce: "613.png", Feyenoord: "675.png", Fulham: "63.png",
+  Galatasaray: "610.png", Getafe: "82.png", Hull: "322.png", Inter: "108.png", Ipswich: "349.png",
+  LASK: "2016.png", "La Coruna": "560.png", Leeds: "341.png", Lens: "546.png", Levante: "88.png",
+  Lille: "521.png", Liverpool: "64.png", Malaga: "84.png", "Man City": "65.png", "Man United": "66.png",
+  Napoli: "113.png", Newcastle: "67.png", "Nott'm Forest": "351.png", Osasuna: "79.png",
+  "PSV Eindhoven": "674.png", "Paris SG": "524.png", Porto: "503.png", "RB Leipzig": "721.png",
+  "Real Madrid": "86.png", Roma: "100.png", "SK Slavia Praha": "930.png", "Sabah FK": "10233.png",
+  Santander: "5335.png", Sevilla: "559.png", Sociedad: "92.png", "Sp Lisbon": "498.png", Stuttgart: "10.png",
+  Sunderland: "71.png", Tottenham: "73.png", Valencia: "95.png", Vallecano: "87.png", Viking: "5720.png",
+  Villarreal: "94.png", "ŠK Slovan Bratislava": "7509.png",
+};
+
+// Club colours, [main, second], for the disc shown when a crest is missing or
+// does not load. An unlisted team gets a plain grey disc.
 export const TEAM_COLOURS = {
   Arsenal: ["#e0202b", "#ffffff"], "Aston Villa": ["#7a1f3d", "#9bd0f0"], Bournemouth: ["#c8141e", "#111111"],
   Brentford: ["#d8202c", "#ffffff"], Brighton: ["#0a5bc4", "#ffffff"], Burnley: ["#6c1d45", "#99d6ea"],

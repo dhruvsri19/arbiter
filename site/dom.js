@@ -1,5 +1,5 @@
 import { roundPercents } from "./format.js";
-import { TEAM_COLOURS } from "./teams.js";
+import { CREST_BASE, TEAM_COLOURS, TEAM_CRESTS } from "./teams.js";
 
 /**
  * Create a DOM element with optional class name and textContent (never HTML).
@@ -17,8 +17,8 @@ export function el(tag, className, text) {
 
 const RESULT_WORDS = { W: "Won", D: "Drew", L: "Lost" };
 
-/** A small disc in the club's colours, standing in for a crest. */
-export function teamDisc(name, { large = false } = {}) {
+/** A small disc in the club's colours, for when there is no crest. */
+function teamDisc(name, large) {
   const disc = el("span", large ? "disc disc--large" : "disc");
   const colours = Object.hasOwn(TEAM_COLOURS, name) ? TEAM_COLOURS[name] : null;
   if (colours) {
@@ -28,10 +28,25 @@ export function teamDisc(name, { large = false } = {}) {
   return disc;
 }
 
-/** Disc and name on one line. */
+/** The club's crest, or its colour disc when there is none or it fails to load. */
+export function teamBadge(name, { large = false } = {}) {
+  if (!Object.hasOwn(TEAM_CRESTS, name)) {
+    return teamDisc(name, large);
+  }
+  const crest = el("img", large ? "crest crest--large" : "crest");
+  crest.classList.toggle("crest--navy", name === "Tottenham"); // too dark for the dark theme
+  crest.alt = ""; // the name is always written beside it
+  crest.referrerPolicy = "no-referrer";
+  crest.decoding = "async";
+  crest.addEventListener("error", () => crest.replaceWith(teamDisc(name, large)), { once: true });
+  crest.src = CREST_BASE + TEAM_CRESTS[name];
+  return crest;
+}
+
+/** Badge and name on one line. */
 export function teamLabel(name, nameTag = "span", nameClass = "team-name") {
   const label = el("span", "team");
-  label.append(teamDisc(name), el(nameTag, nameClass, name));
+  label.append(teamBadge(name), el(nameTag, nameClass, name));
   return label;
 }
 
@@ -46,7 +61,7 @@ export function outcomePercents(probs) {
 export function renderVersus(home, away, score, caption) {
   const side = (name) => {
     const block = el("div", "versus-team");
-    block.append(teamDisc(name, { large: true }), el("span", null, name));
+    block.append(teamBadge(name, { large: true }), el("span", null, name));
     return block;
   };
   const middle = el("div");

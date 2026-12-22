@@ -4,7 +4,7 @@ import {
   renderOutcomes,
   renderTableWrap,
   renderVersus,
-  teamDisc,
+  teamBadge,
   teamLabel,
 } from "./dom.js";
 import {
@@ -172,7 +172,7 @@ function buildTable(headers, rows, ariaLabel, { textCols = [] } = {}) {
 function buildTeamCardHeader(team, extraText) {
   const head = el("div", "team");
   const name = team?.name || (team?.side === "away" ? "Away" : "Home");
-  head.append(teamDisc(name), el("h3", "card-title", name));
+  head.append(teamBadge(name), el("h3", "card-title", name));
   if (extraText) {
     head.append(el("span", "muted", extraText));
   }
