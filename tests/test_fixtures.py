@@ -228,3 +228,56 @@ def test_local_path_with_spaces(tmp_path, monkeypatch):
     assert len(df) == 1
     assert df["home"].iloc[0] == "Sunderland"
     assert df["away"].iloc[0] == "Hull"
+
+
+def test_time_cleaning_and_sorting(tmp_path, monkeypatch):
+    _write_feed(
+        tmp_path,
+        "2026-27",
+        "en.1",
+        [
+            {
+                "date": "2026-12-26",
+                "time": "25:00",
+                "team1": "Arsenal FC",
+                "team2": "Chelsea FC",
+            },
+            {
+                "date": "2026-12-26",
+                "time": "15:00 UTC+1",
+                "team1": "Liverpool FC",
+                "team2": "Everton FC",
+            },
+            {
+                "date": "2026-12-26",
+                "time": "12:30",
+                "team1": "Brentford FC",
+                "team2": "Fulham FC",
+            },
+            {
+                "date": "2026-12-26",
+                "time": "TBC",
+                "team1": "Aston Villa FC",
+                "team2": "Leeds United FC",
+            },
+            {
+                "date": "2026-12-26",
+                "time": "9:30",
+                "team1": "Newcastle United FC",
+                "team2": "Sunderland AFC",
+            },
+        ],
+    )
+    monkeypatch.setenv("FOOTY_FIXTURES_URL", str(tmp_path / "{season}" / "{file}.json"))
+
+    df = load_fixtures("E0")
+    assert df["time"].tolist() == ["09:30", "12:30", "15:00", None, None]
+    assert df["home"].tolist() == [
+        "Newcastle",
+        "Brentford",
+        "Liverpool",
+        "Arsenal",
+        "Aston Villa",
+    ]
+    assert df["time"].iloc[3] is None
+    assert df["time"].iloc[4] is None

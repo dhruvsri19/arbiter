@@ -237,7 +237,23 @@ function renderBacktestSection(league) {
       "Each match above was predicted using only results played before it, and the simple baseline always uses the usual home, draw, and away frequencies."
   );
 
-  section.append(summary, explanation);
+  const metricNotes = [
+    ["Accuracy", "How often the likeliest result happened."],
+    [
+      "Brier score",
+      "How far the chances were from what actually happened. 0 is perfect; giving every result an equal chance scores about 0.667.",
+    ],
+    [
+      "Log loss",
+      "Similar, but punishes confident wrong predictions much more. Giving every result an equal chance scores about 1.099.",
+    ],
+  ];
+  const glossary = el("dl", "accuracy-glossary");
+  for (const [term, description] of metricNotes) {
+    glossary.append(el("dt", null, term), el("dd", null, description));
+  }
+
+  section.append(summary, explanation, glossary);
   return section;
 }
 

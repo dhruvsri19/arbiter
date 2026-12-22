@@ -1,7 +1,9 @@
 """Loads upcoming fixtures from openfootball JSON feeds."""
 import json
 import os
+import re
 from pathlib import Path
+from typing import Optional
 from urllib.parse import urlparse
 from urllib.request import urlopen
 
@@ -66,6 +68,8 @@ TEAM_NAMES = {
 
 COLUMNS = ["date", "time", "home", "away"]
 
+_TIME_RE = re.compile(r"^\s*(\d{1,2}):(\d{2})(?!\d)", re.ASCII)
+
 
 def _format_season(season: str) -> str:
     """Convert short season code like '2627' to openfootball's '2026-27'."""
@@ -105,6 +109,19 @@ def _map_team(name: str) -> str:
     return TEAM_NAMES[name]
 
 
+def _clean_time(raw_time: object) -> Optional[str]:
+    """Parse a kickoff time into zero-padded 'HH:MM', or None if invalid/missing."""
+    if not isinstance(raw_time, str):
+        return None
+    match = _TIME_RE.match(raw_time)
+    if not match:
+        return None
+    hour, minute = int(match.group(1)), int(match.group(2))
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return None
+    return f"{hour:02d}:{minute:02d}"
+
+
 def load_fixtures(league: str, season: str = "2627") -> pd.DataFrame:
     """Load unplayed fixtures for a league and season as a sorted DataFrame."""
     if league not in LEAGUE_FILES:
@@ -125,8 +142,7 @@ def load_fixtures(league: str, season: str = "2627") -> pd.DataFrame:
         if _is_played(match):
             continue
         date = pd.to_datetime(match["date"]).normalize()
-        raw_time = match.get("time")
-        time_str = str(raw_time) if raw_time else None
+        time_str = _clean_time(match.get("time"))
         rows.append({
             "date": date,
             "time": time_str,
