@@ -1,0 +1,140 @@
+# Football predictions
+
+Win, draw and loss chances for upcoming Premier League and La Liga matches,
+from a Dixon-Coles goals model. A backtest compares the model with the
+bookmakers, and a small website shows both.
+
+## Run it
+
+Needs Python 3.10 or newer.
+
+```sh
+python3 -m pip install -r requirements.txt
+python3 -m footy.build              # writes site/data/predictions.json
+python3 -m http.server -d site      # then open http://localhost:8000
+```
+
+Build options:
+
+- `--today 2026-12-22` uses only results from before that date (default: today, UTC)
+- `--days 14` sets how many days of fixtures to list
+- `--out FILE` writes somewhere else
+
+If a source can't be read, the build prints one line, exits with an error and
+leaves the previous file as it was. To work offline, set `FOOTY_RESULTS_URL` to
+a path such as `/my/folder/{season}_{league}.csv`, and `FOOTY_FIXTURES_URL` to
+one such as `/my/folder/{season}_{file}.json`.
+
+Tests:
+
+```sh
+python3 -m pytest
+node --test tests/*.mjs
+```
+
+## How the model works
+
+The code is in `footy/model.py`.
+
+1. **Every team gets an attack and a defence number.** 0 is average and higher
+   is better. There is also one home advantage and one base scoring rate for
+   the league.
+2. **These give the average goals for each side:**
+
+   ```
+   home average = exp(base + home advantage + home attack - away defence)
+   away average = exp(base + away attack - home defence)
+   ```
+
+   `exp` keeps the averages positive.
+3. **Poisson turns an average into chances** of 0, 1, 2, ... goals. Multiplying
+   the two teams' chances fills a grid with the probability of every score.
+4. **The Dixon-Coles correction adjusts four scores:** 0-0, 1-0, 0-1 and 1-1.
+   Plain Poisson treats the two teams' goals as independent, which gives too few
+   low draws. One number, rho, sets the size of the correction.
+5. **The numbers are fitted by maximum likelihood:** we look for the values that
+   make the real past scores most probable. Two things are added:
+   - *Time decay.* A match from a year ago counts half as much as one today.
+   - *Regularisation.* Moving a team's numbers away from a starting value costs
+     something, so a few odd results can't produce extreme strengths. Most teams
+     start at 0. Newly promoted teams start at -0.3 for both attack and defence,
+     because they are usually weaker than average, and then their results take over.
+6. **Everything shown comes from the same grid.** Home win, draw and away win are
+   sums over parts of it. Expected goals are its averages, and the likeliest
+   score is its largest cell.
+
+## How the backtest avoids using the future
+
+The code is in `footy/backtest.py`. It is a walk-forward backtest: it moves through
+time the way a real forecaster would. For each match date since August 2024, it
+refits the model on results from before that date, predicts that day's matches,
+then moves on. Matches on the same day never inform each other.
+
+The settings (half-life, regularisation strength and promoted teams' starting
+value) are a quieter way to leak the future. They were chosen on 2021/22 to
+2023/24 only, before the backtest period begins. `python3 -m footy.backtest`
+repeats that search in a couple of minutes.
+
+Three forecasts are scored on exactly the same matches:
+
+- **Model:** the one above. It never sees any odds.
+- **Bookmaker:** average closing odds. 1/odds gives a chance, but the three add
+  up to more than 1 because of the bookmaker's margin, so each is divided by the total.
+- **Baseline:** how often home wins, draws and away wins have happened so far,
+  whoever is playing. A useful model has to beat this.
+
+## What the metrics mean
+
+- **Accuracy:** how often the likeliest outcome happened. Higher is better. It
+  ignores confidence: 40% and 90% count the same.
+- **Brier score:** the squared gap between the forecast and what happened (1 for
+  the actual outcome, 0 for the others), added over the three outcomes and
+  averaged over matches. Lower is better. 0 is perfect and 2 is the worst. Always
+  saying 1/3 each scores 0.667.
+- **Log loss:** the average of -ln(probability given to what happened). Lower is
+  better. It punishes confident mistakes hard. Always saying 1/3 each scores 1.099.
+
+## Results
+
+Measured on 22 December 2026.
+
+**Premier League**, 920 matches, 16 August 2024 to 21 December 2026
+
+| | Accuracy | Brier | Log loss |
+|---|---|---|---|
+| Model | 50.0% | 0.6021 | 1.0056 |
+| Bookmaker | 51.6% | 0.5963 | 0.9964 |
+| Baseline | 42.0% | 0.6570 | 1.0845 |
+
+**La Liga**, 932 matches, 15 August 2024 to 21 December 2026
+
+| | Accuracy | Brier | Log loss |
+|---|---|---|---|
+| Model | 52.6% | 0.5760 | 0.9711 |
+| Bookmaker | 55.3% | 0.5599 | 0.9472 |
+| Baseline | 45.8% | 0.6430 | 1.0646 |
+
+**The model clearly beats the baseline and loses to the bookmaker** on every
+metric in both leagues. That is expected: closing odds include team news and a
+great deal of betting money. Don't use this model to bet.
+
+## Limits
+
+- It only sees final scores. It knows nothing about lineups, injuries,
+  suspensions, transfers, new managers, rest days or how much a match matters.
+- The likeliest exact score is usually wrong. It often has only a 10-15% chance,
+  and it can be 1-1 even when one side is the favourite to win.
+- Promoted teams are guesswork for the first few weeks of a season.
+- Home advantage is one number for the whole league.
+- The seasons used to choose the settings include results from when stadiums
+  were empty during the pandemic.
+
+## Data
+
+- Results and odds: [football-data.co.uk](https://www.football-data.co.uk/),
+  free to download. Thank you to Joseph Buchdahl, who runs it.
+- Fixtures: [openfootball](https://github.com/openfootball/football.json), public
+  domain (CC0). It is updated by volunteers, so a rescheduled match can show its
+  old date for a while.
+- Method: M. Dixon and S. Coles, "Modelling Association Football Scores and
+  Inefficiencies in the Football Betting Market", *Applied Statistics*, 1997.
