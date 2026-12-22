@@ -4,7 +4,7 @@ import json
 import pytest
 
 from footy import highlightly, preview, tactics
-from footy.collect_current import wanted
+from footy.collect_current import download_order, wanted
 
 HOME, AWAY = 1, 2
 
@@ -35,7 +35,8 @@ EVENTS = [event("Own Goal", HOME, "10", 205), event("VAR Goal Cancelled", AWAY, 
 
 
 @pytest.fixture
-def cache(tmp_path):
+def cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(preview, "read_xg", lambda code: None)  # no internet in tests
     folder = tmp_path / "highlightly"
     for kind in ("lineups", "events"):
         (folder / kind).mkdir(parents=True)
@@ -110,3 +111,11 @@ def test_names_are_cleaned():
 def test_newest_matches_are_wanted_first_and_unplayed_ones_never():
     season = [listed(n, f"2026-11-{n:02d}") for n in range(1, 16)] + [listed(99, "2026-12-30", None, "Not started")]
     assert [m["id"] for m in wanted(season)] == list(range(15, 5, -1))
+
+
+def test_every_team_gets_a_minimum_before_statistics():
+    season = [listed(n, f"2026-11-{n:02d}") for n in range(1, 9)]
+    first, rest = download_order(season)
+    assert first[:2] == [(8, "lineups"), (8, "events")]
+    assert [job for job in first if job[1] == "statistics"] == first[8:] and len(first) == 12
+    assert len(rest) == 24

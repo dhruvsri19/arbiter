@@ -366,12 +366,13 @@ def key_facts(matches, team):
         state_of(*m.score(team, before=g.order + 1)) == "losing" for g in m.goals)]
     with_stats = [m for m in matches if all(
         "expected_goals" in m.stats.get(side, {}) for side in (m.home, m.away))]
-    narrow = sum(m.score(team)[0] - m.score(team)[1] == 1 for m in matches)
+    narrow = sum(m.score(team)[0] - m.score(team)[1] == 1 for m in with_stats)
     changed_ahead = [m for m in matches if any(
         c.team == team and state_of(*m.score(team, before=c.order)) == "winning" for c in m.changes)]
     facts = {"won_after_changing_ahead": record(changed_ahead, team)["won"],
              "trailed": len(trailed), "won_after_trailing": record(trailed, team)["won"],
-             "one_goal_wins": narrow, "stats_matches": len(with_stats)}
+             "stats_matches": len(with_stats), "xg_wins": record(with_stats, team)["won"],
+             "xg_one_goal_wins": narrow}
     if with_stats:
         facts["xg_for"] = statistics.mean(m.stats[team]["expected_goals"] for m in with_stats)
         facts["xg_against"] = statistics.mean(

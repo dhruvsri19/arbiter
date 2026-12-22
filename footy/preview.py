@@ -10,9 +10,12 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from footy import highlightly, tactics
+import pandas as pd
+
+import data
+from footy import highlightly, style, tactics
+from footy.build import CURRENT_SEASON, describe, write_atomically
 from footy.build import DEFAULT_OUT as PREDICTIONS
-from footy.build import write_atomically
 from footy.collect import CACHE, RECENT_MATCHES, teams_of
 from footy.report import COMMON_NOTES, collect_facts, describe_team, find_insights
 
@@ -30,7 +33,10 @@ def last_played(fixtures, team):
 
 
 def write_notes(names, teams, matches, fixtures, left_out):
-    notes = ["Uses only matches from this season, played before this one.", *COMMON_NOTES]
+    notes = ["Uses only matches from this season, played before this one.", *COMMON_NOTES,
+             "Expected goals (xG) measure how good a team's chances were. They cover its last league matches, which can be "
+             "more matches than the lineups cover.",
+             "Pressing is estimated from tackles, interceptions and fouls anywhere on the pitch, so it is only a rough guide."]
     for team, name in zip(teams, names):
         if len(matches[team]) < RECENT_MATCHES:
             notes.append(f"Only {len(matches[team])} recent matches are downloaded for {name}, so treat its numbers with care.")
@@ -45,7 +51,7 @@ def write_notes(names, teams, matches, fixtures, left_out):
     return notes
 
 
-def build_preview(league, prediction, fixtures, history, left_out, ids, already_listed=()):
+def build_preview(league, prediction, fixtures, history, left_out, ids, already_listed=(), results=None):
     """One report, or None if either team has too few downloaded matches.
 
     already_listed: teams with an earlier upcoming match. A red card last time
@@ -61,9 +67,19 @@ def build_preview(league, prediction, fixtures, history, left_out, ids, already_
     described = [describe_team(team, name, side, history, previous, None if name in already_listed else last_played(fixtures, team)["id"])[0]
                  for team, name, side in zip(teams, names, ("home", "away"))]
     home, away = (collect_facts(matches[team], team, name) for team, name in zip(teams, names))
+    day = pd.Timestamp(prediction["date"])
+    chances = [None if results is None else style.chance_quality(results, name, day) for name in names]
+    average = style.league_xg(results, day) if any(chances) else None
+    styles = style.league_styles(history)
+    home_style, away_style = (style.describe_style(styles, team) for team in teams)
+    for entry, facts, chance, team_style in zip(described, (home, away), chances, (home_style, away_style)):
+        style.use_chances(facts, chance, average)
+        entry["chances"], entry["style"] = chance, team_style
     # Two teams meet at most once before in a season: too few for a pattern.
-    described[0]["insights"] = find_insights(home, away, [])
-    described[1]["insights"] = find_insights(away, home, [])
+    described[0]["insights"] = (find_insights(home, away, []) + style.luck_insights(chances[0])
+                                + style.matchup_insights(home_style, away_style, *names))
+    described[1]["insights"] = (find_insights(away, home, []) + style.luck_insights(chances[1])
+                                + style.matchup_insights(away_style, home_style, *reversed(names)))
     return {
         "id": match_id(league["code"], prediction),
         "kind": "upcoming",
@@ -79,11 +95,21 @@ def build_preview(league, prediction, fixtures, history, left_out, ids, already_
     }
 
 
+def read_xg(code):
+    """This season's results with xG, or None: a preview is still useful without."""
+    try:
+        return data.load_matches(code, [CURRENT_SEASON])
+    except Exception as error:  # networks and parsers fail in many ways
+        print(f"warning: no xG for {code}: {describe(error)}", file=sys.stderr)
+        return None
+
+
 def build(predictions, cache):
     previews = []
     for league in predictions["leagues"]:
         fixtures, history, left_out = highlightly.load_history(cache, league["code"])
         ids = {side["name"]: side["id"] for f in fixtures for side in f["teams"].values()}
+        results = read_xg(league["code"]) if history else None
         made, listed = 0, set()
         for prediction in league["fixtures"]:
             unknown = {prediction["home"], prediction["away"]} - set(ids)
@@ -92,7 +118,7 @@ def build(predictions, cache):
                     print(f"warning: no Highlightly team called {sorted(unknown)}; known: {sorted(ids)}",
                           file=sys.stderr)
                 continue
-            preview = build_preview(league, prediction, fixtures, history, left_out, ids, listed)
+            preview = build_preview(league, prediction, fixtures, history, left_out, ids, listed, results)
             listed |= {prediction["home"], prediction["away"]}
             if preview:
                 previews.append(preview)

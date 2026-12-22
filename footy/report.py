@@ -37,6 +37,7 @@ FEW_LATE_GOALS = 0.25        # at most this share conceded after minute 60
 MANY_XG = 1.8                # expected goals per match: a lot created...
 FEW_XG = 1.0                 # ...and little allowed
 LEAKY_XG = 1.3               # allowed per match: a defence giving up chances
+MIN_WINS = 3                 # before saying what most wins were like
 MIN_COMEBACKS = 2            # wins after trailing, to call it a habit
 MIN_TRAILED = 3              # matches spent behind, to call it a weakness
 MANY_NARROW_WINS = 0.6       # share of wins that came by a single goal
@@ -86,6 +87,8 @@ def collect_facts(matches, team, name):
 
     return {
         "name": name,
+        # The previews replace these three with ones based on the league average.
+        "many_xg": MANY_XG, "few_xg": FEW_XG, "leaky_xg": LEAKY_XG,
         "matches": len(matches),
         **tactics.record(matches, team),
         "first_half_for": goals("goals_for", 0, 3), "first_half_against": goals("goals_against", 0, 3),
@@ -121,9 +124,9 @@ def comes_back(facts):
 
 def strengths(us):
     found = []
-    if has_chance_data(us) and us["xg_for"] >= MANY_XG:
+    if has_chance_data(us) and us["xg_for"] >= us["many_xg"]:
         text = ("They control the chances at both ends: plenty created, very little allowed."
-                if us["xg_against"] <= FEW_XG else
+                if us["xg_against"] <= us["few_xg"] else
                 "They make enough good chances to trouble anyone, whatever the final scores say.")
         found.append(insight(
             "strength", text,
@@ -144,14 +147,14 @@ def strengths(us):
 
 def weaknesses(us):
     found = []
-    if has_chance_data(us) and us["xg_against"] >= LEAKY_XG:
+    if has_chance_data(us) and us["xg_against"] >= us["leaky_xg"]:
         text = "Opponents get decent chances against them."
-        if us["won"] and us["one_goal_wins"] >= MANY_NARROW_WINS * us["won"]:
+        if us["xg_wins"] >= MIN_WINS and us["xg_one_goal_wins"] >= MANY_NARROW_WINS * us["xg_wins"]:
             text += " Most of their wins were by a single goal, so the results look safer than the matches were."
         found.append(insight(
             "weakness", text,
             f"{us['xg_against']:.1f} expected goals allowed per match; "
-            f"{us['one_goal_wins']} of {us['won']} wins by one goal", us["stats_matches"]))
+            f"{us['xg_one_goal_wins']} of {us['xg_wins']} wins by one goal", us["stats_matches"]))
     if us["trailed"] >= MIN_TRAILED:
         rescued = us["won_after_trailing"]
         text = ("They do fall behind. They have got away with it every time, but it is a risk against a side that can protect a lead."
@@ -212,7 +215,7 @@ def approaches(us, them):
     found = []
     sample = min(us["matches"], them["matches"])
     if (has_chance_data(us) and has_chance_data(them)
-            and us["xg_for"] >= MANY_XG and them["xg_against"] >= LEAKY_XG):
+            and us["xg_for"] >= us["many_xg"] and them["xg_against"] >= them["leaky_xg"]):
         found.append(insight(
             "tactic", f"Play to create chances rather than to protect a point. {us['name']} make a lot of them, "
                       f"and {them['name']} have been allowing them.",

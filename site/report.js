@@ -316,6 +316,40 @@ function renderSubstitutionsBlock(subs) {
   return wrap;
 }
 
+function renderChancesBlock(chances) {
+  const wrap = el("div", "team-subblock");
+  wrap.append(el("h3", null, "Chance quality"));
+  const unit = chances.matches === 1 ? "match" : "matches";
+  wrap.append(el("p", "meta", `Average per match over the last ${chances.matches} league ${unit}.`));
+  const rows = [
+    ["Attack", chances.goals_for.toFixed(1), chances.xg_for.toFixed(1)],
+    ["Defence (conceded)", chances.goals_against.toFixed(1), chances.xg_against.toFixed(1)],
+  ];
+  wrap.append(
+    buildTable(["Part of the game", "Goals", "Expected goals (xG)"], rows, "Goals and expected goals", { textCols: [0] })
+  );
+  return wrap;
+}
+
+function formatMeasure(value, unit) {
+  return unit === "percent" ? `${Math.round(value * 100)}%` : value.toFixed(1);
+}
+
+function renderStyleBlock(style) {
+  const wrap = el("div", "team-subblock");
+  wrap.append(el("h3", null, "Playing style"));
+  wrap.append(el("p", "meta", `Based on ${style.matches} matches with full statistics.`));
+  const rows = Object.values(style.measures).map((m) => [
+    m.label,
+    formatMeasure(m.value, m.unit),
+    formatMeasure(m.league, m.unit),
+  ]);
+  wrap.append(
+    buildTable(["Measure", "Team", "League average"], rows, "Playing style against the league average", { textCols: [0] })
+  );
+  return wrap;
+}
+
 function renderTeamSection(team, dataThrough) {
   const section = el("section", "team-section");
   const sideLabel = team.side === "home" ? "Home" : "Away";
@@ -342,6 +376,13 @@ function renderTeamSection(team, dataThrough) {
     );
   } else {
     section.append(el("p", "empty-message", "No record available."));
+  }
+
+  if (team.chances) {
+    section.append(renderChancesBlock(team.chances));
+  }
+  if (team.style) {
+    section.append(renderStyleBlock(team.style));
   }
 
   // Formations used

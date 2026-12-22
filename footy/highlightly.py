@@ -78,6 +78,12 @@ def translate_lineups(raw):
             for side in (raw["homeTeam"], raw["awayTeam"])]
 
 
+def translate_statistics(raw):
+    return [{"team": {"id": side["team"]["id"]},
+             "statistics": [{"type": s["displayName"], "value": s["value"]} for s in side["statistics"]]}
+            for side in raw or []]
+
+
 def translate_event(event):
     minute, _, extra = event["time"].partition("+")
     kind, detail = event["type"], ""
@@ -98,13 +104,14 @@ def load_history(cache, code):
     fixtures = [translate_fixture(m) for m in load_season(cache, code) if is_finished(m)]
     history, left_out = [], []
     for fixture in fixtures:
-        lineups, events = (tactics.read_detail(Path(cache) / FOLDER, kind, fixture["fixture"]["id"])
-                           for kind in ("lineups", "events"))
+        lineups, events, statistics = (tactics.read_detail(Path(cache) / FOLDER, kind, fixture["fixture"]["id"])
+                           for kind in ("lineups", "events", "statistics"))
         if lineups is None or events is None:
             continue  # not downloaded yet
         try:
             history.append(tactics.build_match(
-                fixture, translate_lineups(lineups), [translate_event(e) for e in events]))
+                fixture, translate_lineups(lineups), [translate_event(e) for e in events],
+                translate_statistics(statistics)))
         except (KeyError, TypeError, AttributeError):
             left_out.append((fixture, "unreadable details"))
         except ValueError as error:
