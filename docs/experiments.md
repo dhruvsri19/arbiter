@@ -160,3 +160,37 @@ since August 2024:
 League, and 13.2% instead of 14.8% in La Liga. Choosing within the likeliest
 result trades about 1.6 percentage points of exact-score hits so that the
 headline score always agrees with the predicted match result.
+
+## 7. Recent form in the score (adopted)
+
+**Idea.** The fitted Dixon-Coles model decays past matches with a one-year
+half-life, so a recent run of scoring or conceding more than expected takes time
+to move the headline score. Scaling each fixture's expected goals by a team's
+last 10 matches lets the score forecast reflect current form without changing
+the fit.
+
+**Method.** For each team, take its last 10 matches before the fixture and
+compare goals scored and conceded with what the fitted model expects for those
+same matches, each at its own ground and competition level. Shrink each side's
+ratio towards 1 with a prior of 15 goals, `(goals + 15) / (expected + 15)`, and
+scale the home average by `(ratio_scored_home * ratio_conceded_away) ** 0.1`
+(and symmetrically for away). Settings: `FORM_MATCHES = 10`, `FORM_WEIGHT = 0.1`,
+`FORM_PRIOR = 15`.
+
+The weight was chosen on seasons 2021/22 to 2023/24: exact-score log loss was
+best at `0.1` (`0.15` was equal and `0.3` was worse). The Champions League uses
+the same settings and was not tuned separately.
+
+**Result** on 1,852 domestic matches since August 2024 (match resampling):
+
+- Gain in result log loss: +0.0004 (95% range -0.0002 to 0.0011).
+- Gain in exact-score log loss: +0.0006 (95% range -0.0005 to 0.0015).
+- Premier League result log loss moved from 1.0087 to 1.0081, and La Liga from
+  0.9701 to 0.9700 in that script.
+
+- Champions League (486 matches): right result 59.05% before and 59.3% after.
+
+**Conclusion.** The improvement is tiny and not proven: both 95% ranges include
+zero. Adopted because it does no harm and recent form is
+something the owner wants the forecast to reflect. Both walk-forward backtests
+and published fixtures use the same adjustment.
