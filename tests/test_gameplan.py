@@ -29,7 +29,10 @@ def season():
 
 
 def fixture(home="Team A", away="Team L", date="2026-12-26"):
-    return {"date": date, "home": home, "away": away}
+    """The forecast follows the alphabet: Team A is the strongest."""
+    edge = (ord(away[-1]) - ord(home[-1])) / 12 if home in TEAMS and away in TEAMS else 0
+    return {"date": date, "home": home, "away": away, "expected_goals": {"home": 1.5 + edge, "away": 1.5 - edge},
+            "probs": {"home": 0.37 + 0.35 * edge, "draw": 0.26, "away": 0.37 - 0.35 * edge}}
 
 
 def predictions(*fixtures, code="E0"):
@@ -156,8 +159,7 @@ def test_plans_name_the_opponent_and_rest_on_its_numbers(results):
     for team, opponent in zip(plan["teams"], ("Team L", "Team A")):
         assert 2 <= len(team["plan"]) <= 4
         assert all(opponent in point["text"] and opponent in point["evidence"] for point in team["plan"])
-        rated = {rating["key"] for rating in team["ratings"]}
-        assert all(set(point["measures"]) <= rated for point in team["plan"])
+        assert all(set(point["measures"]) <= set(ratings.MEASURES) for point in team["plan"])
         assert team["matches_used"] == 11 and len(team["last_matches"]) == 10
         dates = [row["date"] for row in team["last_matches"]]
         assert dates == sorted(dates, reverse=True)
@@ -171,9 +173,9 @@ def test_plans_change_with_the_opponent(results):
 def test_evidence_can_be_recomputed(results):
     plan, = gameplan.build(predictions(fixture()))["plans"]
     rows = [row for row in ratings.team_rows(season()) if row["team"] == "Team A"]
-    expected = sum(row["xg_for"] for row in rows) / len(rows)
-    rating = next(r for r in plan["teams"][0]["ratings"] if r["key"] == "xg_for")
-    assert rating["value"] == pytest.approx(expected, abs=0.005) and rating["rank"] == 1
+    duel = next(duel for duel in plan["duels"] if duel["key"] == "home_xg")
+    assert duel["home"]["value"] == pytest.approx(sum(row["xg_for"] for row in rows) / len(rows), abs=0.005)
+    assert duel["home"]["rank"] == 1
 
 
 def test_later_matches_change_nothing(results):
@@ -204,8 +206,7 @@ def test_text_has_no_gaps_and_no_claims_the_data_cannot_make(results):
 def test_missing_statistics_are_left_out_and_the_rest_is_written(results):
     results["E0"] = season().drop(columns=["HxG", "AxG", "HC", "AC"])
     plan, = gameplan.build(predictions(fixture()))["plans"]
-    keys = {rating["key"] for rating in plan["teams"][0]["ratings"]}
-    assert "shots_for" in keys and not keys & {"xg_for", "corners_for", "finishing"}
+    assert not re.search("xG|corner", json.dumps([team["plan"] for team in plan["teams"]]))
     assert plan["teams"][0]["last_matches"][0]["xg_for"] is None
 
 
@@ -229,6 +230,34 @@ def test_champions_league_teams_are_found_in_their_own_league(results):
     assert [team["competition"] for team in plan["teams"]] == ["Premier League", "Serie A"]
     assert "different leagues" in plan["teams"][0]["plan"][0]["text"]
     assert "Unknown" in result["left_out"][0]["reason"]
+
+
+def european_results():
+    """The football-data.org answer, for twelve teams with goals only."""
+    return [{"status": "FINISHED", "utcDate": f"2026-{row.Date[3:5]}-{row.Date[:2]}T20:00:00Z",
+             "homeTeam": {"name": row.HomeTeam.replace("Team L", "Outsiders")}, "awayTeam": {"name": row.AwayTeam.replace("Team L", "Outsiders")},
+             "score": {"fullTime": {"home": row.FTHG, "away": row.FTAG}, "halfTime": {"home": row.HTHG, "away": row.HTAG}}}
+            for row in season().itertuples()]
+
+
+def test_a_team_without_league_statistics_is_compared_in_europe(results, monkeypatch):
+    monkeypatch.setattr(gameplan, "load_champions_league", lambda: ratings.champions_league_rows(european_results()))
+    plan, = gameplan.build(predictions(fixture("Team A", "Outsiders"), code="CL"))["plans"]
+    known, unknown = plan["teams"]
+    assert known["competition"] == unknown["competition"] == "Champions League"
+    assert known["last_matches_label"] == "Last 10 Premier League matches"  # its own league says more about what went wrong
+    assert unknown["last_matches_label"] == "Last 10 Champions League matches"
+    assert all(match["xg_for"] is None for match in unknown["last_matches"])
+    assert "small sample" in known["plan"][0]["text"] and "xG" not in json.dumps([team["plan"] for team in plan["teams"]])
+
+
+def test_a_half_time_score_may_be_missing():
+    matches = european_results()
+    matches[0]["score"]["halfTime"] = {"home": None, "away": None}
+    matches[1]["status"] = "TIMED"
+    rows = ratings.champions_league_rows(matches)
+    assert len(rows) == 2 * (len(matches) - 1)
+    assert sum(row["half_for"] is None for row in rows) == 2
 
 
 # ---------------------------------------------------------------- The command
