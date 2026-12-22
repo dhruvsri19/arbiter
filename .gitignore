@@ -7,3 +7,4 @@ api_cache/
 .env
 site/data/report.json
 site/data/previews.json
+site/data/gameplans.json

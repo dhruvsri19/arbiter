@@ -103,6 +103,11 @@ jobs:
         continue-on-error: true
         run: python -m footy.preview
 
+      # Also an extra: without it the site shows its predictions as usual.
+      - name: Build game plans
+        continue-on-error: true
+        run: python -m footy.gameplan
+
       - name: Stage site without sample data
         run: |
           rm -rf "$RUNNER_TEMP/site"

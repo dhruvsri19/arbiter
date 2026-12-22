@@ -1,0 +1,140 @@
+# The game plans
+
+    python3 -m footy.gameplan      # writes site/data/gameplans.json
+    python3 -m footy.ratings       # repeats the repeatability test below
+
+For each upcoming match: what went wrong for both teams, and what each could do
+about this opponent. The numbers come from the football-data.co.uk results files,
+the same ones the predictions use. No lineups, no key and no quota are needed.
+
+| File | Job |
+|---|---|
+| `footy/ratings.py` | Loads the files, rates and ranks teams, tests which ratings repeat |
+| `footy/postmortem.py` | Verdict on each match, recurring problems, what beat them |
+| `footy/gameplan.py` | Sets the two teams against each other and writes the file |
+| `footy/gameplan_words.py` | The wording, kept away from the calculations |
+
+## Which numbers may give advice
+
+A plan is a claim about the next match, so it needs something that tends to stay
+true. The test: split each team's season in two and ask whether teams that were
+high in the first half were high in the second. A correlation of 1 means the order
+stayed the same, 0 means the first half told us nothing.
+
+Teams are compared **within one league and season** and only then pooled.
+Otherwise, a league where everyone shoots more would look like repeatability. The
+rule, fixed before writing any advice: a measure needs **0.3 or more**.
+
+"Repeats" uses the Premier League and La Liga, 2022/23 to 2025/26 (n = 160 team
+seasons). Expected goals (xG) exist only from 2026/27, so the rows marked * use 11
+leagues so far this season (n = 194 teams). **That is one unfinished season**, so the
+xG rows are less certain. For the Premier League and La Liga alone (n = 40), xG
+created repeats at 0.62 and xG allowed at 0.46.
+
+"Matters" is how strongly the first half goes with goal difference in the second,
+in those 11 leagues this season. It ignores the sign.
+
+| Measure | Repeats | Matters | May drive a plan? |
+|---|---|---|---|
+| Share of all shots | 0.74 | 0.59 | yes, but shown only as a duel |
+| Shots on target | 0.74 | 0.51 | yes |
+| Shots | 0.72 | 0.55 | yes |
+| Shots allowed | 0.72 | 0.50 | yes |
+| Goals scored | 0.70 | 0.53 | yes, but unused: chances say more about why |
+| Fouls committed | 0.68 | 0.06 | repeats, but says little about results, so unused |
+| Corners won | 0.63 | 0.44 | yes |
+| Expected goals created * | 0.61 | 0.57 | yes |
+| Shots on target allowed | 0.58 | 0.50 | yes |
+| Goals after half-time | 0.54 | 0.45 | yes |
+| Goals before half-time | 0.53 | 0.42 | yes, but unused |
+| Corners conceded | 0.50 | 0.43 | yes |
+| Goals conceded | 0.48 | 0.51 | yes, but unused |
+| Fouls won | 0.46 | 0.02 | as for fouls committed |
+| Expected goals allowed * | 0.42 | 0.47 | yes |
+| Goals conceded after half-time | 0.34 | 0.39 | yes, but only just (0.25 in the 11 leagues this season) |
+| Goals per shot | 0.30 | 0.31 | no: 0.304, and 0.25 this season. Too close to trust |
+| Goals conceded before half-time | 0.25 | 0.44 | no |
+| Expected goals per shot * | 0.22 | 0.33 | no |
+| Goals above expected (finishing) * | 0.19 | 0.19 | no |
+| Shots that hit the target | 0.14 | 0.14 | no |
+| Red cards | 0.12 | 0.14 | no |
+
+The measures that fail can still describe what happened. "They wasted good
+chances in four of their last ten" is a fact; "so they will again" is not supported.
+
+The same test was run on what opponents did differently when a team failed to
+win. The correlation between half-seasons was 0.00 for shots, 0.02 for shots on
+target, -0.04 for corners and 0.01 for fouls (n = 156). So "what beat them" is told
+as history and never becomes a plan point.
+
+## How each number is worked out
+
+- **Season to date.** Ratings use every league match this season before the
+  fixture's date. Nothing from that day or later is read.
+- **Per match.** The average over matches where the cell is not blank. Shares such as
+  goals per shot are total over total. A team needs 5 matches with the number.
+- **Rank.** 1 is best *for that team*: most shots taken, fewest shots allowed, fewest
+  fouls committed. Teams that show the same rounded number share a rank.
+- **Strong, average, weak.** The top, middle and bottom third of the league.
+- **After half-time.** Full-time goals minus half-time goals.
+
+## The verdict on a match
+
+The first rule that fits wins. xG is rounded to one decimal first, as in the text,
+so a verdict cannot disagree with the numbers beside it.
+
+1. A red card, if the team did not win. The files don't give the minute.
+2. A half-time lead that did not become a win, or a win from behind at half-time.
+3. A draw from two or more goals down at half-time.
+4. Otherwise the chances. A gap of 0.5 xG means one side deserved more. A lot or a
+   little means 1.2 or 0.8 times the league average. Finishing is blamed when
+   goals and xG differ by 0.75 or more.
+
+So a win can be lucky, a defeat can be undeserved, and a 3-0 win is never wasteful.
+Without xG, the verdict says only the result.
+
+## Recurring problems
+
+Each problem is a yes or no question asked of the last 10 matches, such as "were
+they behind at half-time?". It is reported if it happened at least 3 times (2 for
+red cards and lost leads), at least 1.25 times as often as for the average team in
+the league, and cost points. Two problems that are mostly the same matches count as
+one. The order is by points dropped. Some teams have none.
+
+## What beat them
+
+Opponents' averages in the matches the team failed to win, against those it won.
+The biggest difference is reported, measured in standard deviations between
+matches, if it is at least 0.5. Opponents often shoot *less* in the matches a team
+fails to win: sides that are behind push forward, so the score can cause the shots.
+
+## The plan
+
+Each point sets one team's attack against the other's defence in one number:
+chances (xG, shots on target or shots), corners, or goals after half-time. Both
+sides' levels pick the rule. For example, a weak defence against a strong attack
+gives "Cut off the chances". Average against average says nothing, so it gives no point.
+
+- **Order.** Each rank's distance from the middle of the league, times "matters". Then add
+  the two sides. The strongest four are kept, at most one per kind and end of the pitch.
+- **If shots and chances disagree** (one strong, one weak), only xG is used.
+- **At least two.** If too few rules fit, the best remaining number is used, and the
+  text says it is a small one.
+- **The last sentence** ties the point to real matches: a recurring problem if one
+  belongs there, else how often our own trouble has shown lately, else a recent example.
+  It adds to a point that the ratings already support and never creates one.
+
+`basis` says what a point rests on. "Our problem" includes a strong opponent facing
+an average side: the difficulty is ours to solve.
+
+A duel's edge goes to the better rank, unless the two are within 15% of a league.
+
+## What this cannot tell you
+
+- Where, how or by whom chances came. There are no locations, players or pressing.
+- Whether advice works. A repeatable number describes a team; that acting on it
+  changes a result has not been tested.
+- How strong the opponents so far were, or who was at home. Averages mix them.
+- How leagues compare. In the Champions League, each rank is within a team's own
+  league, and the text says so. Teams whose league has no shot statistics in these
+  files, such as Bodo/Glimt, are listed under `left_out`.
