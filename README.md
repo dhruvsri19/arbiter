@@ -22,7 +22,8 @@ Build options:
 
 If a source can't be read, the build prints one line, exits with an error and
 leaves the previous file as it was. To work offline, set `FOOTY_RESULTS_URL` to
-a path such as `/my/folder/{season}_{league}.csv`.
+a path such as `/my/folder/{season}_{league}.csv`, and `FOOTY_FIXTURES_URL` to
+one such as `/my/folder/{season}_{file}.json`.
 
 Tests:
 
@@ -131,6 +132,8 @@ great deal of betting money. Don't use this model to bet.
 
 - Results and odds: [football-data.co.uk](https://www.football-data.co.uk/),
   free to download. Thank you to Joseph Buchdahl, who runs it.
-- Fixtures: the source is named in `footy/fixtures.py`.
+- Fixtures: [openfootball](https://github.com/openfootball/football.json), public
+  domain (CC0). It is updated by volunteers, so a rescheduled match can show its
+  old date for a while.
 - Method: M. Dixon and S. Coles, "Modelling Association Football Scores and
   Inefficiencies in the Football Betting Market", *Applied Statistics*, 1997.
