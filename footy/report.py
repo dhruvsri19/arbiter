@@ -77,7 +77,7 @@ def insight(kind, text, evidence, sample, condition=None):
     return {"kind": kind, "condition": condition, "text": text, "evidence": evidence, "sample": sample}
 
 
-def collect_facts(matches, team):
+def collect_facts(matches, team, name):
     """Every number the rules below look at, for one team."""
     periods = tactics.goals_by_period(matches, team)
 
@@ -85,7 +85,7 @@ def collect_facts(matches, team):
         return sum(p[side] for p in periods[first:last])
 
     return {
-        "name": NAMES[team],
+        "name": name,
         "matches": len(matches),
         **tactics.record(matches, team),
         "first_half_for": goals("goals_for", 0, 3), "first_half_against": goals("goals_against", 0, 3),
@@ -156,6 +156,8 @@ def weaknesses(us):
         rescued = us["won_after_trailing"]
         text = ("They do fall behind. They have got away with it every time, but it is a risk against a side that can protect a lead."
                 if rescued == us["trailed"] else
+                "They fall behind quite often, and have not come back to win any of those matches."
+                if rescued == 0 else
                 "They fall behind quite often, and do not always recover.")
         found.append(insight(
             "weakness", text,
@@ -287,16 +289,16 @@ def find_insights(us, them, meetings):
 
 # ---------------------------------------------------------------- Putting it together
 
-def describe_team(team, history, previous, last_match):
+def describe_team(team, name, side, history, previous, last_match):
     matches = tactics.recent(history, team)
     if not matches:
-        raise CacheError(f"no usable earlier matches for {NAMES[team]} in the cache")
+        raise CacheError(f"no usable earlier matches for {name} in the cache")
     names = tactics.names_of(matches)
     formation, eleven = tactics.predict_lineup(matches, team, matches[-1].id == last_match)
     starts = [tactics.starter_ids(match, team) for match in matches]
     return {
-        "name": NAMES[team],
-        "side": "home" if team == HOME else "away",
+        "name": name,
+        "side": side,
         "matches_used": len(matches),
         "record": tactics.record(matches, team),
         "formations": tactics.formations(matches, team),
@@ -330,17 +332,23 @@ def head_to_head(fixtures, history):
     return rows, [match for match in history if match.id in ids]
 
 
+# True of every report, past or upcoming.
+COMMON_NOTES = [
+    "League matches only. Cup and Champions League games in between are not in the data, so extra rest or tiredness is invisible.",
+    "Substitution rows count a match once for each score state in which the team made a change. Goals and minutes run "
+    "from the first change in that state to full time, so the rows overlap and must not be added up.",
+    "Minutes after a change are counted to minute 90, without stoppage time. Goals in stoppage time are included.",
+    "Goals that follow a substitution are not proof that the substitution caused them.",
+    "The lineup guess assumes that a player sent off in the previous league match, or absent from the last "
+    f"{tactics.SQUAD_WINDOW} matchday squads, is unavailable. The data does not include injuries.",
+    "Insights describe a small number of matches. They are ideas to discuss, not proven effects.",
+]
+
+
 def write_notes(teams, left_out):
     notes = [
         "Everything except the comparison with the real match uses only matches before 11 May 2025.",
-        "League matches only. Cup and Champions League games in between are not in the data, so extra rest or tiredness is invisible.",
-        "Substitution rows count a match once for each score state in which the team made a change. Goals and minutes run "
-        "from the first change in that state to full time, so the rows overlap and must not be added up.",
-        "Minutes after a change are counted to minute 90, without stoppage time. Goals in stoppage time are included.",
-        "Goals that follow a substitution are not proof that the substitution caused them.",
-        "The lineup guess assumes that a player sent off in the previous league match, or absent from the last "
-        f"{tactics.SQUAD_WINDOW} matchday squads, is unavailable. The data does not include injuries.",
-        "Insights describe a small number of matches. They are ideas to discuss, not proven effects.",
+        *COMMON_NOTES,
         "lineup_test covers the teams whose matches are downloaded, mostly Barcelona and Real Madrid so far. It needs at least "
         f"{tactics.MIN_TEST_HISTORY} earlier matches from the same season, including the latest one.",
     ]
@@ -390,10 +398,11 @@ def build(cache):
     last_match = {team: next((f["fixture"]["id"] for f in reversed(tactics.finished(earlier))
                               if team in teams_of(f)), None) for team in (HOME, AWAY)}
 
-    described = {team: describe_team(team, history, previous, last_match[team]) for team in (HOME, AWAY)}
+    described = {team: describe_team(team, NAMES[team], side, history, previous, last_match[team])
+                 for team, side in ((HOME, "home"), (AWAY, "away"))}
     teams = [described[team][0] for team in (HOME, AWAY)]
     meetings, meeting_details = head_to_head(earlier, history)
-    facts = {team: collect_facts(tactics.recent(history, team), team) for team in (HOME, AWAY)}
+    facts = {team: collect_facts(tactics.recent(history, team), team, NAMES[team]) for team in (HOME, AWAY)}
     teams[0]["insights"] = find_insights(facts[HOME], facts[AWAY], meeting_details)
     teams[1]["insights"] = find_insights(facts[AWAY], facts[HOME], meeting_details)
     prediction, data_through = predict_score()

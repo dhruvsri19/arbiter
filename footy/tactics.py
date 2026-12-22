@@ -203,6 +203,12 @@ def load_match(cache, fixture):
     raw_lineups, raw_events = (read_detail(cache, kind, number) for kind in ("lineups", "events"))
     if raw_lineups is None or raw_events is None:
         return None
+    return build_match(fixture, raw_lineups, raw_events, read_detail(cache, "statistics", number))
+
+
+def build_match(fixture, raw_lineups, raw_events, raw_stats=None):
+    """A Match from API-Football's answers. Raises ValueError if they can't be trusted."""
+    number = fixture["fixture"]["id"]
     home, away = fixture["teams"]["home"]["id"], fixture["teams"]["away"]["id"]
     try:
         lineups = parse_lineups(raw_lineups)
@@ -212,7 +218,7 @@ def load_match(cache, fixture):
     except (KeyError, TypeError, AttributeError) as error:
         raise ValueError("unreadable details") from error
     try:
-        stats = parse_stats(read_detail(cache, "statistics", number))
+        stats = parse_stats(raw_stats)
     except (KeyError, TypeError, AttributeError):
         stats = {}  # nice to have, so not worth losing the match over
     match = Match(number, fixture["fixture"]["date"], fixture["league"]["season"],

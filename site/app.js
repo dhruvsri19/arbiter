@@ -22,6 +22,7 @@ const updatedAtEl = document.getElementById("updated-at");
 let state = {
   data: null,
   selectedCode: null,
+  previewIds: new Map(),
 };
 
 function pickLeagueFromHash(leagues) {
@@ -176,6 +177,18 @@ function renderFixtureItem(fixture) {
   const stats = renderPredictionStats(fixture.likely_score, fixture.expected_goals);
 
   item.append(head, bar, stats);
+
+  const previewId = state.previewIds.get(
+    [fixture.date, fixture.home, fixture.away].join("|")
+  );
+  if (previewId) {
+    const line = el("p", "preview-link");
+    const link = el("a", null, "Lineups and tactics");
+    link.href = `report.html?match=${encodeURIComponent(previewId)}`;
+    link.setAttribute("aria-label", `Lineups and tactics for ${fixture.home} vs ${fixture.away}`);
+    line.append(link);
+    item.append(line);
+  }
 
   const details = renderFixtureDetails(fixture);
   if (details) {
@@ -447,6 +460,19 @@ function render({ focusSelected = false } = {}) {
   }
 }
 
+// Previews are an extra: without them the predictions still work.
+async function loadPreviewIds() {
+  try {
+    const response = await fetch("data/previews.json", { cache: "no-store" });
+    const { previews } = await response.json();
+    return new Map(
+      previews.map((p) => [[p.match.date, p.match.home, p.match.away].join("|"), p.id])
+    );
+  } catch {
+    return new Map();
+  }
+}
+
 async function init() {
   try {
     const response = await fetch("data/predictions.json", { cache: "no-store" });
@@ -458,6 +484,7 @@ async function init() {
       throw new Error("Invalid predictions payload");
     }
 
+    state.previewIds = await loadPreviewIds();
     state.data = data;
     state.selectedCode = pickLeagueFromHash(data.leagues);
     render();

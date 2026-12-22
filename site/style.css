@@ -570,3 +570,12 @@ h3 {
 .nowrap {
   white-space: nowrap;
 }
+
+.preview-link {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+}
+
+.preview-link a {
+  color: var(--accent);
+}

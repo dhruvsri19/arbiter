@@ -19,6 +19,15 @@ const titleEl = document.getElementById("report-title");
 const subtitleEl = document.getElementById("report-subtitle");
 const updatedAtEl = document.getElementById("updated-at");
 
+const matchId = new URLSearchParams(window.location.search).get("match");
+
+function renderUnknownMatch() {
+  titleEl.textContent = "Match preview";
+  appEl.replaceChildren(
+    el("p", "status", "There is no preview for this match. It may have been played already, or its lineup data has not been collected yet.")
+  );
+}
+
 function renderMissingFile() {
   appEl.replaceChildren(
     renderCommandMessage(
@@ -64,6 +73,15 @@ function buildTable(headers, rows, ariaLabel, { textCols = [] } = {}) {
   return renderTableWrap(table, ariaLabel);
 }
 
+function renderPreviewNote() {
+  const banner = el("aside", "report-banner");
+  banner.setAttribute("aria-label", "About this preview");
+  banner.append(
+    el("p", null, "This match has not been played yet. The lineups are our guesses from recent team sheets, and do not know about injuries.")
+  );
+  return banner;
+}
+
 function renderExampleNote(data) {
   const banner = el("aside", "report-banner");
   banner.setAttribute("aria-label", "Historical example note");
@@ -91,6 +109,10 @@ function renderPredictionSection(data) {
     renderProbBar(pred.probs),
     renderPredictionStats(pred.likely_score, pred.expected_goals)
   );
+
+  if (data.kind === "upcoming") {
+    return section;
+  }
 
   section.append(el("h3", null, "What happened"));
   if (data.actual) {
@@ -127,16 +149,21 @@ function renderHeadToHeadSection(meetings) {
     return section;
   }
 
-  const rows = meetings.map((m) => [
-    formatShortDate(m.date),
-    `${m.home} ${m.home_goals}\u2013${m.away_goals} ${m.away}`,
-    formationPair(m.home_formation, m.away_formation),
-  ]);
+  const hasFormations = meetings.some((m) => m.home_formation || m.away_formation);
+  const rows = meetings.map((m) => {
+    const cells = [
+      formatShortDate(m.date),
+      `${m.home} ${m.home_goals}\u2013${m.away_goals} ${m.away}`,
+    ];
+    return hasFormations
+      ? [...cells, formationPair(m.home_formation, m.away_formation)]
+      : cells;
+  });
   section.append(
     buildTable(
-      ["Date", "Match", "Formations"],
+      hasFormations ? ["Date", "Match", "Formations"] : ["Date", "Match"],
       rows,
-      "Head-to-head meetings with formations",
+      "Head-to-head meetings",
       { textCols: [0, 1, 2] }
     )
   );
@@ -172,7 +199,7 @@ function renderLineupBlock(pl) {
         const li = el("li", "lineup-player");
         li.append(el("span", "player-name", player.name));
         if (player.starts !== undefined && player.starts !== null) {
-          li.append(el("span", "player-starts", `(${player.starts} starts)`));
+          li.append(el("span", "player-starts", `(${player.starts} ${player.starts === 1 ? "start" : "starts"})`));
         }
         if (actualSet) {
           const started = actualSet.has(player.name);
@@ -219,7 +246,9 @@ function renderLineupBlock(pl) {
     comparison.append(counts);
   }
 
-  wrap.append(comparison);
+  if (comparison.hasChildNodes()) {
+    wrap.append(comparison);
+  }
   return wrap;
 }
 
@@ -492,7 +521,8 @@ function renderNotesSection(notes) {
 function renderReport(data) {
   const match = data.match;
   const matchTitle = `${match.home} vs ${match.away}`;
-  document.title = `${matchTitle} — Example Match Report`;
+  const upcoming = data.kind === "upcoming";
+  document.title = `${matchTitle} — ${upcoming ? "Match Preview" : "Example Match Report"}`;
   titleEl.textContent = matchTitle;
 
   const seasonPart = match.season ? ` (${match.season})` : "";
@@ -501,7 +531,7 @@ function renderReport(data) {
 
   const fragment = document.createDocumentFragment();
   fragment.append(
-    renderExampleNote(data),
+    upcoming ? renderPreviewNote() : renderExampleNote(data),
     renderPredictionSection(data),
     renderHeadToHeadSection(data.head_to_head)
   );
@@ -519,6 +549,30 @@ function renderReport(data) {
 
   fragment.append(renderNotesSection(data.notes));
   appEl.replaceChildren(fragment);
+}
+
+async function initPreview() {
+  try {
+    const response = await fetch("data/previews.json", { cache: "no-store" });
+    if (response.status === 404) {
+      renderUnknownMatch();
+      return;
+    }
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    const preview = data.previews.find((item) => item.id === matchId);
+    if (!preview) {
+      renderUnknownMatch();
+      return;
+    }
+    renderReport({ ...preview, generated_at: data.generated_at });
+  } catch {
+    appEl.replaceChildren(
+      renderCommandMessage("This preview could not be loaded. Run ", "python3 -m footy.preview", " to rebuild it.")
+    );
+  }
 }
 
 async function init() {
@@ -541,4 +595,8 @@ async function init() {
   }
 }
 
-init();
+if (matchId) {
+  initPreview();
+} else {
+  init();
+}

@@ -175,3 +175,19 @@ great deal of betting money. Don't use this model to bet.
   old date for a while.
 - Method: M. Dixon and S. Coles, "Modelling Association Football Scores and
   Inefficiencies in the Football Betting Market", *Applied Statistics*, 1997.
+
+## Previews of upcoming matches
+
+```
+python3 -m footy.collect_current   # this season's lineups, about 40 matches a day
+python3 -m footy.build             # score predictions
+python3 -m footy.preview           # lineups and tactics for each fixture
+```
+
+Lineups come from [Highlightly](https://highlightly.net/)'s free plan (100
+requests a day; save the key as `HIGHLIGHTLY_KEY` in `~/.config/matchday/env`).
+`footy/highlightly.py` translates its answers so that past reports and previews
+share the same counting code. A fixture gets a preview once both teams have at
+least 3 downloaded matches. The previews have no expected-goals insights, because
+that would cost a third request per match. The daily GitHub workflow does not
+build previews yet.

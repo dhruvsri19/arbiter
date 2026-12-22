@@ -15,15 +15,15 @@ BASE = "https://v3.football.api-sports.io"
 KEY_FILE = Path.home() / ".config" / "matchday" / "env"
 
 
-def read_key():
-    if os.environ.get("API_FOOTBALL_KEY"):
-        return os.environ["API_FOOTBALL_KEY"].strip()
+def read_key(name="API_FOOTBALL_KEY"):
+    if os.environ.get(name):
+        return os.environ[name].strip()
     if KEY_FILE.exists():
         for line in KEY_FILE.read_text().splitlines():
-            name, _, value = line.partition("=")
-            if name.strip() == "API_FOOTBALL_KEY" and value.strip():
+            label, _, value = line.partition("=")
+            if label.strip() == name and value.strip():
                 return value.strip()
-    sys.exit(f"No key found. Save it in {KEY_FILE} first.")
+    sys.exit(f"No {name} found. Save it in {KEY_FILE} first.")
 
 
 def get(key, path, **params):
