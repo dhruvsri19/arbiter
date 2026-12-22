@@ -37,8 +37,9 @@ export function teamLabel(name, nameTag = "span", nameClass = "team-name") {
 
 /** Whole percentages in home, draw, away order, and the index of the likeliest. */
 export function outcomePercents(probs) {
-  const percents = roundPercents([probs.home, probs.draw, probs.away]);
-  return { percents, top: percents.indexOf(Math.max(...percents)) };
+  // Pick from the exact chances: rounding can make two of them look equal.
+  const chances = [probs.home, probs.draw, probs.away];
+  return { percents: roundPercents(chances), top: chances.indexOf(Math.max(...chances)) };
 }
 
 /** Both teams with a score between them and a caption under the score. */

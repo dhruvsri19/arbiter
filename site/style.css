@@ -52,12 +52,13 @@ button, summary { font: inherit; color: inherit; cursor: pointer; }
 .page-title { font-size: 26px; line-height: 1.2; letter-spacing: -.025em; }
 .page-intro { margin-top: 6px; color: var(--muted); max-width: 68ch; }
 .layout { margin-top: 24px; display: grid; grid-template-columns: minmax(0, 1fr) 392px; gap: 20px; align-items: start; }
-.side { position: sticky; top: 80px; }
+.side { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow-y: auto; border-radius: var(--radius); }
+.detail { overflow-wrap: anywhere; }
 .section { margin-top: 48px; }
 .section-title { font-size: 20px; letter-spacing: -.02em; }
 .section-note { margin-top: 4px; color: var(--muted); max-width: 68ch; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.card + .card { margin-top: 16px; }
+.card + .card, .section-title + .card, .section-note + .card, .page-intro + .card { margin-top: 16px; }
 .card-pad { padding: 20px; }
 .card-title { font-size: 15px; }
 .pair { margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }

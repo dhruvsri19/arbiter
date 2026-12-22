@@ -12,6 +12,7 @@ import {
   actualResultChance,
   compareBrier,
   formatDate,
+  formatGeneratedAt,
   formatShortDate,
   groupByDate,
 } from "./format.js";
@@ -55,29 +56,16 @@ function dayTitle(date) {
   return isThisYear ? formatDate(date).replace(/ \d+$/, "") : formatDate(date);
 }
 
-/** "Updated 22 Dec, 18:03 UTC" */
-function updatedText(timestamp) {
-  const time = new Date(timestamp || NaN);
-  if (Number.isNaN(time.getTime())) {
-    return "";
-  }
-  const iso = time.toISOString();
-  const dayAndMonth = formatShortDate(iso.slice(0, 10)).replace(/ \d+$/, "");
-  return `Updated ${dayAndMonth}, ${iso.slice(11, 16)} UTC`;
-}
-
 function hasChances(fixture) {
   const { home, draw, away } = fixture.probs ?? {};
   return [home, draw, away].every(isNumber);
 }
 
-/** A padded card with a little space above it. */
+/** A padded card. */
 function renderCard(...content) {
   const card = el("div", "card card-pad");
   card.append(...content);
-  const block = el("div", "results");
-  block.append(card);
-  return block;
+  return card;
 }
 
 // --- Address: #CODE or #CODE/<home>/<away> -----------------------------------
@@ -624,7 +612,7 @@ async function init() {
     renderError();
     return;
   }
-  document.getElementById("updated-at").textContent = updatedText(state.generatedAt);
+  document.getElementById("updated-at").textContent = formatGeneratedAt(state.generatedAt);
   renderTabs();
   openAddress();
   window.addEventListener("hashchange", openAddress);
