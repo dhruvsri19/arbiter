@@ -9,3 +9,5 @@ site/data/report.json
 site/data/previews.json
 site/data/gameplans.json
 site/data/lineups.json
+site/data/home.json
+site/data/matches/

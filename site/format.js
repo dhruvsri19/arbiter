@@ -149,11 +149,6 @@ export function compareBrier(modelBrier, otherBrier) {
   return "equal to";
 }
 
-/** The id footy/preview.py gives a match: "E0_Newcastle_Man-City". */
-export function matchId(code, home, away) {
-  return `${code}_${home}_${away}`.replaceAll(" ", "-").replaceAll("'", "");
-}
-
 /** 1 -> "1st", 2 -> "2nd", 11 -> "11th". */
 export function ordinal(n) {
   const teen = n % 100 >= 11 && n % 100 <= 13;

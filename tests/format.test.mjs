@@ -11,7 +11,6 @@ import {
   inkOn,
   kickoffInIndia,
   kitColours,
-  matchId,
   ordinal,
   roundPercents,
 } from "../site/format.js";
@@ -87,10 +86,6 @@ test("actualResultChance extracts probability for H, D, or A", () => {
   assert.equal(actualResultChance({ probs, result: "A" }), 0.29);
   assert.equal(actualResultChance({ probs, result: "X" }), null);
   assert.equal(actualResultChance(null), null);
-});
-
-test("matchId builds the same id as footy/preview.py", () => {
-  assert.equal(matchId("E0", "Nott'm Forest", "Man City"), "E0_Nottm-Forest_Man-City");
 });
 
 test("ordinal handles the teens", () => {

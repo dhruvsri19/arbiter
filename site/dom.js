@@ -1,4 +1,4 @@
-import { inkOn, kitColours, matchId, roundPercents } from "./format.js";
+import { inkOn, kitColours, roundPercents } from "./format.js";
 import { CREST_BASE, TEAM_COLOURS, TEAM_CRESTS } from "./teams.js";
 
 /** A new element. Text goes in as text, never as HTML. */
@@ -58,24 +58,21 @@ export function renderFlag(fixture, { large = false } = {}) {
   return flag;
 }
 
-export function matchAddress(code, fixture) {
-  return `match.html?m=${encodeURIComponent(matchId(code, fixture.home, fixture.away))}`;
+/** A match's address. Its id is also its file name (see footy/pack.py). */
+export function matchAddress(id) {
+  return `match.html?m=${encodeURIComponent(id.replaceAll("/", "-"))}`;
 }
 
-/** Read one data file. Extras may be missing; then the page says what it lacks. */
-export async function loadData(name, { optional = false } = {}) {
-  try {
-    const response = await fetch(`data/${name}.json`, { cache: "no-cache" });
-    if (!response.ok) {
-      throw new Error(`${response.status}`);
-    }
-    return await response.json();
-  } catch (error) {
-    if (optional) {
-      return null;
-    }
-    throw new Error(`Could not load ${name}: ${error.message}`);
+/** Read one data file, or null if there is no such file. */
+export async function loadData(name) {
+  const response = await fetch(`data/${name}.json`, { cache: "no-cache" });
+  if (response.status === 404) {
+    return null;
   }
+  if (!response.ok) {
+    throw new Error(`Could not load ${name}: ${response.status}`);
+  }
+  return response.json();
 }
 
 export function renderProblem(text) {

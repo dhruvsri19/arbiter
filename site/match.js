@@ -1,7 +1,7 @@
 import { renderBoard } from "./board.js";
 import { renderLastTen, renderScoreMap } from "./charts.js";
 import { crest, dressIn, el, loadData, renderFlag, renderFooter, renderProblem } from "./dom.js";
-import { formatDate, formatShortDate, kickoffInIndia, matchId, ordinal } from "./format.js";
+import { formatDate, formatShortDate, kickoffInIndia, ordinal } from "./format.js";
 
 const app = document.getElementById("app");
 const SIDES = ["home", "away"];
@@ -56,8 +56,10 @@ function renderShare(title) {
 function renderTop(league, fixture, plan) {
   const { home, away, prob } = fixture.likely_score;
   const kickoff = kickoffInIndia(league.code, fixture.date, fixture.time);
-  const others = (fixture.top_scores ?? []).filter((s) => s.home !== home || s.away !== away)
-    .map((s) => `${s.home}–${s.away} (${Math.round(s.prob * 100)}%)`);
+  const percent = (chance) => `${Math.round(chance * 100)}%`;
+  const result = home > away ? `a ${fixture.home} win` : home < away ? `a ${fixture.away} win` : "a draw";
+  const single = fixture.top_scores?.[0];
+  const differs = single && (single.home !== home || single.away !== away);
   return el("div", "top",
     el("div", "top-inner",
       renderFlag(fixture, { large: true }),
@@ -65,8 +67,9 @@ function renderTop(league, fixture, plan) {
         el("p", "top-when", `${league.name}, ${formatDate(kickoff.date).replace(/ \d{4}$/, "")}${kickoff.time ? `, ${kickoff.time} IST` : ""}`),
         el("h1", "visually-hidden", `${fixture.home} v ${fixture.away}`),
         el("p", "score", el("span", "visually-hidden", "Likely score "), `${home}–${away}`),
-        el("p", "score-note", `Likely score, a ${Math.round(prob * 100)}% chance.`),
-        others.length ? el("p", "score-note", `Also possible: ${others.join(", ")}.`) : null,
+        el("p", "score-note", differs
+          ? `The likeliest result is ${result}, and this is its likeliest score (${percent(prob)}). As a single score, ${single.home}–${single.away} is likelier (${percent(single.prob)}).`
+          : `The likeliest score, with a ${percent(prob)} chance.`),
         renderShare(`${fixture.home} ${home}–${away} ${fixture.away}? The game plan for both sides`))),
     plan?.headline ? el("p", "headline", plan.headline) : null);
 }
@@ -107,6 +110,18 @@ function renderReasons(plan) {
 
 // ---------------------------------------------------------------- Who should play
 
+const NEWS = { out: "Out", doubt: "Doubt", back: "Back" };
+
+/** Injuries, bans and returns, with the match the list was made for. */
+function renderNews(team) {
+  if (!team.news?.length) {
+    return null;
+  }
+  return el("div", "tip", el("h4", null, "Team news"),
+    el("ul", "news", ...team.news.map((item) => el("li", null, el("span", `tag tag--${item.status}`, NEWS[item.status] ?? item.status), el("span", null, item.text)))),
+    team.news_as_of ? evidence(`From the list for the match on ${formatShortDate(team.news_as_of)}. News since then is not in it.`) : null);
+}
+
 function renderLineupNotes(team) {
   if (!team) {
     return el("p", "none", "No recent lineups downloaded for this team yet, so none is guessed.");
@@ -117,6 +132,7 @@ function renderLineupNotes(team) {
     el("p", "shape", team.formation),
     el("p", null, `${sure} of these eleven started ${of === 1 ? "the only match" : `all of the last ${of} matches`} we have, the latest on ${formatDate(team.matches[0].date).replace(/^\w+ | \d{4}$/g, "")}.` +
       (team.confidence === "low" ? " That is too little to be sure of much." : "")),
+    renderNews(team),
     ...team.advice.map((tip) => el("div", "tip", el("h4", null, tip.title), el("p", null, tip.text), evidence(tip.evidence))),
     team.contests.length ? el("div", "tip", el("h4", null, "Close calls"), el("ul", "plain", ...team.contests.map((c) =>
       el("li", null, `${c.pick} (${plural(c.pick_starts, "start")}) ahead of ${c.other} (${c.other_starts})`)))) : null,
@@ -126,7 +142,7 @@ function renderLineupNotes(team) {
 }
 
 function renderLineups(names, teams) {
-  return section("lineups", "Who should play", "Our pick from recent line-ups, not team news. On the board, a hollow dot marks a player who started fewer than half of them.",
+  return section("lineups", "Who should play", "Our pick from recent line-ups and the latest injury list we have. On the board, a hollow dot marks a player who started fewer than half of them.",
     bothTeams(names, (i) => renderLineupNotes(teams[i])));
 }
 
@@ -234,15 +250,12 @@ function renderMatchPage(league, fixture, plan, lineup) {
 async function start() {
   renderFooter(document.getElementById("footer"));
   try {
-    const [data, gameplans, lineups] = await Promise.all([loadData("predictions"),
-      loadData("gameplans", { optional: true }), loadData("lineups", { optional: true })]);
-    const wanted = new URLSearchParams(location.search).get("m");
-    for (const league of data.leagues) {
-      const fixture = league.fixtures.find((f) => matchId(league.code, f.home, f.away) === wanted);
-      if (fixture) {
-        renderMatchPage(league, fixture, gameplans?.plans.find((p) => p.id === wanted), lineups?.lineups.find((l) => l.id === wanted));
-        return;
-      }
+    const id = new URLSearchParams(location.search).get("m") ?? "";
+    // Only a plain file name: an address must not be able to point elsewhere.
+    const match = /^[\p{L}\p{M}\d_-]+$/u.test(id) ? await loadData(`matches/${encodeURIComponent(id)}`) : null;
+    if (match) {
+      renderMatchPage(match.league, match.fixture, match.plan, match.lineup);
+      return;
     }
     app.replaceChildren(el("div", "status page", el("h1", null, "This match is not on the list"),
       el("p", null, "It has probably been played already, or the link is wrong. Upcoming matches are on the front page.")));

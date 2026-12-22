@@ -110,11 +110,17 @@ jobs:
           FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
         run: python -m footy.gameplan
 
+      # Not an extra: without these files the pages have nothing to show, so a
+      # failure here stops the job and leaves the published site as it was.
+      - name: Split the data into one small file per page
+        run: python -m footy.pack
+
       - name: Stage site without sample data
         run: |
           rm -rf "$RUNNER_TEMP/site"
           cp -R site "$RUNNER_TEMP/site"
           rm -f "$RUNNER_TEMP/site/data/sample.json" "$RUNNER_TEMP/site/data/sample_report.json"
+          rm -f "$RUNNER_TEMP/site/data/gameplans.json" "$RUNNER_TEMP/site/data/lineups.json"  # already split
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

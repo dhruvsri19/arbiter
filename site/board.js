@@ -174,7 +174,8 @@ export function renderBoard(names, teams, tactics) {
     pitch.dataset.focus = current.some(Boolean) ? (current[1]?.phase === "With the ball" || current[1]?.phase === "If behind" ? "away" : "home") : "both";
     orders.replaceChildren(...current.map((order, i) => el("div", `board-order board-order--${SIDES[i]}`,
       el("p", "board-team", crest(names[i]), names[i]),
-      ...(order ? [el("p", "order", order.do), el("p", "because", order.because)]
+      ...(order ? [el("p", "order", order.do), el("p", "because", order.because),
+        order.evidence ? el("p", "evidence", order.evidence) : null]
         : [el("p", "order", tactics[i]?.approach.name ?? "No tactics for this team yet"),
           tactics[i] ? el("p", "because", tactics[i].approach.text) : null]))));
   }

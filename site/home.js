@@ -1,26 +1,32 @@
 import { el, loadData, matchAddress, renderFlag, renderFooter, renderProblem } from "./dom.js";
-import { compareBrier, formatDate, formatGeneratedAt, groupByDate, kickoffInIndia, matchId } from "./format.js";
+import { compareBrier, formatDate, formatGeneratedAt, groupByDate, kickoffInIndia } from "./format.js";
 
 const app = document.getElementById("app");
 
-/** One match: the flag, the likely score, and what the match should turn on. */
-function renderMatch(league, fixture, plans) {
+/** The side less likely to win: the one whose plan is the more interesting read. */
+const underdog = ({ home, away, probs }) => (probs.home <= probs.away ? home : away);
+
+const invitation = (fixture) => `How ${underdog(fixture)} can win this`;
+
+/** One match: when, the flag, the likely score, both approaches and a way in. */
+function renderMatch(fixture) {
   const { home, away } = fixture.likely_score;
-  const plan = plans.get(matchId(league.code, fixture.home, fixture.away));
-  const approaches = plan?.teams.filter((team) => team.tactics).map((team) =>
-    el("p", "card-plan", el("span", null, team.name), el("strong", null, team.tactics.approach.name))) ?? [];
-  const score = el("p", "card-score", el("span", "visually-hidden", "Likely score "), `${home}–${away}`);
-  const text = el("div", "card-text",
-    ...(approaches.length ? approaches
-      : [el("p", "card-headline", plan?.headline ?? "No game plan for this one yet: too few matches to go on.")]));
-  const card = el("a", "card", el("div", "card-top", renderFlag(fixture),
-    el("div", "card-side", el("p", "card-time", fixture.kickoff.time ? `${fixture.kickoff.time} IST` : "Time to come"), score)), text);
-  card.href = matchAddress(league.code, fixture);
-  card.setAttribute("aria-label", `${fixture.home} v ${fixture.away}. Likely score ${home}–${away}. ${plan?.headline ?? ""}`);
-  return el("li", null, card);
+  const plans = [fixture.home, fixture.away].map((name, i) => (fixture.approaches?.[i]
+    ? el("div", "card-plan", el("dt", null, name), el("dd", null, fixture.approaches[i])) : null)).filter(Boolean);
+  const link = el("a", "card-go", fixture.approaches ? invitation(fixture) : "See the forecast");
+  link.href = matchAddress(fixture.id);
+  link.setAttribute("aria-label", `${link.textContent}: ${fixture.home} v ${fixture.away}`);
+  return el("li", "card",
+    el("div", "card-head", el("p", null, fixture.kickoff.time ? `${fixture.kickoff.time} IST` : "Time to come"),
+      el("p", "card-score", el("span", "card-score-label", "Likely score"), el("strong", null, `${home}–${away}`))),
+    renderFlag(fixture),
+    el("div", "card-body",
+      el("p", "card-teaser", fixture.teaser ?? fixture.headline ?? "Too few matches to build a game plan from yet, so this one has the forecast only."),
+      plans.length ? el("dl", "card-plans", ...plans) : null,
+      link));
 }
 
-function renderDays(league, plans) {
+function renderDays(league) {
   if (!league.fixtures.length) {
     return [el("p", "status", `No ${league.name} matches in the next two weeks. New ones appear here as soon as they are close.`)];
   }
@@ -31,28 +37,27 @@ function renderDays(league, plans) {
   matches.sort((a, b) => `${a.date} ${a.kickoff.time ?? "~"}`.localeCompare(`${b.date} ${b.kickoff.time ?? "~"}`));
   return groupByDate(matches).map(({ date, fixtures }) => el("section", "day",
     el("h2", "day-title", formatDate(date).replace(/ \d{4}$/, "")),
-    el("ul", "cards", ...fixtures.map((fixture) => renderMatch(league, fixture, plans)))));
+    el("ul", "cards", ...fixtures.map((fixture) => renderMatch(fixture)))));
 }
 
-/** The first matches' closest call, shown large: the flag, the score and both plans. */
-function renderFeature(league, plans) {
-  const chances = ({ probs }) => Math.abs(probs.home - probs.away);
-  const next = league.fixtures.filter((f) => plans.has(matchId(league.code, f.home, f.away))).slice(0, 10);
+/** The closest of the next ten matches, shown large. */
+function renderFeature(league) {
+  const gap = ({ probs }) => Math.abs(probs.home - probs.away);
+  const next = league.fixtures.filter((fixture) => fixture.approaches).slice(0, 10);
   if (!next.length) {
     return null;
   }
-  const fixture = next.reduce((best, f) => (chances(f) < chances(best) ? f : best));
-  const plan = plans.get(matchId(league.code, fixture.home, fixture.away));
+  const fixture = next.reduce((best, other) => (gap(other) < gap(best) ? other : best));
   const { home, away } = fixture.likely_score;
   const kickoff = kickoffInIndia(league.code, fixture.date, fixture.time);
   const card = el("a", "feature",
     renderFlag(fixture, { large: true }),
     el("div", "feature-side",
-      el("p", "feature-when", `Closest of the next matches. ${formatDate(kickoff.date).replace(/ \d{4}$/, "")}${kickoff.time ? `, ${kickoff.time} IST` : ""}`),
+      el("p", "feature-when", `The closest call coming up. ${formatDate(kickoff.date).replace(/ \d{4}$/, "")}${kickoff.time ? `, ${kickoff.time} IST` : ""}`),
       el("p", "score", el("span", "visually-hidden", "Likely score "), `${home}–${away}`),
-      el("p", "feature-headline", plan.headline),
-      el("p", "feature-go", "Open the game plan")));
-  card.href = matchAddress(league.code, fixture);
+      el("p", "feature-headline", fixture.teaser ?? fixture.headline),
+      el("p", "feature-go", invitation(fixture))));
+  card.href = matchAddress(fixture.id);
   return card;
 }
 
@@ -77,7 +82,7 @@ function renderAccuracy(league) {
   return section;
 }
 
-function show(data, plans, code) {
+function show(data, code) {
   const league = data.leagues.find((entry) => entry.code === code) ?? data.leagues[0];
   document.querySelectorAll("#competitions a").forEach((tab) => {
     if (tab.dataset.code === league.code) {
@@ -91,23 +96,25 @@ function show(data, plans, code) {
       el("h1", null, "A game plan for both sides of every match"),
       el("p", null, "What went wrong in the last ten, what to do about it against this opponent, and who should play. The taller a stripe, the likelier that result."),
       el("p", "updated", formatGeneratedAt(data.generated_at))),
-    ...[renderFeature(league, plans)].filter(Boolean),
-    ...renderDays(league, plans),
+    ...[renderFeature(league)].filter(Boolean),
+    ...renderDays(league),
     renderAccuracy(league));
 }
 
 async function start() {
   renderFooter(document.getElementById("footer"));
   try {
-    const [data, gameplans] = await Promise.all([loadData("predictions"), loadData("gameplans", { optional: true })]);
-    const plans = new Map((gameplans?.plans ?? []).map((plan) => [plan.id, plan]));
+    const data = await loadData("home");
+    if (!data) {
+      throw new Error("home.json is missing");
+    }
     document.getElementById("competitions").append(...data.leagues.map((league) => {
       const tab = el("a", null, league.name);
       tab.href = `#${league.code}`;
       tab.dataset.code = league.code;
       return tab;
     }));
-    const update = () => show(data, plans, location.hash.slice(1));
+    const update = () => show(data, location.hash.slice(1));
     addEventListener("hashchange", () => {
       update();
       scrollTo(0, 0);
