@@ -3,34 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Win, draw and loss chances for upcoming football matches, worked out from past results.">
   <title>Matchday Model</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="page">
-    <header class="site-header">
-      <h1>Matchday Model</h1>
-      <p class="subtitle">
-        Statistical match forecasts for upcoming fixtures, estimated from past league results.
-      </p>
-      <p id="updated-at" class="meta"></p>
-      <p class="header-link">
-        <a id="example-link" href="report.html" hidden>Example match report: Barcelona v Real Madrid, May 2025</a>
-      </p>
-    </header>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="index.html">Matchday Model</a>
+      <nav id="tabs" class="tabs" aria-label="Competitions" hidden></nav>
+      <p id="updated-at" class="updated"></p>
+    </div>
+  </header>
 
-    <main id="app" aria-live="polite">
-      <p id="status" class="status">Loading predictions...</p>
+  <div class="page">
+    <main id="app">
+      <p class="status">Loading predictions...</p>
+      <noscript><p class="status">This page needs JavaScript to show the predictions.</p></noscript>
     </main>
 
-    <footer class="site-footer">
+    <footer class="footer">
       <p>Unofficial. Not betting advice. Not affiliated with any club or league.</p>
-      <p class="credits">
+      <p>
         Data sources:
         <a href="https://www.football-data.co.uk/">football-data.co.uk</a> (results and odds) and
         <a href="https://github.com/openfootball/football.json">openfootball</a> (fixtures).
       </p>
-      <p class="credits">Football data provided by the <a href="https://www.football-data.org/">Football-Data.org</a> API.</p>
+      <p>Football data provided by the <a href="https://www.football-data.org/">Football-Data.org</a> API.</p>
+      <p id="example-link" hidden><a href="report.html">Example match report: Barcelona v Real Madrid, May 2025</a></p>
     </footer>
   </div>
 
