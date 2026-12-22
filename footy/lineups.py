@@ -251,14 +251,14 @@ def credit_table(games, team, formation):
     return credit, listed
 
 
-def pick_eleven(games, team, last_match_is_known, listed_out=frozenset(), back=frozenset(), available=None):
+def pick_eleven(games, team, last_match_is_known, listed_out=frozenset(), back=frozenset(), available=frozenset()):
     """(formation, {place: player}, credit, players left out), or None without a formation.
 
     Choosing all eleven together matters: taking the best player for one place
     at a time can use up someone who is needed elsewhere.
 
     listed_out: players the injury lists rule out. back: regulars who can return.
-    available: a player to treat as fit and free, to see what changes without him.
+    available: players to treat as fit and free, to see what changes without them.
     """
     matches = [game.match for game in games]
     formation = tactics.choose_formation(matches, team)
@@ -266,7 +266,7 @@ def pick_eleven(games, team, last_match_is_known, listed_out=frozenset(), back=f
         return None
     credit, listed = credit_table(games, team, formation)
     banned = matches[-1].sent_off if last_match_is_known else frozenset()
-    out = ((tactics.unavailable(matches, team, last_match_is_known) - back) | banned | listed_out) & set(credit) - {available}
+    out = ((tactics.unavailable(matches, team, last_match_is_known) - back) | banned | listed_out) & set(credit) - available
     weights = tactics.recency_weights(len(games))
     for player in back - out:
         # The matches he missed say nothing about him, so only the others count.
@@ -356,23 +356,27 @@ def squad(game, team):
 
 
 def cover_advice(games, team, eleven, absent, pick, starts, names):
-    """Who comes in for a player we would otherwise have picked. pick(player) picks as if he could play."""
-    advice = []
-    for player, reason in absent:
-        with_him = set(pick(player)[1].values())
-        if player not in with_him:
-            continue  # he would not have been in the eleven anyway
-        cover = " and ".join(names[p] for p in sorted(set(eleven.values()) - with_him))
-        listed = sum(player in squad(game, team) for game in games)
-        started = ", ".join(f"{names[p]} has started {starts[p]} of {len(games)}"
-                            for p in sorted(set(eleven.values()) - with_him))
-        advice.append({
-            "title": f"Cover for {names[player]}",
-            "text": f"{names[player]} may be missing: {reason}. Without him, {cover} comes into our eleven.",
-            "evidence": f"{names[player]} started {starts[player]} of the {plural(listed, 'match')} he was listed "
-                        f"for. {started}." + weak(len(games)),
-            "sample": len(games)})
-    return advice
+    """Who comes in for the players we would otherwise have picked.
+
+    pick(players) picks as if those players were free. All of them are asked
+    about at once, because two absences can bring the same man in.
+    """
+    full = set(pick(frozenset(player for player, _ in absent))[1].values())
+    missed = [player for player, _ in absent if player in full]
+    cover = sorted(set(eleven.values()) - full, key=lambda p: (-starts[p], names[p]))
+    if not missed or not cover:
+        return []
+
+    def spoken(players):
+        *first, last = [names[player] for player in players]
+        return f"{', '.join(first)} and {last}" if first else last
+
+    return [{
+        "title": f"Cover for {spoken(missed)}",
+        "text": f"With {spoken(missed)} probably missing, {spoken(cover)} {'come' if len(cover) > 1 else 'comes'} into our eleven.",
+        "evidence": "Starts in the last " + plural(len(games), "match") + ": "
+                    + ", ".join(f"{names[p]} {starts[p]}" for p in missed + cover) + "." + weak(len(games)),
+        "sample": len(games)}]
 
 
 def bench_advice(games, team, eleven, out, names):
@@ -527,7 +531,7 @@ def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0"
     items = injuries.read_news(lists, squads_of(games, team), names, source.name == "API-Football", day, competition)
     listed_out, back, returning = judge_news(items, games, team)
 
-    def pick(available=None, without=frozenset()):
+    def pick(available=frozenset(), without=frozenset()):
         return pick_eleven(games, team, last_match_is_known, listed_out | without, back - without, available)
 
     picked = pick()

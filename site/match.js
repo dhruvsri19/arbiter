@@ -128,6 +128,8 @@ function renderLineupNotes(team) {
     return el("p", "none", "No recent lineups downloaded for this team yet, so none is guessed.");
   }
   const of = team.players[0].of;
+  const inNews = new Set((team.news ?? []).map((item) => item.name));
+  const missing = team.absent.filter((p) => !inNews.has(p.name));
   const sure = team.players.filter((p) => p.starts === p.of).length;
   return [
     el("p", "shape", team.formation),
@@ -137,7 +139,7 @@ function renderLineupNotes(team) {
     ...team.advice.map((tip) => el("div", "tip", el("h4", null, tip.title), el("p", null, tip.text), evidence(tip.evidence))),
     team.contests.length ? el("div", "tip", el("h4", null, "Close calls"), el("ul", "plain", ...team.contests.map((c) =>
       el("li", null, `${c.pick} (${plural(c.pick_starts, "start")}) ahead of ${c.other} (${c.other_starts})`)))) : null,
-    team.absent.length ? el("div", "tip", el("h4", null, "Probably missing"), el("ul", "plain", ...team.absent.map((p) =>
+    missing.length ? el("div", "tip", el("h4", null, "Probably missing"), el("ul", "plain", ...missing.map((p) =>
       el("li", null, `${p.name}: ${p.reason.replace(/\d{4}-\d{2}-\d{2}/g, formatShortDate)}`)))) : null,
   ];
 }
