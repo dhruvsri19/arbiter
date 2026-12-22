@@ -1,4 +1,4 @@
-import { formatDate, groupByDate, roundPercents } from "./format.js";
+import { compareBrier, formatDate, groupByDate, roundPercents } from "./format.js";
 
 const appEl = document.getElementById("app");
 const updatedAtEl = document.getElementById("updated-at");
@@ -33,17 +33,6 @@ function formatGeneratedAt(isoTimestamp) {
   return `Updated ${formatDate(isoDate)} at ${hh}:${mm} UTC`;
 }
 
-function compareBrier(modelBrier, otherBrier) {
-  // Lower Brier score means better calibrated probability forecasts.
-  if (modelBrier < otherBrier) {
-    return "better than";
-  }
-  if (modelBrier > otherBrier) {
-    return "worse than";
-  }
-  return "equal to";
-}
-
 function pickLeagueFromHash(leagues) {
   const hashCode = window.location.hash.replace(/^#/, "");
   const match = leagues.find((league) => league.code === hashCode);
@@ -74,7 +63,7 @@ function renderLeagueSwitch(leagues, selectedCode) {
       if (window.location.hash !== `#${league.code}`) {
         window.location.hash = `#${league.code}`;
       }
-      render();
+      render({ focusSelected: true });
     });
     nav.append(button);
   }
@@ -104,6 +93,7 @@ function renderFixtureItem(fixture) {
   ]);
 
   const bar = el("div", "prob-bar");
+  bar.setAttribute("role", "group");
   bar.setAttribute(
     "aria-label",
     `Win probabilities: Home ${homePct}%, Draw ${drawPct}%, Away ${awayPct}%`
@@ -251,7 +241,7 @@ function renderBacktestSection(league) {
   return section;
 }
 
-function render() {
+function render({ focusSelected = false } = {}) {
   const { data, selectedCode } = state;
   if (!data || !Array.isArray(data.leagues) || data.leagues.length === 0) {
     renderError();
@@ -263,13 +253,19 @@ function render() {
   const activeLeague =
     data.leagues.find((league) => league.code === selectedCode) ?? data.leagues[0];
 
+  const nav = renderLeagueSwitch(data.leagues, activeLeague.code);
   const fragment = document.createDocumentFragment();
   fragment.append(
-    renderLeagueSwitch(data.leagues, activeLeague.code),
+    nav,
     renderFixturesSection(activeLeague),
     renderBacktestSection(activeLeague)
   );
   appEl.replaceChildren(fragment);
+
+  if (focusSelected) {
+    const selectedButton = nav.querySelector('button[aria-pressed="true"]');
+    selectedButton?.focus({ preventScroll: true });
+  }
 }
 
 async function init() {

@@ -187,6 +187,26 @@ def test_empty_matches_returns_empty_dataframe(tmp_path, monkeypatch):
     assert list(df.columns) == ["date", "time", "home", "away"]
 
 
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"message": "error"},
+        [],
+        [{"date": "2026-12-26", "team1": "Arsenal FC", "team2": "Chelsea FC"}],
+        {"matches": None},
+        {"matches": {}},
+    ],
+)
+def test_missing_or_invalid_matches_list_raises_value_error(tmp_path, monkeypatch, payload):
+    path = tmp_path / "2026-27" / "en.1.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("FOOTY_FIXTURES_URL", str(tmp_path / "{season}" / "{file}.json"))
+
+    with pytest.raises(ValueError, match="no matches list"):
+        load_fixtures("E0")
+
+
 def test_local_path_with_spaces(tmp_path, monkeypatch):
     spaced_dir = tmp_path / "my fixtures folder" / "sub dir"
     _write_feed(

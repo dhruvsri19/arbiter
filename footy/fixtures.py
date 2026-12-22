@@ -74,7 +74,7 @@ def _format_season(season: str) -> str:
     return season
 
 
-def _read_json(source: str) -> dict:
+def _read_json(source: str) -> object:
     """Read and parse JSON from an HTTP/file URL or a plain local path."""
     parsed = urlparse(source)
     # Plain local paths (including ones with spaces) have no URL scheme on POSIX.
@@ -117,9 +117,11 @@ def load_fixtures(league: str, season: str = "2627") -> pd.DataFrame:
         file=LEAGUE_FILES[league],
     )
     payload = _read_json(source)
+    if not isinstance(payload, dict) or not isinstance(payload.get("matches"), list):
+        raise ValueError(f"Fixture source has no matches list: {source!r}")
 
     rows = []
-    for match in payload.get("matches", []):
+    for match in payload["matches"]:
         if _is_played(match):
             continue
         date = pd.to_datetime(match["date"]).normalize()

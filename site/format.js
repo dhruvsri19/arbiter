@@ -74,3 +74,19 @@ export function groupByDate(fixtures) {
   }
   return Array.from(groups, ([date, items]) => ({ date, fixtures: items }));
 }
+
+/**
+ * Compare two Brier scores as displayed to three decimal places.
+ * Lower Brier score means better calibrated probability forecasts.
+ */
+export function compareBrier(modelBrier, otherBrier) {
+  const modelRounded = Number(modelBrier.toFixed(3));
+  const otherRounded = Number(otherBrier.toFixed(3));
+  if (modelRounded < otherRounded) {
+    return "better than";
+  }
+  if (modelRounded > otherRounded) {
+    return "worse than";
+  }
+  return "equal to";
+}

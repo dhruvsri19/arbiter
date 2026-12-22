@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { formatDate, groupByDate, roundPercents } from "../site/format.js";
+import { compareBrier, formatDate, groupByDate, roundPercents } from "../site/format.js";
 
 test("roundPercents sums to 100 using largest remainder", () => {
   assert.deepEqual(roundPercents([0.5312, 0.2454, 0.2234]), [53, 25, 22]);
@@ -38,4 +38,16 @@ test("groupByDate groups fixtures by date while keeping order", () => {
     { date: "2026-12-27", fixtures: [f3] },
   ]);
   assert.deepEqual(groupByDate([]), []);
+});
+
+test("compareBrier compares values rounded to three decimal places", () => {
+  assert.equal(compareBrier(0.551, 0.552), "better than");
+  assert.equal(compareBrier(0.6004, 0.6006), "better than");
+
+  assert.equal(compareBrier(0.552, 0.551), "worse than");
+  assert.equal(compareBrier(0.6016, 0.6014), "worse than");
+
+  assert.equal(compareBrier(0.601, 0.601), "equal to");
+  assert.equal(compareBrier(0.6014, 0.6011), "equal to");
+  assert.equal(compareBrier(0.6006, 0.6014), "equal to");
 });
