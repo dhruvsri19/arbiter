@@ -1,7 +1,13 @@
 """Loads past results and bookmaker odds from football-data.co.uk."""
+import os
+
 import pandas as pd
 
-URL = "https://www.football-data.co.uk/mmz4281/{season}/{league}.csv"
+# Set FOOTY_RESULTS_URL to a local path template to run without the internet.
+URL = os.environ.get(
+    "FOOTY_RESULTS_URL",
+    "https://www.football-data.co.uk/mmz4281/{season}/{league}.csv",
+)
 SEASONS = ["2223", "2324", "2425", "2526", "2627"]  # 2627 = 2026/27, in progress
 LEAGUES = {"E0": "Premier League", "SP1": "La Liga"}
 
