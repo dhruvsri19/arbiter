@@ -35,6 +35,18 @@ function isNum(value) {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+function numText(value, format = String) {
+  if (!isNum(value)) {
+    return "\u2014";
+  }
+  return typeof format === "number" ? value.toFixed(format) : format(value);
+}
+
+function matchCount(n, adjective = "") {
+  const unit = n === 1 ? "match" : "matches";
+  return `${n} ${adjective ? `${adjective} ` : ""}${unit}`;
+}
+
 function safeFormatDate(isoDate) {
   if (typeof isoDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
     return formatDate(isoDate);
@@ -65,14 +77,13 @@ function formatUpdatedShort(isoTimestamp) {
 }
 
 function formatPercent(value) {
-  return isNum(value) ? `${Math.round(value * 100)}%` : "\u2014";
+  return numText(value, (v) => `${Math.round(v * 100)}%`);
 }
 
 function formatMeasure(value, unit) {
-  if (!isNum(value)) {
-    return "\u2014";
-  }
-  return unit === "percent" ? `${Math.round(value * 100)}%` : value.toFixed(1);
+  return numText(value, (v) =>
+    unit === "percent" ? `${Math.round(v * 100)}%` : v.toFixed(1)
+  );
 }
 
 function resolveCompetitionCode(competitionName, id) {
@@ -180,6 +191,34 @@ function buildTeamCardHeader(team, extraText) {
   return head;
 }
 
+function buildFacts(items) {
+  if (items.length === 0) {
+    return null;
+  }
+  const facts = el("dl", "facts");
+  for (const [label, value] of items) {
+    const row = el("div", "fact");
+    row.append(el("dt", null, label), el("dd", null, value));
+    facts.append(row);
+  }
+  return facts;
+}
+
+function buildSection(id, title, note) {
+  const section = el("section", "section");
+  section.id = id;
+  const headingId = `${id}-heading`;
+  section.setAttribute("aria-labelledby", headingId);
+
+  const heading = el("h2", "section-title", title);
+  heading.id = headingId;
+  section.append(heading);
+  if (note) {
+    section.append(el("p", "section-note", note));
+  }
+  return section;
+}
+
 function renderHero(data) {
   const match = data.match ?? {};
   const home = match.home || "Home";
@@ -234,29 +273,24 @@ function renderHero(data) {
     section.append(renderOutcomes(home, away, probs));
   }
 
-  const facts = el("dl", "facts");
-  const addFact = (label, value) => {
-    const row = el("div", "fact");
-    row.append(el("dt", null, label), el("dd", null, value));
-    facts.append(row);
-  };
-
+  const factItems = [];
   if (!upcoming && !hasActual) {
-    addFact("Final score", "Not available");
+    factItems.push(["Final score", "Not available"]);
   }
   if (!upcoming && hasLikely) {
     const chance = isNum(ls.prob) ? ` (${formatPercent(ls.prob)})` : "";
-    addFact("Predicted likeliest score", `${ls.home}\u2013${ls.away}${chance}`);
+    factItems.push(["Predicted likeliest score", `${ls.home}\u2013${ls.away}${chance}`]);
   } else if (upcoming && hasLikely && isNum(ls.prob)) {
-    addFact("Likeliest score chance", formatPercent(ls.prob));
+    factItems.push(["Chance of that exact score", formatPercent(ls.prob)]);
   }
 
   const xg = pred.expected_goals;
   if (xg && isNum(xg.home) && isNum(xg.away)) {
-    addFact("Expected goals", `${xg.home.toFixed(2)} \u2013 ${xg.away.toFixed(2)}`);
+    factItems.push(["Expected goals", `${xg.home.toFixed(1)}\u2013${xg.away.toFixed(1)}`]);
   }
 
-  if (facts.hasChildNodes()) {
+  const facts = buildFacts(factItems);
+  if (facts) {
     section.append(facts);
   }
 
@@ -364,19 +398,10 @@ function setupScrollSpy(nav, sections) {
 }
 
 function renderTacticsSection(teams) {
-  const section = el("section", "section");
-  section.id = "tactics";
-  section.setAttribute("aria-labelledby", "tactics-heading");
-
-  const heading = el("h2", "section-title", "Tactics");
-  heading.id = "tactics-heading";
-  section.append(
-    heading,
-    el(
-      "p",
-      "section-note",
-      "What each team does well, where it struggles, and how it could play this match."
-    )
+  const section = buildSection(
+    "tactics",
+    "Tactics",
+    "What each team does well, where it struggles, and how it could play this match."
   );
 
   const pair = el("div", "pair");
@@ -399,9 +424,7 @@ function renderTacticsSection(teams) {
           }
           li.append(el("p", "insight-text", insight?.text ?? ""));
           const evidence = insight?.evidence ? String(insight.evidence) : "";
-          const sample = isNum(insight?.sample)
-            ? `${insight.sample} ${insight.sample === 1 ? "match" : "matches"}`
-            : "";
+          const sample = isNum(insight?.sample) ? matchCount(insight.sample) : "";
           const meta =
             evidence && sample
               ? `${evidence} (${sample})`
@@ -463,19 +486,10 @@ function splitFormationLines(formation, players) {
 }
 
 function renderLineupsSection(teams) {
-  const section = el("section", "section");
-  section.id = "lineups";
-  section.setAttribute("aria-labelledby", "lineups-heading");
-
-  const heading = el("h2", "section-title", "Predicted lineups");
-  heading.id = "lineups-heading";
-  section.append(
-    heading,
-    el(
-      "p",
-      "section-note",
-      "Our guess from recent team sheets. The number is how many recent matches a player started. It does not know about injuries."
-    )
+  const section = buildSection(
+    "lineups",
+    "Predicted lineups",
+    "Our guess from recent team sheets. The number is how many recent matches a player started. It does not know about injuries."
   );
 
   const pair = el("div", "pair");
@@ -545,30 +559,25 @@ function renderLineupsSection(teams) {
       card.append(el("p", "note", "Outlined circles did not start."));
     }
 
-    const facts = el("dl", "facts");
-    const addFact = (label, value) => {
-      const item = el("div", "fact");
-      item.append(el("dt", null, label), el("dd", null, value));
-      facts.append(item);
-    };
-
+    const factItems = [];
     if (pl.actual) {
-      addFact("Actual formation", pl.actual.formation || "\u2014");
+      factItems.push(["Actual formation", pl.actual.formation || "\u2014"]);
       if (actualPlayers && actualPlayers.length > 0) {
-        addFact("Actual starters", actualPlayers.join(", "));
+        factItems.push(["Actual starters", actualPlayers.join(", ")]);
       }
     }
     if (isNum(pl.correct)) {
-      addFact("Predicted lineup", `${pl.correct} / 11 correct`);
+      factItems.push(["Predicted lineup", `${pl.correct} / 11 correct`]);
     }
     if (isNum(pl.same_as_last_correct)) {
-      addFact(
+      factItems.push([
         "Same lineup as last match",
-        `${pl.same_as_last_correct} / 11 correct`
-      );
+        `${pl.same_as_last_correct} / 11 correct`,
+      ]);
     }
 
-    if (facts.hasChildNodes()) {
+    const facts = buildFacts(factItems);
+    if (facts) {
       card.append(facts);
     }
 
@@ -597,17 +606,39 @@ function formatTeamGoals(team) {
 function formatMatchCountNote(label, homeName, homeCount, awayName, awayCount) {
   if (isNum(homeCount) && isNum(awayCount)) {
     if (homeCount === awayCount) {
-      return `${label}: ${homeCount} ${homeCount === 1 ? "match" : "matches"} each.`;
+      return `${label}: ${matchCount(homeCount)} each.`;
     }
-    return `${label}: ${homeCount} matches for ${homeName}, ${awayCount} for ${awayName}.`;
+    return `${label}: ${matchCount(homeCount)} for ${homeName}, ${awayCount} for ${awayName}.`;
   }
   if (isNum(homeCount)) {
-    return `${label}: ${homeCount} ${homeCount === 1 ? "match" : "matches"} for ${homeName}.`;
+    return `${label}: ${matchCount(homeCount)} for ${homeName}.`;
   }
   if (isNum(awayCount)) {
-    return `${label}: ${awayCount} ${awayCount === 1 ? "match" : "matches"} for ${awayName}.`;
+    return `${label}: ${matchCount(awayCount)} for ${awayName}.`;
   }
   return null;
+}
+
+function compareGroupHeading(
+  equalLabel,
+  diffBase,
+  homeName,
+  homeCount,
+  awayName,
+  awayCount
+) {
+  if (isNum(homeCount) && isNum(awayCount)) {
+    return homeCount === awayCount
+      ? equalLabel(homeCount)
+      : `${diffBase} (${homeCount} for ${homeName}, ${awayCount} for ${awayName})`;
+  }
+  if (isNum(homeCount)) {
+    return `${diffBase} (${homeCount} for ${homeName})`;
+  }
+  if (isNum(awayCount)) {
+    return `${diffBase} (${awayCount} for ${awayName})`;
+  }
+  return diffBase;
 }
 
 function renderCompareSection(teams, dataThrough) {
@@ -622,121 +653,93 @@ function renderCompareSection(teams, dataThrough) {
   const homeName = home?.name || "Home";
   const awayName = away?.name || "Away";
 
-  const section = el("section", "section");
-  section.id = "compare";
-  section.setAttribute("aria-labelledby", "compare-heading");
-
-  const heading = el("h2", "section-title", "Compare");
-  heading.id = "compare-heading";
-  section.append(
-    heading,
-    el(
-      "p",
-      "section-note",
-      "Recent record, goals, expected goals, and lineup rotation side by side."
-    )
+  const section = buildSection(
+    "compare",
+    "Compare",
+    "Recent record, goals, expected goals, and lineup rotation side by side."
   );
 
   const card = el("div", "card card-pad");
-  card.append(
-    el("h3", "card-title", `${homeName} (left) v ${awayName} (right)`),
-    el("h4", "insight-group", "Per-match averages and record")
-  );
+  const makeTeamHead = (name, alignRight = false) => {
+    const head = el("b", "team nowrap");
+    head.style.width = "max-content";
+    if (alignRight) {
+      head.style.justifySelf = "end";
+    }
+    head.append(teamDisc(name), name);
+    return head;
+  };
+  const teamHeader = el("div", "compare-row");
+  teamHeader.append(makeTeamHead(homeName), el("span"), makeTeamHead(awayName, true));
+  card.append(teamHeader);
 
-  const compare = el("div", "compare");
-  const addRow = (leftVal, label, rightVal) => {
-    const row = el("div", "compare-row");
-    row.append(
-      el("b", null, leftVal),
-      el("span", null, label),
-      el("b", null, rightVal)
-    );
-    compare.append(row);
+  const makeCompareCell = (teamName, value) => {
+    const cell = el("b");
+    cell.append(el("span", "visually-hidden", `${teamName}: `), value);
+    return cell;
   };
 
-  addRow(formatTeamRecord(home), "Record (W-D-L)", formatTeamRecord(away));
-  addRow(formatTeamGoals(home), "Goals (for\u2013against)", formatTeamGoals(away));
-
-  const perMatchGoal = (team, field) => {
-    if (isNum(team?.chances?.[field])) {
-      return team.chances[field].toFixed(1);
+  const appendCompareGroup = (headingText, rows) => {
+    card.append(el("h4", "insight-group", headingText));
+    const compare = el("div", "compare");
+    for (const [leftVal, label, rightVal] of rows) {
+      const row = el("div", "compare-row");
+      row.append(
+        makeCompareCell(homeName, leftVal),
+        el("span", null, label),
+        makeCompareCell(awayName, rightVal)
+      );
+      compare.append(row);
     }
-    if (isNum(team?.record?.[field]) && isNum(team?.matches_used) && team.matches_used > 0) {
-      return (team.record[field] / team.matches_used).toFixed(1);
-    }
-    return "\u2014";
+    card.append(compare);
   };
-
-  addRow(
-    perMatchGoal(home, "goals_for"),
-    "Goals per match",
-    perMatchGoal(away, "goals_for")
-  );
-  addRow(
-    perMatchGoal(home, "goals_against"),
-    "Goals conceded per match",
-    perMatchGoal(away, "goals_against")
-  );
 
   if (home?.chances || away?.chances) {
-    addRow(
-      isNum(home?.chances?.xg_for) ? home.chances.xg_for.toFixed(2) : "\u2014",
-      "Expected goals per match",
-      isNum(away?.chances?.xg_for) ? away.chances.xg_for.toFixed(2) : "\u2014"
+    appendCompareGroup(
+      compareGroupHeading(
+        (n) => `Last ${matchCount(n, "league")}`,
+        "Recent league matches",
+        homeName,
+        home?.chances?.matches,
+        awayName,
+        away?.chances?.matches
+      ),
+      [
+        ["goals_for", "Goals per match", 1],
+        ["goals_against", "Goals conceded per match", 1],
+        ["xg_for", "Expected goals per match", 2],
+        ["xg_against", "Expected goals against per match", 2],
+      ].map(([field, label, digits]) => [
+        numText(home?.chances?.[field], digits),
+        label,
+        numText(away?.chances?.[field], digits),
+      ])
     );
-    addRow(
-      isNum(home?.chances?.xg_against) ? home.chances.xg_against.toFixed(2) : "\u2014",
-      "Expected goals against per match",
-      isNum(away?.chances?.xg_against) ? away.chances.xg_against.toFixed(2) : "\u2014"
-    );
   }
 
-  addRow(
-    isNum(home?.rotation?.average_changes)
-      ? home.rotation.average_changes.toFixed(1)
-      : "\u2014",
-    "Lineup changes per match",
-    isNum(away?.rotation?.average_changes)
-      ? away.rotation.average_changes.toFixed(1)
-      : "\u2014"
+  appendCompareGroup(
+    compareGroupHeading(
+      (n) => `Last ${matchCount(n)} with lineups`,
+      "Matches with lineups",
+      homeName,
+      home?.matches_used,
+      awayName,
+      away?.matches_used
+    ),
+    [
+      [formatTeamRecord(home), "Record (W-D-L)", formatTeamRecord(away)],
+      [formatTeamGoals(home), "Goals (for\u2013against)", formatTeamGoals(away)],
+      [
+        numText(home?.rotation?.average_changes, 1),
+        "Lineup changes per match",
+        numText(away?.rotation?.average_changes, 1),
+      ],
+    ]
   );
 
-  card.append(compare);
-
-  for (const team of [home, away].filter(Boolean)) {
-    if (team.record) {
-      const r = team.record;
-      card.append(
-        el(
-          "p",
-          "note",
-          `${team.name}: Won ${r.won}, Drawn ${r.drawn}, Lost ${r.lost} \u2014 ${r.goals_for} goals scored, ${r.goals_against} conceded.`
-        )
-      );
-    }
-  }
-
-  const lineupsNote = formatMatchCountNote(
-    "Record and lineup changes",
-    homeName,
-    home?.matches_used,
-    awayName,
-    away?.matches_used
-  );
-  const throughSuffix = dataThrough ? ` Up to ${safeFormatDate(dataThrough)}.` : "";
-  if (lineupsNote) {
-    card.append(el("p", "note", `${lineupsNote}${throughSuffix}`));
-  }
-
-  const chancesNote = formatMatchCountNote(
-    "Goals and expected goals per match",
-    homeName,
-    home?.chances?.matches,
-    awayName,
-    away?.chances?.matches
-  );
-  if (chancesNote) {
-    card.append(el("p", "note", chancesNote));
+  const throughDate = safeFormatDate(dataThrough);
+  if (throughDate) {
+    card.append(el("p", "note", `Up to ${throughDate}.`));
   }
 
   section.append(card);
@@ -810,13 +813,7 @@ function formationPair(home, away) {
 }
 
 function renderHeadToHeadSection(meetings) {
-  const section = el("section", "section");
-  section.id = "head-to-head";
-  section.setAttribute("aria-labelledby", "h2h-heading");
-
-  const heading = el("h2", "section-title", "Head-to-head");
-  heading.id = "h2h-heading";
-  section.append(heading);
+  const section = buildSection("head-to-head", "Head-to-head");
 
   const card = el("div", "card card-pad");
   if (!Array.isArray(meetings) || meetings.length === 0) {
@@ -829,8 +826,8 @@ function renderHeadToHeadSection(meetings) {
     (m) => m.home_formation || m.away_formation
   );
   const rows = meetings.map((m) => {
-    const hg = isNum(m.home_goals) ? m.home_goals : "\u2014";
-    const ag = isNum(m.away_goals) ? m.away_goals : "\u2014";
+    const hg = numText(m.home_goals);
+    const ag = numText(m.away_goals);
     const cells = [
       safeFormatShortDate(m.date),
       `${m.home ?? "Unknown"} ${hg}\u2013${ag} ${m.away ?? "Unknown"}`,
@@ -853,19 +850,10 @@ function renderHeadToHeadSection(meetings) {
 }
 
 function renderSubstitutionsSection(teams) {
-  const section = el("section", "section");
-  section.id = "substitutions";
-  section.setAttribute("aria-labelledby", "substitutions-heading");
-
-  const heading = el("h2", "section-title", "Substitutions and rotation");
-  heading.id = "substitutions-heading";
-  section.append(
-    heading,
-    el(
-      "p",
-      "section-note",
-      "When each team makes changes, formations used, most used players, and goals by period."
-    )
+  const section = buildSection(
+    "substitutions",
+    "Substitutions and rotation",
+    "When each team makes changes, formations used, most used players, and goals by period."
   );
 
   const pair = el("div", "pair");
@@ -875,25 +863,12 @@ function renderSubstitutionsSection(teams) {
     card.append(buildTeamCardHeader(team, sideLabel));
 
     const subs = team.substitutions;
-    const facts = el("dl", "facts");
-    const addFact = (label, value) => {
-      const row = el("div", "fact");
-      row.append(el("dt", null, label), el("dd", null, value));
-      facts.append(row);
-    };
-
     const firstMinText = !subs
       ? "No substitution data available"
       : isNum(subs.first_change_minute)
         ? `Minute ${subs.first_change_minute}`
         : "Not enough data";
-    addFact("Average first substitution", firstMinText);
-
-    const avgChangesText = isNum(team.rotation?.average_changes)
-      ? team.rotation.average_changes.toFixed(1)
-      : "Not enough data";
-    addFact("Lineup changes per match", avgChangesText);
-    card.append(facts);
+    card.append(buildFacts([["Average first substitution", firstMinText]]));
 
     card.append(el("h4", "insight-group", "Common changes"));
     if (Array.isArray(subs?.common) && subs.common.length > 0) {
@@ -921,12 +896,12 @@ function renderSubstitutionsSection(teams) {
         row.state
           ? row.state.charAt(0).toUpperCase() + row.state.slice(1)
           : "\u2014",
-        isNum(row.matches) ? String(row.matches) : "\u2014",
-        isNum(row.substitutions) ? String(row.substitutions) : "\u2014",
-        isNum(row.first_change_minute) ? `${row.first_change_minute}'` : "\u2014",
-        isNum(row.goals_for_after) ? String(row.goals_for_after) : "\u2014",
-        isNum(row.goals_against_after) ? String(row.goals_against_after) : "\u2014",
-        isNum(row.minutes_after) ? String(row.minutes_after) : "\u2014",
+        numText(row.matches),
+        numText(row.substitutions),
+        numText(row.first_change_minute, (v) => `${v}'`),
+        numText(row.goals_for_after),
+        numText(row.goals_against_after),
+        numText(row.minutes_after),
       ]);
       stateDetails.append(
         buildTable(
@@ -958,9 +933,9 @@ function renderSubstitutionsSection(teams) {
     if (Array.isArray(team.formations) && team.formations.length > 0) {
       const rows = team.formations.map((f) => [
         f.formation || "unknown",
-        isNum(f.matches) ? String(f.matches) : "\u2014",
-        isNum(f.goals_for) ? String(f.goals_for) : "\u2014",
-        isNum(f.goals_against) ? String(f.goals_against) : "\u2014",
+        numText(f.matches),
+        numText(f.goals_for),
+        numText(f.goals_against),
       ]);
       squadDetails.append(
         buildTable(
@@ -998,8 +973,8 @@ function renderSubstitutionsSection(teams) {
     if (Array.isArray(team.goals_by_period) && team.goals_by_period.length > 0) {
       const rows = team.goals_by_period.map((p) => [
         p.period || "\u2014",
-        isNum(p.goals_for) ? String(p.goals_for) : "\u2014",
-        isNum(p.goals_against) ? String(p.goals_against) : "\u2014",
+        numText(p.goals_for),
+        numText(p.goals_against),
       ]);
       periodDetails.append(
         buildTable(
@@ -1021,13 +996,7 @@ function renderSubstitutionsSection(teams) {
 }
 
 function renderAboutSection(data) {
-  const section = el("section", "section");
-  section.id = "about";
-  section.setAttribute("aria-labelledby", "about-heading");
-
-  const heading = el("h2", "section-title", "About");
-  heading.id = "about-heading";
-  section.append(heading);
+  const section = buildSection("about", "About");
 
   const lt = data.lineup_test;
   if (lt) {
@@ -1039,24 +1008,21 @@ function renderAboutSection(data) {
       );
     }
 
-    const facts = el("dl", "facts");
+    const factItems = [];
     if (isNum(lt.model_correct)) {
-      const r1 = el("div", "fact");
-      r1.append(
-        el("dt", null, "Model average correct starters"),
-        el("dd", null, `${lt.model_correct.toFixed(1)} / 11`)
-      );
-      facts.append(r1);
+      factItems.push([
+        "Model average correct starters",
+        `${lt.model_correct.toFixed(1)} / 11`,
+      ]);
     }
     if (isNum(lt.same_as_last_correct)) {
-      const r2 = el("div", "fact");
-      r2.append(
-        el("dt", null, "Same lineup as last match"),
-        el("dd", null, `${lt.same_as_last_correct.toFixed(1)} / 11`)
-      );
-      facts.append(r2);
+      factItems.push([
+        "Same lineup as last match",
+        `${lt.same_as_last_correct.toFixed(1)} / 11`,
+      ]);
     }
-    if (facts.hasChildNodes()) {
+    const facts = buildFacts(factItems);
+    if (facts) {
       testCard.append(facts);
     }
 
