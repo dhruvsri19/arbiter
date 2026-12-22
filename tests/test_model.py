@@ -1,0 +1,123 @@
+import numpy as np
+import pandas as pd
+import pytest
+from scipy.optimize import check_grad
+
+from footy.model import (Model, decay_weights, expected_goals, fit_model, goal_averages,
+                         likeliest_score, negative_log_posterior, outcome_probabilities,
+                         score_grid, tau)
+
+
+def make_matches(rows, season="2425"):
+    """rows of (date, home, away, home_goals, away_goals)"""
+    df = pd.DataFrame(rows, columns=["date", "home", "away", "home_goals", "away_goals"])
+    df["date"] = pd.to_datetime(df["date"])
+    df["season"] = season
+    return df
+
+
+def test_tau_matches_hand_calculation():
+    # lam = 1.5, mu = 1.2, rho = -0.1
+    expected = {(0, 0): 1.18, (0, 1): 0.85, (1, 0): 0.88, (1, 1): 1.1, (2, 0): 1, (0, 2): 1, (3, 3): 1}
+    for (x, y), value in expected.items():
+        assert tau(x, y, 1.5, 1.2, -0.1) == pytest.approx(value)
+
+
+def test_weight_halves_every_half_life_and_stays_positive():
+    dates = pd.Series(pd.to_datetime(["2025-01-01", "2024-01-02", "2023-01-02", "1950-01-01"]))
+    weights = decay_weights(dates, pd.Timestamp("2025-01-01"), 365)
+    assert weights[:3] == pytest.approx([1, 0.5, 0.25], rel=1e-9)
+    assert weights[3] > 0
+
+
+@pytest.mark.parametrize("rho", [-0.12, 0.08, 0.9])  # 0.9 makes tau negative for some rows
+def test_gradient_matches_finite_differences(rho):
+    rng = np.random.default_rng(1)
+    n, size = 5, 80
+    home = rng.integers(0, n, size)
+    away = (home + rng.integers(1, n, size)) % n
+    x, y = rng.integers(0, 3, size).astype(float), rng.integers(0, 3, size).astype(float)
+    args = (home, away, x, y, rng.uniform(0.2, 1, size), rng.normal(0, 0.2, n), 3.0)
+    params = np.concatenate([rng.normal(0, 0.2, 2 * n), [0.15, 0.25, rho]])
+    gradient = negative_log_posterior(params, *args)[1]
+    error = check_grad(lambda p: negative_log_posterior(p, *args)[0],
+                       lambda p: negative_log_posterior(p, *args)[1], params)
+    assert error / np.linalg.norm(gradient) < 1e-4
+
+
+def test_recovers_known_strengths_from_simulated_matches():
+    rng = np.random.default_rng(7)
+    teams = [f"T{i}" for i in range(12)]
+    attack, defence = rng.normal(0, 0.3, 12), rng.normal(0, 0.25, 12)
+    attack, defence = attack - attack.mean(), defence - defence.mean()
+    truth = Model(dict(zip(teams, attack)), dict(zip(teams, defence)), 0.15, 0.25, -0.1)
+    rows = []
+    for home in teams:
+        for away in teams:
+            if home != away:
+                grid = score_grid(truth, home, away)
+                for cell in rng.choice(grid.size, size=60, p=grid.ravel()):
+                    rows.append(("2024-09-01", home, away, *divmod(cell, len(grid))))
+    model = fit_model(make_matches(rows), pd.Timestamp("2024-09-02"), "2425")
+    assert [model.attack[t] for t in teams] == pytest.approx(attack, abs=0.08)
+    assert [model.defence[t] for t in teams] == pytest.approx(defence, abs=0.08)
+    assert model.base == pytest.approx(0.15, abs=0.05)
+    assert model.home_advantage == pytest.approx(0.25, abs=0.05)
+    assert model.rho == pytest.approx(-0.1, abs=0.04)
+
+
+def test_grid_is_a_distribution_and_agrees_with_its_summaries():
+    model = Model({"A": 0.3, "B": -0.1}, {"A": 0.2, "B": -0.2}, 0.1, 0.25, -0.08)
+    grid = score_grid(model, "A", "B")
+    assert grid.min() >= 0 and grid.sum() == pytest.approx(1)
+    home, draw, away = outcome_probabilities(grid)
+    assert home + draw + away == pytest.approx(1)
+    assert home > away
+    # tau moves probability between low scores without changing the averages.
+    assert expected_goals(grid) == pytest.approx(goal_averages(model, "A", "B"), abs=1e-6)
+    x, y, prob = likeliest_score(grid)
+    assert prob == grid[x, y] == grid.max()
+
+
+@pytest.mark.parametrize("rho", [-0.2, 0.2])
+def test_probabilities_stay_valid_in_an_extreme_mismatch(rho):
+    grid = score_grid(Model({"A": 1.5, "B": 0}, {"A": 0, "B": -0.7}, 0.2, 0.2, rho), "A", "B")
+    assert np.isfinite(grid).all() and grid.min() >= 0
+    assert outcome_probabilities(grid).sum() == pytest.approx(1)
+
+
+def league_rows(year, teams):
+    return [(f"{year}-09-01", h, a, 1, 1) for h in teams for a in teams if h != a]
+
+
+def test_unseen_team_is_weaker_than_average_but_finite():
+    model = fit_model(make_matches(league_rows(2024, "ABCD")), pd.Timestamp("2024-10-01"), "2425")
+    home, _, away = outcome_probabilities(score_grid(model, "New", "A"))
+    average_home, _, _ = outcome_probabilities(score_grid(model, "B", "A"))
+    assert 0 < home < average_home
+    assert np.isfinite(away)
+
+
+def test_promoted_team_starts_low_then_results_move_it():
+    history = make_matches(league_rows(2023, "ABCD"), season="2324")
+    as_of = pd.Timestamp("2024-10-01")
+
+    def attack_after(games, goals):
+        new = make_matches([("2024-09-01", "New", "A", goals, 1)] * games, season="2425")
+        return fit_model(pd.concat([history, new]), as_of, "2425").attack["New"]
+
+    assert -0.4 < attack_after(1, 1) < -0.1
+    assert attack_after(10, 4) > 0.1
+
+
+def test_one_goalless_match_gives_finite_estimates():
+    model = fit_model(make_matches([("2024-09-01", "A", "B", 0, 0)]), pd.Timestamp("2024-09-02"), "2425")
+    probs = outcome_probabilities(score_grid(model, "A", "B"))
+    assert np.isfinite(probs).all() and probs.sum() == pytest.approx(1)
+
+
+def test_fit_ignores_results_on_or_after_the_cutoff():
+    rows = [("2024-09-01", "A", "B", 2, 1), ("2024-09-08", "B", "A", 0, 1)]
+    cutoff = pd.Timestamp("2024-09-15")
+    later = [("2024-09-15", "A", "B", 9, 0), ("2024-09-22", "B", "C", 9, 0)]
+    assert fit_model(make_matches(rows), cutoff, "2425") == fit_model(make_matches(rows + later), cutoff, "2425")
