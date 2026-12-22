@@ -9,7 +9,8 @@ docs/lineups.md explains the method and how well it does.
 The idea: every past start earns a player credit for the place he played in,
 and recent starts earn more. The suggested eleven is the one with the most
 credit when all eleven places are filled together. It is what the coach's own
-choices point to, so a player who has never been listed can never appear.
+choices point to, so a player who has never been listed can never appear. The
+published injury lists (footy/injuries.py) then say who can't play, or could return.
 
 Teams are identified by name here, and players by the number their source gives
 them. The two sources number players differently, so a team only ever uses one.
@@ -27,7 +28,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 import data
-from footy import collect_lineups, highlightly, tactics
+from footy import collect_lineups, highlightly, injuries, tactics
 from footy.build import DEFAULT_OUT as PREDICTIONS
 from footy.build import write_atomically
 from footy.collect import CACHE, RECENT_MATCHES
@@ -250,12 +251,13 @@ def credit_table(games, team, formation):
     return credit, listed
 
 
-def pick_eleven(games, team, last_match_is_known, available=None):
+def pick_eleven(games, team, last_match_is_known, listed_out=frozenset(), back=frozenset(), available=None):
     """(formation, {place: player}, credit, players left out), or None without a formation.
 
     Choosing all eleven together matters: taking the best player for one place
     at a time can use up someone who is needed elsewhere.
 
+    listed_out: players the injury lists rule out. back: regulars who can return.
     available: a player to treat as fit and free, to see what changes without him.
     """
     matches = [game.match for game in games]
@@ -263,7 +265,13 @@ def pick_eleven(games, team, last_match_is_known, available=None):
     if formation is None:
         return None
     credit, listed = credit_table(games, team, formation)
-    out = tactics.unavailable(matches, team, last_match_is_known) & set(credit) - {available}
+    banned = matches[-1].sent_off if last_match_is_known else frozenset()
+    out = ((tactics.unavailable(matches, team, last_match_is_known) - back) | banned | listed_out) & set(credit) - {available}
+    weights = tactics.recency_weights(len(games))
+    for player in back - out:
+        # The matches he missed say nothing about him, so only the others count.
+        seen = sum(weight for game, weight in zip(games, weights) if player in squad(game, team))
+        credit[player] = {slot: value * sum(weights) / seen for slot, value in credit[player].items()}
 
     def value(player, slot):
         score = credit[player][slot]
@@ -290,12 +298,20 @@ def position_of(place, formation):
     return "G" if line == 1 else "D" if line == 2 else "F" if line == formation.count("-") + 2 else "M"
 
 
-def find_contests(formation, eleven, credit, out, starts, names):
-    """The closest calls, at most one per place: who nearly got it instead."""
+def best_place(player, eleven, credit):
+    return max(eleven, key=lambda slot: credit[player][slot])
+
+
+def find_contests(formation, eleven, credit, out, returning, starts, names):
+    """The closest calls, at most one per place: who nearly got it instead.
+
+    returning: players we leave out only because they are just coming back. Each
+    is a close call by definition, so they come first.
+    """
     closest = {}
-    for other in sorted(set(credit) - set(eleven.values()) - out):
-        place = max(eleven, key=lambda slot: credit[other][slot])  # where he fits best
-        gap = credit[eleven[place]][place] - credit[other][place]
+    for other in sorted(set(credit) - set(eleven.values()) - (out - returning)):
+        place = best_place(other, eleven, credit)
+        gap = -1.0 if other in returning else credit[eleven[place]][place] - credit[other][place]
         if credit[other][place] > 0 and gap < min(CLOSE_CALL, closest.get(place, (CLOSE_CALL,))[0]):
             closest[place] = gap, other
     ranked = sorted((gap, place, other) for place, (gap, other) in closest.items())
@@ -314,18 +330,23 @@ def weak(sample, word="match"):
     return f" Only {plural(sample, word)}, so weak evidence." if sample < WEAK_EVIDENCE else ""
 
 
-def find_absent(games, team, out, starts, names):
-    """[(player id, reason)] for the regulars we left out, most starts first."""
+def find_absent(games, team, out, listed, starts, names):
+    """[(player id, reason)] for the regulars we left out, most starts first.
+
+    listed: {player id: what the injury list says about him}.
+    """
     last = games[-1]
     rows = []
     for player in sorted(out, key=lambda p: (-starts[p], names[p])):
         if player in last.match.sent_off:
-            rows.append((player, f"sent off against {last.match.opponent(team)} on {last.day}, "
+            rows.append((player, f"sent off against {last.match.opponent(team)} on {injuries.spoken(last.day)}, "
                                  "which normally brings a ban"))
+        elif starts[player] >= REGULAR_STARTS and player in listed:
+            rows.append((player, listed[player]))
         elif starts[player] >= REGULAR_STARTS:
             seen = max(g.day for g in games if player in squad(g, team))
             rows.append((player, f"not in the squad for the last {tactics.SQUAD_WINDOW} matches we have "
-                                 f"(last listed on {seen}); the data does not say why"))
+                                 f"(last listed on {injuries.spoken(seen)}); the data does not say why"))
     return rows
 
 
@@ -334,11 +355,11 @@ def squad(game, team):
     return {p.id for p in line.starters + line.bench}
 
 
-def cover_advice(games, team, eleven, absent, last_match_is_known, starts, names):
-    """Who comes in for a player we would otherwise have picked."""
+def cover_advice(games, team, eleven, absent, pick, starts, names):
+    """Who comes in for a player we would otherwise have picked. pick(player) picks as if he could play."""
     advice = []
     for player, reason in absent:
-        with_him = set(pick_eleven(games, team, last_match_is_known, available=player)[1].values())
+        with_him = set(pick(player)[1].values())
         if player not in with_him:
             continue  # he would not have been in the eleven anyway
         cover = " and ".join(names[p] for p in sorted(set(eleven.values()) - with_him))
@@ -436,9 +457,59 @@ def rate_confidence(games, share, day, latest_is_missing, absences):
     return ("good" if good else "fair"), reason
 
 
-def suggest(source, team, side, day, ban_applies):
+def judge_news(items, games, team):
+    """(players to leave out, regulars who can return, others who are just coming back)."""
+    squads = squads_of(games, team)
+    out, back, returning = set(), set(), set()
+    for item in items:
+        if item.player in (None, injuries.UNSURE):
+            continue  # shown, but it does not touch the eleven
+        regular = injuries.is_clear_regular(item.player, squads)
+        started = any(item.player in s.starters for s in squads)
+        if item.status == "out" or not regular:
+            out.add(item.player)
+            if item.status != "out" and started:
+                returning.add(item.player)
+        elif item.status == "back":
+            back.add(item.player)
+    return frozenset(out), frozenset(back), frozenset(returning)
+
+
+def squads_of(games, team):
+    return [injuries.Squad(g.day, frozenset(p.id for p in g.match.lineups[team].starters),
+                           frozenset(p.id for p in g.match.lineups[team].bench)) for g in games]
+
+
+def write_news(items, games, team, day, picked, pick_without, starts, names):
+    """The "news" entries, most important player first."""
+    _, eleven, credit, _ = picked
+    squads, entries = squads_of(games, team), []
+    chosen = set(eleven.values())
+    for item in items:
+        player = item.player
+        known = player not in (None, injuries.UNSURE)
+        started = starts[player] if known else 0
+        if injuries.mentions(item.reason, injuries.NOT_FITNESS) and started < REGULAR_STARTS:
+            continue  # such as the loan or ban of someone who hardly plays here
+        rival = None
+        if known and player in chosen and item.status == "back":
+            rival = " and ".join(names[p] for p in sorted(set(pick_without(player)[1].values()) - chosen)) or None
+        elif known and started:
+            rival = names[eleven[best_place(player, eleven, credit)]]
+        name = names[player] if known else item.name
+        entries.append({
+            "name": name, "status": item.status, "reason": item.reason or "no reason published", "as_of": item.as_of,
+            "starts": None if player is injuries.UNSURE else started, "of": len(games),
+            "text": injuries.tell(item, name, known and injuries.is_clear_regular(player, squads), item.as_of == day,
+                                  len(games), known and player in chosen, rival)})
+    order = {"out": 0, "doubt": 1, "back": 2}
+    return sorted(entries, key=lambda e: (-(e["starts"] or 0), order[e["status"]], e["name"]))
+
+
+def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0"):
     """One team's entry in lineups.json, or a sentence saying why there is none.
 
+    team_list: the team's injury lists, see injuries.team_lists().
     ban_applies: this is the team's next match in the competition its lineups
     come from, so a red card in its last one normally rules a player out.
     """
@@ -449,12 +520,20 @@ def suggest(source, team, side, day, ban_applies):
               if f["fixture"]["date"][:10] < day and team in collect_lineups.names_in(f)]
     latest_is_missing = played[-1]["id"] != games[-1].match.id
     last_match_is_known = ban_applies and not latest_is_missing
-    picked = pick_eleven(games, team, last_match_is_known)
+    matches = [game.match for game in games]
+    names = {player: name for player, name in tactics.names_of(matches).items()
+             if any(player in squad(game, team) for game in games)}
+    lists = injuries.lists_before(team_list, day)
+    items = injuries.read_news(lists, squads_of(games, team), names, source.name == "API-Football", day, competition)
+    listed_out, back, returning = judge_news(items, games, team)
+
+    def pick(available=None, without=frozenset()):
+        return pick_eleven(games, team, last_match_is_known, listed_out | without, back - without, available)
+
+    picked = pick()
     if picked is None:
         return "no formation listed in its lineups"
     formation, eleven, credit, out = picked
-    matches = [game.match for game in games]
-    names = tactics.names_of(matches)
     starts = Counter(player for match in matches for player in tactics.starter_ids(match, team))
 
     previous = tactics.previous_ids(source.fixtures)
@@ -464,8 +543,14 @@ def suggest(source, team, side, day, ban_applies):
         earlier = before.get(previous.get((team, match.id)))
         changes.append(None if earlier is None else
                        11 - len(tactics.starter_ids(match, team) & tactics.starter_ids(earlier, team)))
-    absent = find_absent(games, team, out, starts, names)
-    advice = (cover_advice(games, team, eleven, absent, last_match_is_known, starts, names)
+    listed = {item.player: f"{item.reason.lower() or 'no reason published'}, listed as "
+                           f"{'out' if item.status == 'out' else 'a doubt'} for the match on {injuries.spoken(item.as_of)}"
+              for item in items if item.status != "back"}
+    # Players on their way back are news and close calls, not absentees.
+    coming_back = {item.player for item in items if item.status == "back"}
+    absent = find_absent(games, team, out - coming_back, listed, starts, names)
+    doubts = {item.player for item in items if item.status == "doubt"}
+    advice = (cover_advice(games, team, eleven, absent, pick, starts, names)
               + bench_advice(games, team, eleven, out, names)
               + formation_advice(games, team, formation) + stability_advice(games, team, changes))
     share = statistics.mean(starts[player] for player in eleven.values()) / len(games)
@@ -473,21 +558,26 @@ def suggest(source, team, side, day, ban_applies):
     return {
         "name": team, "side": side, "formation": formation,
         "players": [{"name": names[player], "position": position_of(place, formation), "line": place[0],
-                     "slot": place[1], "starts": starts[player], "of": len(games)}
+                     "slot": place[1], "starts": starts[player], "of": len(games),
+                     **({"doubt": True} if player in doubts else {})}
                     for place, player in sorted(eleven.items())],
         "matches": [{"date": g.day, "opponent": g.match.opponent(team), "competition": g.competition,
                      "formation": g.match.lineups[team].formation, "changes": change}
                     for g, change in reversed(list(zip(games, changes)))],
-        "contests": find_contests(formation, eleven, credit, out, starts, names),
+        "contests": find_contests(formation, eleven, credit, out, returning, starts, names),
         "absent": [{"name": names[player], "reason": reason} for player, reason in absent],
         "advice": advice[:MAX_ADVICE],
+        "news": write_news(items, games, team, day, picked, lambda player: pick(without=frozenset({player})), starts, names),
+        "news_as_of": lists[-1]["day"] if lists else None,
         "confidence": confidence, "confidence_reason": why, "source": source.name,
     }
 
 
 # ---------------------------------------------------------------- All fixtures
 
-def build(predictions, sources):
+def build(predictions, sources, team_lists=None):
+    """team_lists: {team: its injury lists}, see injuries.team_lists()."""
+    team_lists = team_lists or {}
     lineups, left_out = [], []
     # A league team keeps its Highlightly lineups in the Champions League.
     home_source = {team: "CL" for team in sources["CL"].teams()}
@@ -505,7 +595,7 @@ def build(predictions, sources):
                     print(f"warning: {source.name} has no {source.competition} team called {team!r}; "
                           f"known: {sorted(source.teams())}", file=sys.stderr)
                 ban_applies = source is sources[code] and team not in seen
-                entry = suggest(source, team, side, fixture["date"], ban_applies)
+                entry = suggest(source, team, side, fixture["date"], ban_applies, team_lists.get(team, ()), code)
                 if isinstance(entry, str):
                     left_out.append({"id": number, "team": team, "reason": entry})
                     entry = None
@@ -556,8 +646,9 @@ def main(argv=None):
         for source in sources.values():
             print(f"{source.competition}:", {n: check(source, n) for n in (1, LOW_MATCHES, GOOD_MATCHES)})
         return 0
+    team_lists = injuries.team_lists(collect_lineups.load_schedule(args.cache), injuries.load_lists(args.cache))
     try:
-        result = build(json.loads(args.predictions.read_text(encoding="utf-8")), sources)
+        result = build(json.loads(args.predictions.read_text(encoding="utf-8")), sources, team_lists)
         write_atomically(args.out, json.dumps(result, ensure_ascii=False, allow_nan=False) + "\n")
     except (OSError, ValueError, KeyError) as error:
         print(f"error: {type(error).__name__}: {error}", file=sys.stderr)

@@ -1,9 +1,9 @@
 # Suggested lineups
 
 `python3 -m footy.lineups` writes `site/data/lineups.json`: a formation, eleven
-players, the close calls and the evidence for each team of each upcoming
-fixture. It is a proposal to argue with, not team news. It knows nothing about
-injuries, training or what a coach has said.
+players, the close calls, the injury news and the evidence for each team of
+each upcoming fixture. It is a proposal to argue with. It knows nothing about
+training or what a coach has said.
 
 ## Where past lineups come from
 
@@ -20,8 +20,8 @@ A league team's Champions League lineups are not used, and neither are the
 domestic lineups of teams from other leagues. Both are gaps: a coach often
 rotates between the two.
 
-TheSportsDB's rounds 1 to 3 also contain the summer's qualifying matches, which
-we skip by date. The knockout rounds have other numbers and must be added to
+In the Champions League, TheSportsDB's rounds 1 to 3 also contain the summer's
+qualifying matches, which we skip by date. The knockout rounds have other numbers and must be added to
 `ROUNDS` in February. Until then the league-stage lineups keep being used.
 
 ## How the eleven is chosen
@@ -32,8 +32,9 @@ we skip by date. The knockout rounds have other numbers and must be added to
    with the same weighting. Places nearby get part of it, so a left-back is
    also a candidate for left wing-back.
 3. **Who is out.** A player sent off in the team's last match, for its next one
-   in that competition. And anyone missing from the last two squads. We only
-   say that he was missing, because the data does not say why.
+   in that competition. Anyone on the newest injury list. And anyone missing
+   from the last two squads: if no list names him, we only say that he was
+   missing, because the data does not say why.
 4. **The eleven.** All eleven places are filled together, for the highest total
    credit (the "assignment problem", solved by SciPy). A midfielder never
    listed as a defender does not play at the back, and only a goalkeeper goes
@@ -43,6 +44,35 @@ we skip by date. The knockout rounds have other numbers and must be added to
 (goalkeeper, defender, midfielder, forward). It can name two right-backs and no
 left-back, which looks wrong on a pitch. This version adds the exact place. It
 is not more accurate at naming the players, as shown below.
+
+## Team news
+
+`news` holds what API-Football's injury lists say, plus what the squads show.
+The lists come per match, so every entry names the match (`as_of`), and
+`news_as_of` is the match of the newest list. `null` means that no list is
+downloaded: that is not good news, and neither is an empty list.
+
+| Status | Meaning | In the eleven? |
+|---|---|---|
+| `out` | on the newest list as missing | never |
+| `doubt` | listed as questionable, or sent off with a ban of unknown length | only a clear regular, marked `"doubt": true` |
+| `back` | on an earlier list but not on the newest, or seen again after two or more missed squads | only a clear regular; others who have started are a close call |
+
+- **Clear regular**: started 3 or more matches, and at least 75% of those he was
+  in the squad for. The matches a returning regular missed do not count against him.
+- **A list for the previous match** is often the newest there is. The text says
+  so, and adds that the player may have recovered.
+- **Some reasons end with the match**: a ban for yellow cards, or a loan player
+  who may not face his own club. A ban only counts in its own competition.
+- **The lineup overrules the list**: a listed player who was in the squad after
+  all is not reported.
+- **Names.** For teams from Highlightly, the surname and first initial must fit
+  exactly one player of the team. Otherwise the news is shown, the eleven stays
+  as it was, and `starts` is `null`.
+- Lists older than three weeks are ignored.
+
+The accuracy below was measured without injury lists, because we have none for
+past matches. We expect them to help, but have not shown it.
 
 ## Which way is left
 
