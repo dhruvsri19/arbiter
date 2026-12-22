@@ -5,10 +5,12 @@ import {
   renderTableWrap,
   renderVersus,
   teamDisc,
+  teamLabel,
 } from "./dom.js";
 import {
   compareLineupTest,
   formatDate,
+  formatGeneratedAt,
   formatShortDate,
   groupInsights,
   groupPlayersByPosition,
@@ -19,11 +21,6 @@ const COMPETITION_CODES = {
   "La Liga": "SP1",
   "Champions League": "CL",
 };
-
-const MONTHS_SHORT = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
 
 const appEl = document.getElementById("app");
 const updatedAtEl = document.getElementById("updated-at");
@@ -59,21 +56,6 @@ function safeFormatShortDate(isoDate) {
     return formatShortDate(isoDate);
   }
   return typeof isoDate === "string" && isoDate ? isoDate : "\u2014";
-}
-
-function formatUpdatedShort(isoTimestamp) {
-  if (!isoTimestamp) {
-    return "";
-  }
-  const parsed = new Date(isoTimestamp);
-  if (Number.isNaN(parsed.getTime())) {
-    return `Updated ${isoTimestamp}`;
-  }
-  const day = parsed.getUTCDate();
-  const month = MONTHS_SHORT[parsed.getUTCMonth()];
-  const hh = String(parsed.getUTCHours()).padStart(2, "0");
-  const mm = String(parsed.getUTCMinutes()).padStart(2, "0");
-  return `Updated ${day} ${month}, ${hh}:${mm} UTC`;
 }
 
 function formatPercent(value) {
@@ -660,17 +642,8 @@ function renderCompareSection(teams, dataThrough) {
   );
 
   const card = el("div", "card card-pad");
-  const makeTeamHead = (name, alignRight = false) => {
-    const head = el("b", "team nowrap");
-    head.style.width = "max-content";
-    if (alignRight) {
-      head.style.justifySelf = "end";
-    }
-    head.append(teamDisc(name), name);
-    return head;
-  };
-  const teamHeader = el("div", "compare-row");
-  teamHeader.append(makeTeamHead(homeName), el("span"), makeTeamHead(awayName, true));
+  const teamHeader = el("div", "compare-teams");
+  teamHeader.append(teamLabel(homeName), teamLabel(awayName));
   card.append(teamHeader);
 
   const makeCompareCell = (teamName, value) => {
@@ -1096,7 +1069,7 @@ function renderReport(data) {
 
   const compCode = resolveCompetitionCode(match.competition, data.id || matchId);
   setActiveCompetition(compCode);
-  updatedAtEl.textContent = formatUpdatedShort(data.generated_at);
+  updatedAtEl.textContent = formatGeneratedAt(data.generated_at);
 
   const teams = orderTeams(data.teams);
   const sections = [];
