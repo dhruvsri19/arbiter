@@ -3,25 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Example Match Report — Matchday Model</title>
+  <title>Match Report — Matchday Model</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="page">
-    <header class="site-header">
-      <p class="header-link">
-        <a href="index.html">Back to upcoming predictions</a>
-      </p>
-      <h1 id="report-title">Example match report</h1>
-      <p id="report-subtitle" class="subtitle"></p>
-      <p id="updated-at" class="meta"></p>
-    </header>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="index.html">Matchday Model</a>
+      <nav class="tabs" aria-label="Competitions">
+        <a class="tab" href="index.html#E0" data-code="E0">Premier League</a>
+        <a class="tab" href="index.html#SP1" data-code="SP1">La Liga</a>
+        <a class="tab" href="index.html#CL" data-code="CL">Champions League</a>
+      </nav>
+      <p class="updated" id="updated-at"></p>
+    </div>
+  </header>
 
+  <div class="page">
     <main id="app" aria-live="polite">
       <p id="status" class="status">Loading match report...</p>
+      <noscript><p class="status">JavaScript is required to view this match report.</p></noscript>
     </main>
 
-    <footer class="site-footer">
+    <footer class="footer">
       <p>Unofficial. Not betting advice. Not affiliated with any club or league.</p>
       <p class="credits">
         Data sources:
