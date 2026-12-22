@@ -1,11 +1,12 @@
 """Requests are scarce: what matters is what we ask for, in what order, and only once."""
 import json
+import os
 from datetime import datetime, timezone
 from urllib.error import HTTPError
 
 import pytest
 
-from footy import collect, collect_current, collect_lineups
+from footy import collect, collect_current, collect_lineups, injuries
 from footy.collect import QuotaReached
 
 NOW = datetime(2026, 12, 24, 1, tzinfo=timezone.utc)
@@ -103,13 +104,13 @@ def predictions(*cl, league=()):
 
 
 def test_all_36_champions_league_names_match_the_predictions():
-    assert set(collect_lineups.TEAM_NAMES.values()) == {
+    assert set(collect_lineups.TEAM_NAMES.values()) >= {
         "AEK", "Arsenal", "Aston Villa", "Ath Madrid", "Barcelona", "Bayern Munich", "Betis", "Bodo/Glimt",
         "Club Brugge", "Como", "Dortmund", "FK Shakhtar Donetsk", "Fenerbahce", "Feyenoord", "Galatasaray", "Inter",
         "LASK", "Lens", "Lille", "Liverpool", "Man City", "Man United", "Napoli", "PSV Eindhoven", "Paris SG",
         "Porto", "RB Leipzig", "Real Madrid", "Roma", "SK Slavia Praha", "Sabah FK", "Sp Lisbon", "Stuttgart",
         "Viking", "Villarreal", "ŠK Slovan Bratislava"}
-    assert len(collect_lineups.TEAM_NAMES) == 36
+    assert len(collect_lineups.TEAM_NAMES) == len(set(collect_lineups.TEAM_NAMES.values())) == 66
     assert collect_lineups.TEAM_NAMES["Bodø/Glimt"] == "Bodo/Glimt"
     assert collect_lineups.TEAM_NAMES["Sabah Baku"] == "Sabah FK"
     assert collect_lineups.TEAM_NAMES["Slavia Prague"] == "SK Slavia Praha"
@@ -122,6 +123,7 @@ def test_unknown_names_warn_and_qualifiers_do_not_count(cache, capsys):
     fixtures = collect_lineups.load_fixtures(cache)
     assert [f["fixture"]["id"] for f in fixtures] == [2]
     assert fixtures[0]["teams"] == {"home": {"name": "Inter"}, "away": {"name": "New FC"}}
+    collect_lineups.load_schedule(cache)
     error = capsys.readouterr().err
     assert "New FC" in error and "Larne" not in error
 
@@ -133,28 +135,36 @@ def test_champions_league_order(cache):
                    event(number * 10 + 2, f"2026-1{number // 3}-0{number}", "Arsenal", "Liverpool", number))
     coming = predictions(("2027-01-19", "LASK", "Arsenal"), ("2027-01-20", "Lille", "Roma"),
                          league=[("2026-12-26", "Arsenal", "Liverpool")])
-    order = collect_lineups.download_order(collect_lineups.load_fixtures(cache), coming)
-    assert order[:6] == [(n, "lineups") for n in (51, 50, 41, 40, 31, 30)]  # LASK plays sooner than Lille
-    assert order[6:11] == [(n, "statistics") for n in (51, 41, 31, 21, 11)]  # LASK only
-    assert order[11:13] == [(51, "events"), (50, "events")]
-    assert order[13:15] == [(21, "lineups"), (20, "lineups")]
-    assert len(order) == len(set(order)) == 30  # Arsenal v Liverpool is Highlightly's job
+    first, rest = collect_lineups.download_order(collect_lineups.load_fixtures(cache), coming)
+    assert first == [(n, "lineups") for n in (51, 50, 41, 40, 31, 30)]  # LASK plays sooner than Lille
+    assert rest[:4] == [(51, "events"), (50, "events"), (21, "lineups"), (20, "lineups")]
+    jobs = first + rest
+    assert len(jobs) == len(set(jobs)) == 20  # Arsenal v Liverpool is Highlightly's job
+    assert {detail for _, detail in jobs} == {"lineups", "events"}  # nothing reads the statistics
 
 
-def test_a_round_is_fetched_again_only_after_a_match(cache, monkeypatch):
+def test_a_round_is_fetched_again_after_a_match_and_daily_before_one(cache, monkeypatch):
     save_round(cache, 6, event(1, "2026-12-08", "Lille", "Roma", 6))
     save_round(cache, 7, event(2, "2027-01-19", "Lille", "Roma", 7, "NS", (None, None)))
     asked = []
 
-    def fetch(number):
+    def fetch(competition, number):
         asked.append(number)
         return {"events": None}
+
+    def refresh(day, hour=1):
+        asked.clear()
+        assert collect_lineups.refresh_rounds(cache, datetime(2027, 1, day, hour, tzinfo=timezone.utc))
+        return asked
     monkeypatch.setattr(collect_lineups, "fetch_round", fetch)
-    monkeypatch.setattr(collect_lineups, "ROUNDS", [6, 7])
-    assert collect_lineups.refresh_rounds(cache, NOW) and asked == []
-    collect_lineups.refresh_rounds(cache, datetime(2027, 1, 20, 1, tzinfo=timezone.utc))
-    assert asked == [7]
-    assert len(collect_lineups.read_round(cache, 7)) == 1  # an empty answer does not replace the list
+    monkeypatch.setattr(collect_lineups, "ROUNDS", {"CL": (1, [6, 7], "champions_league")})
+    saved = datetime(2027, 1, 15, 1, tzinfo=timezone.utc).timestamp()
+    os.utime(cache / "champions_league/round_7.json", (saved, saved))
+    assert refresh(10) == []       # saved later than that, and nothing has been played
+    assert refresh(15, 9) == []    # saved today
+    assert refresh(16) == [7]      # the kickoff may have moved since
+    assert refresh(20) == [7]      # played, but no result yet
+    assert len(collect_lineups.read_round(cache, "CL", 7)) == 1  # an empty answer does not replace the list
 
 
 def test_an_empty_answer_is_asked_again_only_while_the_match_is_recent(cache):
@@ -171,3 +181,38 @@ def test_a_missing_key_skips_that_source_with_a_message(cache, capsys):
     assert collect_lineups.main([]) == 0
     output = capsys.readouterr().out
     assert "No HIGHLIGHTLY_KEY" in output and "No API_FOOTBALL_KEY" in output
+
+
+# ---------------------------------------------------------------- Injury lists
+
+def match(number, day, home, away, played=False):
+    return {"id": number, "kickoff": f"{day}T15:00:00", "day": day, "played": played,
+            "home": home, "away": away, "home_listed": home, "away_listed": away}
+
+
+SCHEDULE = [match(1, "2026-12-13", "Leeds", "Hull", True), match(2, "2026-12-20", "Leeds", "Elche", True),
+            match(3, "2026-12-23", "Hull", "Chelsea", True), match(4, "2026-12-26", "Leeds", "Hull"),
+            match(5, "2026-12-30", "Leeds", "Chelsea")]
+
+
+def test_injury_lists_wanted_by_day_then_latest_then_coming():
+    assert [params["date"] for _, _, params in injuries.day_jobs(SCHEDULE, NOW)] == ["2026-12-23"]
+    teams = {"Leeds", "Hull", "Chelsea", "Elche"}
+    assert [name for name, _, _ in injuries.match_jobs(SCHEDULE, {}, teams, NOW)] == [
+        "injuries/3", "injuries/2", "injuries/4_2026-12-24"]
+    known = {3: {"asked": "2026-12-24", "rows": []}, 2: {"asked": "2026-12-18", "rows": []}}
+    assert [name for name, _, _ in injuries.match_jobs(SCHEDULE, known, teams, NOW)] == [
+        "injuries/2", "injuries/4_2026-12-24"]  # match 2 was only asked for before it was played
+
+
+def test_the_daily_run_asks_for_days_first_and_lineups_before_single_lists(cache, monkeypatch):
+    client = FakeClient()
+    client.get = lambda path, **params: client.asked.append((path, *params.values())) or []
+    monkeypatch.setattr(collect, "Client", lambda key, most: client)
+    monkeypatch.setattr(collect_lineups, "refresh_rounds", lambda cache, now: True)
+    monkeypatch.setattr(collect_lineups, "load_schedule", lambda cache: SCHEDULE)
+    save_round(cache, 6, event(9, "2026-12-08", "Lille", "Roma", 6))
+    coming = predictions(("2027-01-19", "Lille", "Roma"), league=[("2026-12-26", "Leeds", "Hull")])
+    assert collect_lineups.run_api_football("key", 95, coming, NOW)
+    assert client.asked == [("injuries", "2026-12-23"), ("fixtures/lineups", 9), ("injuries", 3), ("injuries", 2),
+                            ("injuries", 4), ("fixtures/events", 9)]
