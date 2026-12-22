@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Example Match Report — Matchday Model</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <p class="header-link">
+        <a href="index.html">Back to upcoming predictions</a>
+      </p>
+      <h1 id="report-title">Example match report</h1>
+      <p id="report-subtitle" class="subtitle"></p>
+      <p id="updated-at" class="meta"></p>
+    </header>
+
+    <main id="app" aria-live="polite">
+      <p id="status" class="status">Loading match report...</p>
+    </main>
+
+    <footer class="site-footer">
+      <p>Unofficial. Not betting advice. Not affiliated with any club or league.</p>
+      <p class="credits">
+        Data sources:
+        <a href="https://www.football-data.co.uk/">football-data.co.uk</a> (results) and
+        <a href="https://www.api-football.com/">API-Football</a> (lineups and match events).
+      </p>
+    </footer>
+  </div>
+
+  <script type="module" src="report.js"></script>
+</body>
+</html>

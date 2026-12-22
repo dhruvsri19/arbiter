@@ -1,4 +1,20 @@
-import { compareBrier, formatDate, groupByDate, roundPercents } from "./format.js";
+import {
+  el,
+  renderCommandMessage,
+  renderPredictionStats,
+  renderProbBar,
+  renderTableWrap,
+} from "./dom.js";
+import {
+  actualResultChance,
+  compareBrier,
+  formatDate,
+  formatFormResult,
+  formatGeneratedAt,
+  formatShortDate,
+  formatVenue,
+  groupByDate,
+} from "./format.js";
 
 const appEl = document.getElementById("app");
 const updatedAtEl = document.getElementById("updated-at");
@@ -8,31 +24,6 @@ let state = {
   selectedCode: null,
 };
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) {
-    node.className = className;
-  }
-  if (text !== undefined) {
-    node.textContent = text;
-  }
-  return node;
-}
-
-function formatGeneratedAt(isoTimestamp) {
-  if (!isoTimestamp) {
-    return "";
-  }
-  const parsed = new Date(isoTimestamp);
-  if (Number.isNaN(parsed.getTime())) {
-    return `Updated ${isoTimestamp}`;
-  }
-  const isoDate = parsed.toISOString().slice(0, 10);
-  const hh = String(parsed.getUTCHours()).padStart(2, "0");
-  const mm = String(parsed.getUTCMinutes()).padStart(2, "0");
-  return `Updated ${formatDate(isoDate)} at ${hh}:${mm} UTC`;
-}
-
 function pickLeagueFromHash(leagues) {
   const hashCode = window.location.hash.replace(/^#/, "");
   const match = leagues.find((league) => league.code === hashCode);
@@ -40,11 +31,13 @@ function pickLeagueFromHash(leagues) {
 }
 
 function renderError() {
-  const box = el("p", "status");
-  box.append("Predictions could not be loaded. Run ");
-  box.append(el("code", null, "python3 -m footy.build"));
-  box.append(" to generate them.");
-  appEl.replaceChildren(box);
+  appEl.replaceChildren(
+    renderCommandMessage(
+      "Predictions could not be loaded. Run ",
+      "python3 -m footy.build",
+      " to generate them."
+    )
+  );
 }
 
 function renderLeagueSwitch(leagues, selectedCode) {
@@ -70,11 +63,104 @@ function renderLeagueSwitch(leagues, selectedCode) {
   return nav;
 }
 
-function buildProbSegment(label, percent, modifier) {
-  const seg = el("span", `prob-segment prob-segment--${modifier}`, `${label} ${percent}%`);
-  seg.style.flexGrow = String(percent);
-  seg.style.flexBasis = "0";
-  return seg;
+function resultBadgeModifier(result) {
+  if (result === "W") {
+    return "win";
+  }
+  if (result === "D") {
+    return "draw";
+  }
+  if (result === "L") {
+    return "loss";
+  }
+  return "draw";
+}
+
+function renderTeamFormList(teamName, matches) {
+  const block = el("div", "form-block");
+  block.append(el("h4", "details-heading", `${teamName} recent form`));
+
+  if (!Array.isArray(matches) || matches.length === 0) {
+    block.append(el("p", "details-empty", "No earlier matches in our data"));
+    return block;
+  }
+
+  const list = el("ul", "form-list");
+  for (const match of matches) {
+    const item = el("li", "form-item");
+
+    const badge = el(
+      "span",
+      `badge badge--${resultBadgeModifier(match.result)}`,
+      formatFormResult(match.result)
+    );
+    const score = el(
+      "strong",
+      "form-score",
+      `${match.goals_for}\u2013${match.goals_against}`
+    );
+    const details = el(
+      "span",
+      "form-match",
+      `${formatVenue(match.venue)} vs ${match.opponent}`
+    );
+    const date = el("span", "form-date", formatShortDate(match.date));
+
+    item.append(badge, score, details, date);
+    list.append(item);
+  }
+  block.append(list);
+  return block;
+}
+
+function renderHeadToHeadList(meetings) {
+  const block = el("div", "form-block");
+  block.append(el("h4", "details-heading", "Head-to-head"));
+
+  if (!Array.isArray(meetings) || meetings.length === 0) {
+    block.append(el("p", "details-empty", "No earlier matches in our data"));
+    return block;
+  }
+
+  const list = el("ul", "form-list");
+  for (const meeting of meetings) {
+    const item = el("li", "form-item");
+    const scoreline = el(
+      "span",
+      "form-match",
+      `${meeting.home} ${meeting.home_goals}\u2013${meeting.away_goals} ${meeting.away}`
+    );
+    const date = el("span", "form-date", formatShortDate(meeting.date));
+    item.append(scoreline, date);
+    list.append(item);
+  }
+  block.append(list);
+  return block;
+}
+
+function renderFixtureDetails(fixture) {
+  const hasForm = fixture.form !== undefined && fixture.form !== null;
+  const hasH2H = fixture.head_to_head !== undefined && fixture.head_to_head !== null;
+  if (!hasForm && !hasH2H) {
+    return null;
+  }
+
+  const details = el("details", "fixture-details");
+  details.append(el("summary", null, "Recent form and head-to-head"));
+
+  const body = el("div", "fixture-details-body");
+  if (hasForm) {
+    body.append(
+      renderTeamFormList(fixture.home, fixture.form.home),
+      renderTeamFormList(fixture.away, fixture.form.away)
+    );
+  }
+  if (hasH2H) {
+    body.append(renderHeadToHeadList(fixture.head_to_head));
+  }
+
+  details.append(body);
+  return details;
 }
 
 function renderFixtureItem(fixture) {
@@ -86,49 +172,16 @@ function renderFixtureItem(fixture) {
   const timeEl = el("span", "fixture-time", timeText);
   head.append(teams, timeEl);
 
-  const [homePct, drawPct, awayPct] = roundPercents([
-    fixture.probs.home,
-    fixture.probs.draw,
-    fixture.probs.away,
-  ]);
+  const bar = renderProbBar(fixture.probs);
+  const stats = renderPredictionStats(fixture.likely_score, fixture.expected_goals);
 
-  const bar = el("div", "prob-bar");
-  bar.setAttribute("role", "group");
-  bar.setAttribute(
-    "aria-label",
-    `Win probabilities: Home ${homePct}%, Draw ${drawPct}%, Away ${awayPct}%`
-  );
-  bar.append(
-    buildProbSegment("Home", homePct, "home"),
-    buildProbSegment("Draw", drawPct, "draw"),
-    buildProbSegment("Away", awayPct, "away")
-  );
-
-  const stats = el("p", "fixture-stats");
-
-  const scoreWrap = el("span");
-  scoreWrap.append("Likeliest score: ");
-  const scorePct = Math.round(fixture.likely_score.prob * 100);
-  scoreWrap.append(
-    el(
-      "strong",
-      null,
-      `${fixture.likely_score.home}\u2013${fixture.likely_score.away} (${scorePct}%)`
-    )
-  );
-
-  const xgWrap = el("span");
-  xgWrap.append("Expected goals: ");
-  xgWrap.append(
-    el(
-      "strong",
-      null,
-      `${fixture.expected_goals.home.toFixed(1)}\u2013${fixture.expected_goals.away.toFixed(1)}`
-    )
-  );
-
-  stats.append(scoreWrap, xgWrap);
   item.append(head, bar, stats);
+
+  const details = renderFixtureDetails(fixture);
+  if (details) {
+    item.append(details);
+  }
+
   return item;
 }
 
@@ -159,6 +212,115 @@ function renderFixturesSection(league) {
       list.append(renderFixtureItem(fixture));
     }
     section.append(list);
+  }
+
+  return section;
+}
+
+function renderTrackRecordSection(league) {
+  const tr = league.track_record;
+  if (!tr) {
+    return null;
+  }
+
+  const section = el("section");
+  section.setAttribute("aria-labelledby", "track-record-heading");
+
+  const heading = el("h2", null, "Track record");
+  heading.id = "track-record-heading";
+  section.append(heading);
+
+  section.append(
+    el(
+      "p",
+      "section-note",
+      "Predictions saved before match day and scored afterwards. They are never edited."
+    )
+  );
+
+  const recorded = tr.recorded ?? 0;
+  const scored = tr.scored ?? 0;
+  const sinceText = tr.since ? ` since ${formatDate(tr.since)}` : "";
+
+  if (scored === 0) {
+    const countText =
+      recorded > 0
+        ? `${recorded} ${recorded === 1 ? "prediction" : "predictions"} saved${sinceText}, 0 scored.`
+        : "0 predictions saved, 0 scored.";
+    section.append(el("p", "meta", countText));
+    section.append(el("p", "empty-message", "Nothing has been scored yet."));
+    return section;
+  }
+
+  section.append(
+    el(
+      "p",
+      "meta",
+      `${recorded} ${recorded === 1 ? "prediction" : "predictions"} saved, ${scored} scored${sinceText}.`
+    )
+  );
+
+  if (scored < 50) {
+    section.append(
+      el(
+        "p",
+        "section-note",
+        `Fewer than 50 matches scored (${scored}) \u2014 too few to judge performance yet.`
+      )
+    );
+  }
+
+  if (tr.model) {
+    const metricsTable = el("table", "accuracy-table");
+    const thead = el("thead");
+    const headRow = el("tr");
+    for (const label of ["Accuracy", "Brier score", "Log loss"]) {
+      const th = el("th", null, label);
+      th.scope = "col";
+      headRow.append(th);
+    }
+    thead.append(headRow);
+
+    const tbody = el("tbody");
+    const row = el("tr");
+    row.append(
+      el("td", null, `${(tr.model.accuracy * 100).toFixed(1)}%`),
+      el("td", null, tr.model.brier.toFixed(3)),
+      el("td", null, tr.model.log_loss.toFixed(3))
+    );
+    tbody.append(row);
+    metricsTable.append(thead, tbody);
+    section.append(renderTableWrap(metricsTable, "Track record model accuracy"));
+  }
+
+  if (Array.isArray(tr.recent) && tr.recent.length > 0) {
+    section.append(el("h3", null, "Recent scored matches"));
+
+    const table = el("table", "accuracy-table data-table");
+    const thead = el("thead");
+    const headRow = el("tr");
+    for (const label of ["Date", "Match", "Chance given to result", "Final score"]) {
+      const th = el("th", null, label);
+      th.scope = "col";
+      headRow.append(th);
+    }
+    thead.append(headRow);
+
+    const tbody = el("tbody");
+    for (const match of tr.recent) {
+      const row = el("tr");
+      const chance = actualResultChance(match);
+      const chanceText = chance !== null ? `${Math.round(chance * 100)}%` : "\u2014";
+      row.append(
+        el("td", null, formatShortDate(match.date)),
+        el("td", null, `${match.home} vs ${match.away}`),
+        el("td", null, chanceText),
+        el("td", null, `${match.home_goals}\u2013${match.away_goals}`)
+      );
+      tbody.append(row);
+    }
+    table.append(thead, tbody);
+    section.append(renderTableWrap(table, "Recent scored matches"));
   }
 
   return section;
@@ -198,7 +360,6 @@ function renderBacktestSection(league) {
   );
   section.append(scope);
 
-  const tableWrap = el("div", "table-wrap");
   const table = el("table", "accuracy-table");
 
   const thead = el("thead");
@@ -219,8 +380,7 @@ function renderBacktestSection(league) {
   );
 
   table.append(thead, tbody);
-  tableWrap.append(table);
-  section.append(tableWrap);
+  section.append(renderTableWrap(table, "Backtest accuracy comparison"));
 
   const vsBookmaker = compareBrier(bt.model.brier, bt.bookmaker.brier);
   const vsBaseline = compareBrier(bt.model.brier, bt.baseline.brier);
@@ -271,11 +431,14 @@ function render({ focusSelected = false } = {}) {
 
   const nav = renderLeagueSwitch(data.leagues, activeLeague.code);
   const fragment = document.createDocumentFragment();
-  fragment.append(
-    nav,
-    renderFixturesSection(activeLeague),
-    renderBacktestSection(activeLeague)
-  );
+  fragment.append(nav, renderFixturesSection(activeLeague));
+
+  const trackRecordSection = renderTrackRecordSection(activeLeague);
+  if (trackRecordSection) {
+    fragment.append(trackRecordSection);
+  }
+
+  fragment.append(renderBacktestSection(activeLeague));
   appEl.replaceChildren(fragment);
 
   if (focusSelected) {
