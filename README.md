@@ -96,6 +96,10 @@ added, and deploys `site/` to GitHub Pages every day at 06:17 UTC. To turn it on
 3. Open the **Actions** tab and run the **Daily predictions** workflow once by
    hand (`workflow_dispatch`) to publish right away.
 
+The example match report is not published this way: it needs the downloaded
+API-Football data, which stays on your computer. On the public site its page
+says the report has not been built yet.
+
 ## How the backtest avoids using the future
 
 The code is in `footy/backtest.py`. It is a walk-forward backtest: it moves through

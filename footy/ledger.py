@@ -179,35 +179,25 @@ def append_ledger(path: Path, new_rows: list[dict]) -> list[dict]:
     return to_add
 
 
-def _normalize_ledger(ledger) -> list[dict]:
-    if isinstance(ledger, pd.DataFrame):
-        return ledger.to_dict("records")
-    return list(ledger)
-
-
 def _match_lookup(matches: pd.DataFrame) -> dict[tuple[str, str, str], tuple[str, int, int, str]]:
     if matches.empty:
         return {}
-    has_result = "result" in matches.columns
     lookup = {}
     for row in matches.itertuples():
         home_goals = int(row.home_goals)
         away_goals = int(row.away_goals)
-        result = row.result if has_result else (
-            "H" if home_goals > away_goals else ("D" if home_goals == away_goals else "A")
-        )
         lookup[(str(row.season), row.home, row.away)] = (
             f"{pd.Timestamp(row.date):%Y-%m-%d}",
             home_goals,
             away_goals,
-            str(result),
+            row.result,
         )
     return lookup
 
 
 def track_record(ledger, matches: pd.DataFrame, league: str) -> dict:
     """Score recorded predictions for one league against known match results."""
-    rows = [row for row in _normalize_ledger(ledger) if row["league"] == league]
+    rows = [row for row in ledger if row["league"] == league]
     if not rows:
         return {
             "recorded": 0,

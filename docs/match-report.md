@@ -120,3 +120,12 @@ The ones to trust least:
 - **Injuries, and bans for collecting yellow cards.**
 - **Strength of opponents.** Ten matches can include an easy run, and the counts
   are not adjusted for it. Only the score prediction takes opponents into account.
+
+## Two different "expected goals"
+
+- **In the prediction** (1.84 for Barcelona), it is our model's forecast: the
+  average number of goals it expects in this match, worked out from past scores.
+- **In the insights** (2.2 per match for Barcelona), it is API-Football's xG:
+  how good the chances in matches already played were, shot by shot.
+
+The first looks forward and the second looks back, so they need not agree.
