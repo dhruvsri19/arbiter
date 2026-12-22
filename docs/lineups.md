@@ -1,0 +1,110 @@
+# Suggested lineups
+
+`python3 -m footy.lineups` writes `site/data/lineups.json`: a formation, eleven
+players, the close calls and the evidence for each team of each upcoming
+fixture. It is a proposal to argue with, not team news. It knows nothing about
+injuries, training or what a coach has said.
+
+## Where past lineups come from
+
+| Team | Source | Matches used |
+|---|---|---|
+| Premier League and La Liga, in every competition | Highlightly | its league matches |
+| Every other Champions League team | API-Football, with match numbers from TheSportsDB | its Champions League matches |
+
+All are free. The two sources give the same player different numbers, so a team
+only ever uses one of them. `python3 -m footy.collect_lineups` downloads what is
+missing, lineups first, and saves every answer, so it can be stopped and rerun.
+
+A league team's Champions League lineups are not used, and neither are the
+domestic lineups of teams from other leagues. Both are gaps: a coach often
+rotates between the two.
+
+TheSportsDB's rounds 1 to 3 also contain the summer's qualifying matches, which
+we skip by date. The knockout rounds have other numbers and must be added to
+`ROUNDS` in February. Until then the league-stage lineups keep being used.
+
+## How the eleven is chosen
+
+1. **Formation.** The one used most, where a match four games ago counts half
+   as much as the last one.
+2. **Credit.** Every start earns a player credit for the place he played in,
+   with the same weighting. Places nearby get part of it, so a left-back is
+   also a candidate for left wing-back.
+3. **Who is out.** A player sent off in the team's last match, for its next one
+   in that competition. And anyone missing from the last two squads. We only
+   say that he was missing, because the data does not say why.
+4. **The eleven.** All eleven places are filled together, for the highest total
+   credit (the "assignment problem", solved by SciPy). A midfielder never
+   listed as a defender does not play at the back, and only a goalkeeper goes
+   in goal, unless there is no other way to name eleven.
+
+`tactics.predict_lineup` does steps 1, 3 and 4 with only four positions
+(goalkeeper, defender, midfielder, forward). It can name two right-backs and no
+left-back, which looks wrong on a pitch. This version adds the exact place. It
+is not more accurate at naming the players, as shown below.
+
+## Which way is left
+
+`line` 1 is the goalkeeper and the highest line the attack. `slot` 1 is the
+team's own left, seen from behind its goal. We checked both sources against
+players whose side is well known:
+
+| Source | Slot 1 (left) | Last slot (right) |
+|---|---|---|
+| Highlightly | Robertson, Kerkez, Mykolenko, Doku | Pedro Porro, Kudus, Madueke |
+| API-Football | Balde, Raphinha, Nuno Mendes | Koundé, Yamal, Hakimi |
+
+## How good is it?
+
+`python3 -m footy.lineups --check` replays the past: it guesses each lineup from
+the team's earlier matches only. The simplest rival is "the same eleven as last
+time". Measured on 23 December 2026:
+
+| Matches | Earlier matches needed | Lineups | Right, of 11 | Same as last time | Formation right |
+|---|---|---|---|---|---|
+| Premier League 2026/27 | 1 | 66 | 8.73 | 8.73 | 83% |
+| Premier League 2026/27 | 3 | 26 | 8.88 | 8.88 | 85% |
+| Barcelona and Real Madrid's matches, 2022/23 to 2024/25 | 3 | 18 | 6.94 | 6.67 | 44% |
+
+So we name about nine of eleven Premier League starters, **no better than
+repeating the last lineup**. The other rows are far too few to call a
+difference. What the method adds is a sensible place for each player, who
+replaces a missing one, and where the choice is close. There is no figure yet
+for this season's La Liga or Champions League. Expect less there, because teams
+that rotate are harder to guess and Champions League matches are weeks apart.
+
+The Premier League rows cover only three weeks. The settings were chosen by
+judgement. We compared a few values for how much a start counts in places far
+away: they differed by at most 0.04 right players in the Premier League and 0.11
+in the Spanish matches, so we kept the one giving the most natural places.
+
+## Confidence
+
+- **low**: fewer than 3 matches.
+- **good**: 5 or more matches, the latest at most 14 days before and downloaded
+  with its events, at most one missing regular, and an eleven that started at
+  least 70% of the matches on average.
+- **fair**: everything else.
+
+These are plain rules, not measured chances. `starts` and `of` show how often
+each player started in the matches used.
+
+## Advice
+
+Each point needs a minimum of evidence, or it is not made. Under five matches
+the text says the evidence is weak.
+
+| Point | Needs |
+|---|---|
+| Cover for a missing player | he would otherwise be in our eleven |
+| A longer look at a substitute | goals or assists after coming on, in 2 matches or more |
+| One formation over another | 3 matches of each, and 1 point a match between them |
+| Keep the side together | 2 changes a match or fewer, and 1.5 points a match or more |
+| Settle on an eleven | 5 changes a match or more, and 1 point a match or fewer |
+
+Results are not proof: a settled side may be winning because its opponents were
+weak or because nobody was injured.
+
+"Changes" compares a match with the team's previous one in the same competition,
+and is empty if that one is not downloaded.
