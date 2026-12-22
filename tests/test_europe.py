@@ -109,6 +109,7 @@ def test_each_strength_has_the_right_sign():
     model, _ = europe.fit(frame, dict.fromkeys("ABCD", "S"), pd.Timestamp("2026-02-01"))
     assert model.defence["A"] < 0 < model.defence["D"]
     assert model.attack["B"] < 0 < model.attack["C"]
+    assert model.defence["B"] < model.defence["C"]  # B concedes three away from home, C one
 
 
 def test_home_advantage_belongs_to_the_home_team():
@@ -139,3 +140,23 @@ def test_backtest_ignores_results_of_the_same_day_and_later():
     _, model2, baseline2 = europe.walk_forward(changed, league_of)
     assert np.array_equal(model[:2], model2[:2]) and np.array_equal(baseline[:2], baseline2[:2])
     assert not np.allclose(model[2:], model2[2:])
+
+
+def test_neutral_matches_are_neutral_in_the_fit_the_backtest_and_the_website():
+    matches, league_of = two_leagues()
+    matches["season"] = np.where(matches["date"] < "2026-02-25", "2324", "2425")
+    european = matches["competition"] == europe.CL
+    matches.loc[european, ["home_goals", "away_goals"]] = [3, 0]
+    neutral = matches.assign(neutral=european)
+    when = pd.Timestamp("2026-04-01")
+    model, _ = europe.fit(matches, league_of, when)
+    assert europe.fit(neutral, league_of, when)[0].home_advantage < model.home_advantage - 0.1
+
+    last = matches["date"] == matches["date"].max()
+    _, usual, _ = europe.walk_forward(matches, league_of)
+    _, final, _ = europe.walk_forward(matches.assign(neutral=last & european), league_of)
+    assert (final[-2:, 0] < usual[-2:, 0]).all()
+
+    pair = pd.DataFrame({"date": when, "time": None, "home": ["S1", "W1"], "away": ["W1", "S1"], "neutral": True})
+    one, other = (build.predict_fixture(model, f)["probs"] for f in pair.itertuples())
+    assert abs(one["home"] - other["away"]) < 1e-3
