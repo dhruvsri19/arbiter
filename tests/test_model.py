@@ -260,7 +260,7 @@ def test_no_recent_matches_gives_the_unadjusted_grid():
     for matches in (empty, unrelated):
         (lam, mu), effect = adjust_for_form(model, form_history(matches), "A", "B", pd.Timestamp("2025-02-01"))
         assert (lam, mu) == pytest.approx(goal_averages(model, "A", "B"))
-        assert effect["home"] == {"matches": 0, "goals_for": 0, "expected_for": 0.0,
+        assert effect["home"] == {"matches": 0, "since": None, "goals_for": 0, "expected_for": 0.0,
                                   "goals_against": 0, "expected_against": 0.0}
         assert effect["away"] == effect["home"]
         assert np.allclose(score_grid(model, "A", "B", averages=(lam, mu)), base_grid)

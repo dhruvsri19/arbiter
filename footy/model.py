@@ -208,7 +208,7 @@ def recent_goals(model, history, team, as_of):
     played = history.get(team, [])
     end = bisect_left(played, as_of, key=lambda match: match.date)  # never look at the future
     recent = played[max(0, end - FORM_MATCHES):end]
-    total = {"matches": len(recent), "goals_for": 0, "expected_for": 0.0,
+    total = {"matches": len(recent), "since": f"{recent[0].date:%Y-%m-%d}" if recent else None, "goals_for": 0, "expected_for": 0.0,
              "goals_against": 0, "expected_against": 0.0}
     for match in recent:
         venue = model

@@ -81,7 +81,7 @@ def test_output_follows_the_contract(results, fixtures):
         effect = fixture["form_effect"]
         assert effect.keys() == {"home", "away", "without"}
         for side in ("home", "away"):
-            assert effect[side].keys() == {
+            assert effect[side].keys() == {"since", 
                 "matches", "goals_for", "expected_for", "goals_against", "expected_against"
             }
             assert type(effect[side]["matches"]) is int

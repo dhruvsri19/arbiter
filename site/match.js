@@ -194,7 +194,7 @@ function renderDuels(plan, names) {
       el("tbody", null, ...rows)));
 }
 
-function formSentence(name, effect) {
+function formSentence(name, effect, today) {
   if (!effect?.matches) {
     return `We have no recent matches for ${name}, so form does not move its forecast.`;
   }
@@ -202,7 +202,9 @@ function formSentence(name, effect) {
     const gap = real - expected;
     return Math.abs(gap) < 1 ? "about what was expected" : `${number(Math.abs(gap))} ${gap > 0 ? "more" : "fewer"} than expected`;
   };
-  return `${name} scored ${effect.goals_for} in their last ${effect.matches}, ${compare(effect.goals_for, effect.expected_for)}, ` +
+  // Ten matches can reach back past this season for a club with few results in our data.
+  const old = effect.since && Date.parse(today) - Date.parse(effect.since) > 250 * 24 * 3600 * 1000;
+  return `${name} scored ${effect.goals_for} in the last ${effect.matches} matches we have${old ? ` (the first from ${formatShortDate(effect.since)}, as we lack results from their own league)` : ""}, ${compare(effect.goals_for, effect.expected_for)}, ` +
     `and let in ${effect.goals_against}, ${compare(effect.goals_against, effect.expected_against)}.`;
 }
 
@@ -211,7 +213,7 @@ function renderWhy(fixture) {
   const text = [el("p", null, `Our model expects about ${number(goals.home)} goals for ${fixture.home} and ${number(goals.away)} for ${fixture.away}. ` +
     "It rates every team's attack and defence from years of results, counting recent ones most.")];
   if (effect) {
-    text.push(el("p", null, `${formSentence(fixture.home, effect.home)} ${formSentence(fixture.away, effect.away)}`),
+    text.push(el("p", null, `${formSentence(fixture.home, effect.home, fixture.date)} ${formSentence(fixture.away, effect.away, fixture.date)}`),
       el("p", null, `Without those last ten matches it would have been ${number(effect.without.home, 2)} and ${number(effect.without.away, 2)}, instead of ${number(goals.home, 2)} and ${number(goals.away, 2)}. ` +
         "Form moves the forecast only a little, because in past seasons bigger adjustments made it worse."));
   }

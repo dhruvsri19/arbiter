@@ -89,7 +89,7 @@ def predict_fixture(model, fixture, history, as_of):
         "top_scores": [{"home": x, "away": y, "prob": round(prob, 4)} for x, y, prob in top_scores(grid)],
         # The chance of every score up to 5-5: score_map[home goals][away goals].
         "score_map": [[round(float(p), 4) for p in row[:SCORE_MAP_SIZE]] for row in grid[:SCORE_MAP_SIZE]],
-        "form_effect": {side: {name: round(value, 2) for name, value in numbers.items()}
+        "form_effect": {side: {name: round(value, 2) if isinstance(value, float) else value for name, value in numbers.items()}
                         for side, numbers in form_effect.items()},
     }
 
