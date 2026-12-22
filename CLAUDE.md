@@ -3,6 +3,7 @@
 - Cost stays zero. No scraping of sites whose terms ban it.
 - Never commit `api_cache/` or read out the key in `~/.config/matchday/env`.
 - `step2_poisson.py` is the user's own exercise: don't solve it for them.
+- Coding work beyond a small fix goes through the `orchestrate` skill, including the verifier and judge, before it is published.
 - Checks: `python3 -m pytest` and `node --test tests/*.mjs`.
 
 # Lessons

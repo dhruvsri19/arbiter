@@ -19,7 +19,7 @@ from footy import europe
 from footy.backtest import run_backtest
 from footy.form import head_to_head, recent_form
 from footy.ledger import LedgerError, append_ledger, ledger_key, read_ledger, track_record
-from footy.model import expected_goals, fit_model, likeliest_score, outcome_probabilities, score_grid
+from footy.model import at_neutral_ground, expected_goals, fit_model, likeliest_score, outcome_probabilities, score_grid
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = ROOT / "site" / "data" / "predictions.json"
@@ -69,6 +69,8 @@ def describe(error):
 
 
 def predict_fixture(model, fixture):
+    if getattr(fixture, "neutral", False):
+        model = at_neutral_ground(model)
     grid = score_grid(model, fixture.home, fixture.away)
     home, draw, away = (round(float(p), 4) for p in outcome_probabilities(grid))
     home_goals, away_goals = expected_goals(grid)
@@ -162,7 +164,7 @@ def build_league(code, matches, fixtures, today, days=14, existing_ledger=(), re
     league_data = {
         "code": code,
         "name": european["name"] if european else data.LEAGUES[code],
-        "trained_through": f"{matches['date'].max():%Y-%m-%d}",
+        "trained_through": f"{form_matches['date'].max():%Y-%m-%d}",
         "fixtures": fixture_entries,
         "backtest": european["backtest"] if european else run_backtest(matches),
         "track_record": track_record(scored_ledger, matches, code),

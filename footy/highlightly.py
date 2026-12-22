@@ -5,6 +5,7 @@ share the same counting code, and a third source would need only a new file.
 """
 import html
 import json
+import sys
 from pathlib import Path
 
 from footy import tactics
@@ -40,10 +41,13 @@ def load_season(cache, code):
     for file in (cache / FOLDER).glob(f"season_{code}_*_*.json"):
         days.setdefault(file.stem.split("_")[2], []).append(file)
     for day in sorted(days, reverse=True):
-        pages = [json.loads(file.read_text(encoding="utf-8")) for file in days[day]]
-        matches = {match["id"]: match for page in pages for match in page["data"]}
-        if len(matches) >= pages[0]["pagination"]["totalCount"]:
-            return sorted(matches.values(), key=lambda match: match["date"])
+        try:
+            pages = [json.loads(file.read_text(encoding="utf-8")) for file in days[day]]
+            matches = {match["id"]: match for page in pages for match in page["data"]}
+            if len(matches) >= pages[0]["pagination"]["totalCount"]:
+                return sorted(matches.values(), key=lambda match: match["date"])
+        except (ValueError, KeyError, TypeError) as error:
+            print(f"warning: unreadable {code} season list from {day}: {type(error).__name__}", file=sys.stderr)
     return []
 
 
@@ -79,9 +83,13 @@ def translate_lineups(raw):
 
 
 def translate_statistics(raw):
-    return [{"team": {"id": side["team"]["id"]},
-             "statistics": [{"type": s["displayName"], "value": s["value"]} for s in side["statistics"]]}
-            for side in raw or []]
+    """Statistics are an extra, so if they are unreadable the match goes without."""
+    try:
+        return [{"team": {"id": side["team"]["id"]},
+                 "statistics": [{"type": s["displayName"], "value": s["value"]} for s in side["statistics"]]}
+                for side in raw or []]
+    except (KeyError, TypeError, AttributeError):
+        return []
 
 
 def translate_event(event):
@@ -101,8 +109,13 @@ def translate_event(event):
 
 def load_history(cache, code):
     """(finished fixtures, usable matches, [(fixture, why it was left out)])."""
-    fixtures = [translate_fixture(m) for m in load_season(cache, code) if is_finished(m)]
-    history, left_out = [], []
+    fixtures, history, left_out = [], [], []
+    for match in load_season(cache, code):
+        try:
+            if is_finished(match):
+                fixtures.append(translate_fixture(match))
+        except (KeyError, TypeError, AttributeError, ValueError):  # such as a missing score
+            print(f"warning: skipped unreadable {code} match {match.get('id')}", file=sys.stderr)
     for fixture in fixtures:
         lineups, events, statistics = (tactics.read_detail(Path(cache) / FOLDER, kind, fixture["fixture"]["id"])
                            for kind in ("lineups", "events", "statistics"))

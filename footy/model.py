@@ -14,7 +14,7 @@ football has slightly more 0-0 and 1-1 draws than that, because the two scores
 are not quite independent. Dixon and Coles (1997) fixed it by multiplying the
 four lowest scores by a factor tau, controlled by one number, rho.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy.optimize import minimize
@@ -174,6 +174,11 @@ def goal_averages(model, home, away):
     lam = np.exp(model.base + model.home_advantage + attack(home) - defence(away))
     mu = np.exp(model.base + attack(away) - defence(home))
     return float(lam), float(mu)
+
+
+def at_neutral_ground(model):
+    """The same teams with the home advantage split between both sides."""
+    return replace(model, base=model.base + model.home_advantage / 2, home_advantage=0.0)
 
 
 def score_grid(model, home, away):

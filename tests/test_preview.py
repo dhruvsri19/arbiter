@@ -119,3 +119,23 @@ def test_every_team_gets_a_minimum_before_statistics():
     assert first[:2] == [(8, "lineups"), (8, "events")]
     assert [job for job in first if job[1] == "statistics"] == first[8:] and len(first) == 12
     assert len(rest) == 24
+
+
+def test_unreadable_season_data_costs_only_what_is_unreadable(cache, capsys):
+    folder = cache / "highlightly"
+    page = folder / "season_E0_2026-12-22_0.json"
+    content = json.loads(page.read_text())
+    content["data"].append(listed(4, "2026-12-16", score=None))
+    content["pagination"]["totalCount"] = 4
+    page.write_text(json.dumps(content))
+    (folder / "season_E0_2026-12-23_0.json").write_text("{")  # damaged, so the day before is used
+    fixtures, history, _ = highlightly.load_history(cache, "E0")
+    assert (len(fixtures), len(history)) == (3, 3)
+    assert "skipped unreadable E0 match 4" in capsys.readouterr().err
+
+
+def test_unreadable_statistics_do_not_cost_the_match(cache):
+    folder = cache / "highlightly" / "statistics"
+    folder.mkdir()
+    (folder / "1.json").write_text('{"message": "x"}')
+    assert len(highlightly.load_history(cache, "E0")[1]) == 3

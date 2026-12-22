@@ -120,9 +120,10 @@ from earlier days only, September 2024 to December 2026, 486 matches.
 | Same, without league strengths | 0.944 | 0.557 | 56% |
 | Baseline | 1.012 | 0.612 | 50% |
 
-Gain over the baseline: 0.092 (95% range 0.048 to 0.134), and positive in each of
-the three seasons. League strengths gained 0.023, but the range (-0.013 to 0.059)
+Gain over the baseline: 0.091 (95% range 0.047 to 0.133), and positive in each of
+the three seasons, though for 2024/25 alone the range (-0.006 to 0.161) includes zero. League strengths gained 0.023, but the range (-0.013 to 0.059)
 includes zero, so that part is likely, not proven.
 
 Limits: the baseline is easy to beat, and there are no free odds for a harder
 comparison. The prior strengths were set by judgement and not tuned.
+Finals are at a neutral ground, so the home advantage is split between both teams.

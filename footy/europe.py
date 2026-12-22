@@ -16,18 +16,19 @@ Champions League results come from football-data.org, domestic ones from
 football-data.co.uk.
 """
 import json
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
 
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize, minimize_scalar
-from scipy.sparse import csr_matrix, hstack, vstack
+from scipy.sparse import csr_matrix, diags, hstack, vstack
 
 from check_api_football import read_key
 from footy.backtest import OUTCOMES, metrics
 from footy.model import (HALF_LIFE_DAYS, MIN_TAU, PRIOR_STRENGTH, RHO_LIMIT, TYPICAL_BASE,
-                         TYPICAL_HOME_ADVANTAGE, Model, decay_weights, outcome_probabilities, score_grid, tau)
+                         TYPICAL_HOME_ADVANTAGE, Model, at_neutral_ground, decay_weights, outcome_probabilities, score_grid, tau)
 
 CL = "CL"
 OTHER = "other"  # the "league" of teams whose domestic results we don't have
@@ -130,15 +131,18 @@ def parse_champions_league(matches):
             "season": season_label(match), "status": match["status"],
             "home": TEAM_NAMES.get(home, home), "away": TEAM_NAMES.get(away, away),
             "home_goals": score["home"] if played else np.nan, "away_goals": score["away"] if played else np.nan,
-            "competition": CL,
+            "competition": CL, "neutral": match["stage"] == "FINAL",
         })
     return pd.DataFrame(rows)
 
 
 def combine(domestic, european):
     """All played matches, oldest first, and {team: its league}."""
+    misspelt = set(TEAM_NAMES.values()) - set(domestic["home"])
+    if misspelt:
+        print(f"warning: no domestic results for {sorted(misspelt)}; check TEAM_NAMES", file=sys.stderr)
     played = european[european["status"] == "FINISHED"]
-    matches = pd.concat([domestic, played], ignore_index=True).sort_values("date", kind="stable")
+    matches = pd.concat([domestic.assign(neutral=False), played], ignore_index=True).sort_values("date", kind="stable")
     league = {team: name for name, group in domestic.groupby("competition") for team in set(group["home"])}
     return matches.reset_index(drop=True), league
 
@@ -148,6 +152,14 @@ def combine(domestic, european):
 def one_hot(numbers, width):
     rows = np.arange(len(numbers))
     return csr_matrix((np.ones(len(numbers)), (rows, numbers)), shape=(len(numbers), width))
+
+
+def loss(params, table, goals, weights, centre, ridge):
+    """How badly params explain the goals, and the slope in each direction."""
+    log_average, gap = table @ params, params - centre
+    average = np.exp(log_average)
+    value = weights @ (average - goals * log_average) + 0.5 * ridge @ gap ** 2
+    return value, table.T @ (weights * (average - goals)) + ridge * gap
 
 
 def fit(matches, league_of, as_of, use_leagues=True):
@@ -169,10 +181,11 @@ def fit(matches, league_of, as_of, use_leagues=True):
     n, k = len(teams), len(leagues)
     home_team, away_team = one_hot(home, n), one_hot(away, n)
     home_league, away_league = one_hot(team_league[home], k), one_hot(team_league[away], k)
+    home_share = np.where(matches["neutral"].to_numpy(dtype=bool), 0.5, 1.0)  # as in at_neutral_ground
     # Columns: attack, defence, league strength, scoring level, home advantage.
     table = vstack([
-        hstack([home_team, -away_team, home_league - away_league, competition, competition]),
-        hstack([away_team, -home_team, away_league - home_league, competition, 0 * competition]),
+        hstack([home_team, -away_team, home_league - away_league, competition, diags(home_share) @ competition]),
+        hstack([away_team, -home_team, away_league - home_league, competition, diags(1 - home_share) @ competition]),
     ]).tocsr()
     x, y = (matches[column].to_numpy(dtype=float) for column in ("home_goals", "away_goals"))
     goals = np.concatenate([x, y])
@@ -184,13 +197,7 @@ def fit(matches, league_of, as_of, use_leagues=True):
     ridge = np.concatenate([np.full(2 * n, PRIOR_STRENGTH), np.full(k, LEAGUE_PRIOR if use_leagues else 1e6),
                             np.full(2 * c, COMPETITION_PRIOR)])
 
-    def loss(params):
-        log_average, gap = table @ params, params - centre
-        average = np.exp(log_average)
-        value = both @ (average - goals * log_average) + 0.5 * ridge @ gap ** 2
-        return value, table.T @ (both * (average - goals)) + ridge * gap
-
-    params = minimize(loss, centre, jac=True, method="L-BFGS-B", options={"maxiter": 500}).x
+    params = minimize(loss, centre, args=(table, goals, both, centre, ridge), jac=True, method="L-BFGS-B", options={"maxiter": 500}).x
     average = np.exp(table @ params)
     lam, mu = average[:len(x)], average[len(x):]
     rho = minimize_scalar(lambda r: -weights @ np.log(np.maximum(tau(x, y, lam, mu, r), MIN_TAU)),
@@ -222,7 +229,8 @@ def walk_forward(matches, league_of, first_season="2425", use_leagues=True):
         earlier = european.loc[european["date"] < date, "result"]
         usual = [(earlier == outcome).mean() for outcome in OUTCOMES]
         for match in today.itertuples():
-            chances.append(outcome_probabilities(score_grid(model, match.home, match.away)))
+            venue = at_neutral_ground(model) if match.neutral else model
+            chances.append(outcome_probabilities(score_grid(venue, match.home, match.away)))
             baseline.append(usual)
         rows.append(today)
     return pd.concat(rows), np.array(chances), np.array(baseline)
