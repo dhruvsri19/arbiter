@@ -158,6 +158,16 @@ a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px
 .side > p, .tip { margin-top: 20px; }
 .none { color: var(--soft); }
 
+.approach { font-size: clamp(1.625rem, 2.6vw, 2.125rem); line-height: 1.08; font-weight: 780; font-stretch: 90%; letter-spacing: -0.025em; text-wrap: balance; }
+.approach + p { margin-top: 10px; }
+.orders { margin: 24px 0 0; }
+.orders dt { padding-top: 16px; border-top: 1px solid var(--rule); color: var(--soft); font-size: 0.875rem; font-weight: 550; }
+.orders dd { max-width: 62ch; margin: 2px 0 18px; }
+.order { font-size: 1.125rem; line-height: 1.38; font-weight: 650; }
+.because { margin-top: 6px; color: var(--soft); }
+summary { padding: 14px 0; border-top: 1px solid var(--rule); font-weight: 650; cursor: pointer; }
+summary:hover { text-decoration: underline; }
+
 .points > li { padding: 22px 0; border-bottom: 1px solid var(--rule); }
 .points > li:last-child { border-bottom: 0; }
 h4 { font-size: 1.1875rem; line-height: 1.25; font-weight: 720; letter-spacing: -0.01em; }

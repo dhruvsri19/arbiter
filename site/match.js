@@ -60,12 +60,23 @@ function renderContents(parts) {
 // ---------------------------------------------------------------- What to do
 
 function renderPlan(plan) {
-  return section("plan", "What each side should do", "Advice for this opponent, from both teams' numbers this season.",
+  return section("tactics", "What each side should do", "The numbers are facts. Turning them into tactics is our judgement.",
     bothTeams(plan.teams.map((team) => team.name), (i) => {
-      const points = plan.teams[i].plan;
-      return points.length
-        ? el("ol", "points", ...points.map((point) => el("li", null, el("h4", null, point.title), el("p", null, point.text), evidence(point.evidence))))
-        : el("p", "none", "Nothing in the numbers stands out enough to advise on.");
+      const { tactics, plan: reasons } = plan.teams[i];
+      const points = reasons.map((point) => el("li", null, el("h4", null, point.title), el("p", null, point.text), evidence(point.evidence)));
+      if (!tactics) {
+        return points.length ? el("ol", "points", ...points) : el("p", "none", "Nothing in the numbers stands out enough to advise on.");
+      }
+      const { approach, instructions } = tactics;
+      return [
+        el("p", "approach", approach.name),
+        el("p", null, approach.text),
+        el("dl", "orders", ...instructions.flatMap((order) => [
+          el("dt", null, order.phase),
+          el("dd", null, el("p", "order", order.do), el("p", "because", order.because)),
+        ])),
+        points.length ? el("details", "reasons", el("summary", null, "The numbers behind this"), el("ol", "points", ...points)) : null,
+      ];
     }));
 }
 
@@ -104,12 +115,12 @@ function renderLineupNotes(team) {
   if (!team) {
     return el("p", "none", "No recent lineups downloaded for this team yet, so none is guessed.");
   }
-  const starters = [...team.players].sort((a, b) => a.starts - b.starts);
-  const of = starters[0].of;
+  const of = team.players[0].of;
   const sure = team.players.filter((p) => p.starts === p.of).length;
   return [
     el("p", "shape", team.formation),
-    el("p", null, sure === 11 ? `The same eleven that started all of the last ${of}.` : `${sure} of the eleven started every one of the last ${of} matches we have. ${team.confidence_reason ?? ""}`),
+    el("p", null, `${sure} of these eleven started ${of === 1 ? "the only match" : `all of the last ${of} matches`} we have, the latest on ${formatDate(team.matches[0].date).replace(/^\w+ | \d{4}$/g, "")}.` +
+      (team.confidence === "low" ? " That is too little to be sure of much." : "")),
     ...team.advice.map((tip) => el("div", "tip", el("h4", null, tip.title), el("p", null, tip.text), evidence(tip.evidence))),
     team.contests.length ? el("div", "tip", el("h4", null, "Close calls"), el("ul", "plain", ...team.contests.map((c) =>
       el("li", null, `${c.pick} (${plural(c.pick_starts, "start")}) ahead of ${c.other} (${c.other_starts})`)))) : null,
@@ -233,7 +244,7 @@ function renderMatchPage(league, fixture, plan, lineup) {
   document.getElementById("back").href = `index.html#${league.code}`;
   document.getElementById("back").textContent = `All ${league.name} matches`;
   const names = [fixture.home, fixture.away];
-  const lineups = SIDES.map((side) => lineup?.teams.find((team) => team.side === side && team.players?.length === 11) ?? null);
+  const lineups = SIDES.map((side) => lineup?.teams.find((team) => team?.side === side && team.players?.length === 11) ?? null);
   const parts = [
     plan ? renderPlan(plan) : null,
     renderLineups(fixture, lineups),

@@ -200,9 +200,11 @@ football-data.org key (see "Fixture dates"); without it, the site shows just the
 ## Previews of upcoming matches
 
 ```
-python3 -m footy.collect_current   # this season's lineups, about 27 full matches a day
+python3 -m footy.collect_lineups   # this season's lineups, within the free daily limits
 python3 -m footy.build             # score predictions
-python3 -m footy.preview           # lineups and tactics for each fixture
+python3 -m footy.gameplan          # what went wrong lately, and tactics for each fixture
+python3 -m footy.lineups           # a predicted lineup for each team
+python3 -m footy.preview           # season-long lineup and style numbers
 ```
 
 Lineups come from [Highlightly](https://highlightly.net/)'s free plan (100
