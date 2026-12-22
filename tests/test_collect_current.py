@@ -186,7 +186,7 @@ def test_a_missing_key_skips_that_source_with_a_message(cache, capsys):
 # ---------------------------------------------------------------- Injury lists
 
 def match(number, day, home, away, played=False):
-    return {"id": number, "kickoff": f"{day}T15:00:00", "day": day, "played": played,
+    return {"id": number, "competition": "E0", "kickoff": f"{day}T15:00:00", "day": day, "played": played,
             "home": home, "away": away, "home_listed": home, "away_listed": away}
 
 

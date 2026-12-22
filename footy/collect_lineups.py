@@ -147,7 +147,8 @@ def load_schedule(cache):
             home, away = event["strHomeTeam"], event["strAwayTeam"]
             unknown |= {home, away} - set(TEAM_NAMES)
             if event.get("idAPIfootball") and event.get("strTimestamp"):
-                schedule.append({"id": int(event["idAPIfootball"]), "kickoff": event["strTimestamp"],
+                schedule.append({"id": int(event["idAPIfootball"]), "competition": competition,
+                                 "kickoff": event["strTimestamp"],
                                  "day": event["strTimestamp"][:10], "played": event["strStatus"] in FINISHED,
                                  "home": TEAM_NAMES.get(home, home), "away": TEAM_NAMES.get(away, away),
                                  "home_listed": home, "away_listed": away})
