@@ -460,6 +460,16 @@ function render({ focusSelected = false } = {}) {
   }
 }
 
+// The example report is only on computers that have its lineup data.
+async function showExampleLink() {
+  try {
+    const response = await fetch("data/report.json", { method: "HEAD" });
+    document.getElementById("example-link").hidden = !response.ok;
+  } catch {
+    // Leave the link hidden.
+  }
+}
+
 // Previews are an extra: without them the predictions still work.
 async function loadPreviewIds() {
   try {
@@ -505,3 +515,4 @@ window.addEventListener("hashchange", () => {
 });
 
 init();
+showExampleLink();

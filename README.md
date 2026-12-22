@@ -98,7 +98,7 @@ added, and deploys `site/` to GitHub Pages every day at 06:17 UTC. To turn it on
 
 The example match report is not published this way: it needs the downloaded
 API-Football data, which stays on your computer. On the public site its page
-says the report has not been built yet.
+says the report has not been built yet, and the main page hides its link.
 
 ## How the backtest avoids using the future
 
@@ -189,5 +189,8 @@ requests a day; save the key as `HIGHLIGHTLY_KEY` in `~/.config/matchday/env`).
 `footy/highlightly.py` translates its answers so that past reports and previews
 share the same counting code. A fixture gets a preview once both teams have at
 least 3 downloaded matches. The previews have no expected-goals insights, because
-that would cost a third request per match. The daily GitHub workflow does not
-build previews yet.
+that would cost a third request per match.
+
+The daily GitHub workflow does all three steps if the repository has a secret
+called `HIGHLIGHTLY_KEY` (**Settings > Secrets and variables > Actions**). Both
+places share the same 100 requests a day, so don't also run the collector at home.

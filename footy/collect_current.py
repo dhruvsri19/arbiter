@@ -17,7 +17,7 @@ import urllib.request
 
 import data
 from check_api_football import read_key
-from footy.collect import QuotaReached, cached
+from footy.collect import CACHE, QuotaReached, cached
 
 BASE = "https://soccer.highlightly.net"
 FOLDER = "highlightly"
@@ -67,6 +67,9 @@ def season_matches(client, code, today):
         matches += page["data"]
         offset += PAGE
         if offset >= page["pagination"]["totalCount"]:
+            for file in (CACHE / FOLDER).glob(f"season_{code}_*.json"):
+                if f"_{today}_" not in file.name:
+                    file.unlink()  # an older copy of this list
             return matches
 
 

@@ -46,6 +46,39 @@ jobs:
             fi
           fi
 
+      # Lineups are an extra: if any of these steps fail, the site still updates.
+      # Raw answers live only in the private Actions cache, never in the repo.
+      - name: Restore downloaded lineups
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: api_cache/highlightly
+          key: highlightly-${{ github.run_id }}
+          restore-keys: highlightly-
+
+      - name: Download new lineups
+        continue-on-error: true
+        env:
+          HIGHLIGHTLY_KEY: ${{ secrets.HIGHLIGHTLY_KEY }}
+        run: |
+          if [ -n "$HIGHLIGHTLY_KEY" ]; then
+            python -m footy.collect_current
+          else
+            echo "No HIGHLIGHTLY_KEY secret, so no lineup previews."
+          fi
+
+      - name: Save downloaded lineups
+        if: ${{ hashFiles('api_cache/highlightly/**') != '' }}
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: api_cache/highlightly
+          key: highlightly-${{ github.run_id }}
+
+      - name: Build lineup previews
+        continue-on-error: true
+        run: python -m footy.preview
+
       - name: Stage site without sample data
         run: |
           rm -rf "$RUNNER_TEMP/site"

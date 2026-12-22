@@ -41,8 +41,8 @@ def cache(tmp_path):
         (folder / kind).mkdir(parents=True)
     dates = ["2026-12-01", "2026-12-08", "2026-12-15"]
     matches = [listed(n, date) for n, date in enumerate(dates, 1)]
-    (folder / "season_E0_2026-12-21_0.json").write_text(json.dumps({"data": []}))
-    (folder / "season_E0_2026-12-22_0.json").write_text(json.dumps({"data": matches}))
+    (folder / "season_E0_2026-12-21_0.json").write_text(json.dumps({"data": [], "pagination": {"totalCount": 0}}))
+    (folder / "season_E0_2026-12-22_0.json").write_text(json.dumps({"data": matches, "pagination": {"totalCount": 3}}))
     for match in matches:
         (folder / "lineups" / f"{match['id']}.json").write_text(
             json.dumps({"homeTeam": side(HOME, "Hull City"), "awayTeam": side(AWAY, "Arsenal")}))
@@ -95,6 +95,12 @@ def test_missing_latest_match_is_mentioned(cache):
     notes = preview.write_notes(("Hull", "Arsenal"), [HOME, AWAY],
                                 {t: tactics.recent(history, t) for t in (HOME, AWAY)}, fixtures, left_out)
     assert any("2026-12-15, is not included yet" in note for note in notes)
+
+
+def test_a_list_cut_short_is_ignored(cache):
+    (cache / "highlightly/season_E0_2026-12-23_0.json").write_text(
+        json.dumps({"data": [listed(9, "2026-12-20")], "pagination": {"totalCount": 330}}))
+    assert [m["id"] for m in highlightly.load_season(cache, "E0")] == [1, 2, 3]
 
 
 def test_names_are_cleaned():

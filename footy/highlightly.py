@@ -32,15 +32,19 @@ GOALS = {"Goal", "Penalty", "Own Goal"}  # an own goal is listed under the side 
 
 
 def load_season(cache, code):
-    """The league's matches from the newest saved list, or [] if there is none."""
-    pages = sorted((cache / FOLDER).glob(f"season_{code}_*_*.json"))
-    days = {page.stem.split("_")[2] for page in pages}
-    matches = {}
-    for page in pages:
-        if page.stem.split("_")[2] == max(days):
-            for match in json.loads(page.read_text(encoding="utf-8"))["data"]:
-                matches[match["id"]] = match
-    return sorted(matches.values(), key=lambda match: match["date"])
+    """The league's matches from the newest complete list, or [] if there is none.
+
+    A list comes in pages, so one can be cut short when the requests run out.
+    """
+    days = {}
+    for file in (cache / FOLDER).glob(f"season_{code}_*_*.json"):
+        days.setdefault(file.stem.split("_")[2], []).append(file)
+    for day in sorted(days, reverse=True):
+        pages = [json.loads(file.read_text(encoding="utf-8")) for file in days[day]]
+        matches = {match["id"]: match for page in pages for match in page["data"]}
+        if len(matches) >= pages[0]["pagination"]["totalCount"]:
+            return sorted(matches.values(), key=lambda match: match["date"])
+    return []
 
 
 def translate_fixture(match):
