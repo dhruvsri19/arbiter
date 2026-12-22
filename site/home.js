@@ -1,5 +1,5 @@
 import { el, loadData, matchAddress, renderFlag, renderFooter, renderProblem } from "./dom.js";
-import { compareBrier, formatDate, formatGeneratedAt, groupByDate, matchId } from "./format.js";
+import { compareBrier, formatDate, formatGeneratedAt, groupByDate, kickoffInIndia, matchId } from "./format.js";
 
 const app = document.getElementById("app");
 
@@ -12,7 +12,7 @@ function renderMatch(league, fixture, plans) {
     el("p", "card-headline", plan?.headline ?? "No game plan for this one yet: too few matches to go on."),
     el("p", "card-more", plan ? "Plans, lineups and last ten matches" : "Chances and last ten matches"));
   const card = el("a", "card", el("div", "card-top", renderFlag(fixture),
-    el("div", "card-side", el("p", "card-time", fixture.time ?? "Time to come"), score)), text);
+    el("div", "card-side", el("p", "card-time", fixture.kickoff.time ? `${fixture.kickoff.time} IST` : "Time to come"), score)), text);
   card.href = matchAddress(league.code, fixture);
   card.setAttribute("aria-label", `${fixture.home} v ${fixture.away}. Likely score ${home}–${away}. ${plan?.headline ?? ""}`);
   return el("li", null, card);
@@ -22,7 +22,12 @@ function renderDays(league, plans) {
   if (!league.fixtures.length) {
     return [el("p", "status", `No ${league.name} matches in the next two weeks. New ones appear here as soon as they are close.`)];
   }
-  return groupByDate(league.fixtures).map(({ date, fixtures }) => el("section", "day",
+  const matches = league.fixtures.map((fixture) => {
+    const kickoff = kickoffInIndia(league.code, fixture.date, fixture.time);
+    return { ...fixture, kickoff, date: kickoff.date };
+  });
+  matches.sort((a, b) => `${a.date} ${a.kickoff.time ?? "~"}`.localeCompare(`${b.date} ${b.kickoff.time ?? "~"}`));
+  return groupByDate(matches).map(({ date, fixtures }) => el("section", "day",
     el("h2", "day-title", formatDate(date).replace(/ \d{4}$/, "")),
     el("ul", "cards", ...fixtures.map((fixture) => renderMatch(league, fixture, plans)))));
 }

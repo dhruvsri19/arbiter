@@ -61,18 +61,43 @@ export function formatShortDate(isoDate) {
   return `${day} ${monthName} ${year}`;
 }
 
+// Every time on the site is shown in Indian Standard Time.
+const IST = "Asia/Kolkata";
+// The data files give kickoffs in the league's own time (see footy/fixtures.py).
+const LEAGUE_ZONES = { E0: "Europe/London", SP1: "Europe/Madrid", CL: "Europe/Paris" };
+
+/** The clock in a time zone at one moment: { date: "2026-12-27", time: "01:30" }. */
+function clockIn(zone, moment) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  }).formatToParts(moment).map(({ type, value }) => [type, value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
 /**
- * Format an ISO timestamp ("2026-12-22T18:03:00Z") as
- * "Updated 22 Dec, 18:03 UTC". Empty when there is no usable time.
+ * A kickoff in IST. An evening match in Europe is often the next day in India,
+ * so the date can change too. Without a time, only the league's date is known.
  */
+export function kickoffInIndia(code, date, time) {
+  const zone = LEAGUE_ZONES[code];
+  if (!time || !zone) {
+    return { date, time: null };
+  }
+  // Pretend the league's clock shows UTC, then see how far off that is.
+  const guess = Date.parse(`${date}T${time}:00Z`);
+  const shown = clockIn(zone, guess);
+  const offset = Date.parse(`${shown.date}T${shown.time}:00Z`) - guess;
+  return clockIn(IST, guess - offset);
+}
+
+/** "2026-12-22T18:03:00Z" -> "Updated 22 Dec, 23:33 IST". Empty without a usable time. */
 export function formatGeneratedAt(isoTimestamp) {
   const time = new Date(isoTimestamp || NaN);
   if (Number.isNaN(time.getTime())) {
     return "";
   }
-  const iso = time.toISOString();
-  const dayAndMonth = formatShortDate(iso.slice(0, 10)).replace(/ \d+$/, "");
-  return `Updated ${dayAndMonth}, ${iso.slice(11, 16)} UTC`;
+  const clock = clockIn(IST, time);
+  return `Updated ${formatShortDate(clock.date).replace(/ \d+$/, "")}, ${clock.time} IST`;
 }
 
 /**

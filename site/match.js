@@ -1,5 +1,5 @@
 import { crest, dressIn, el, loadData, renderFlag, renderFooter, renderProblem } from "./dom.js";
-import { formatDate, formatShortDate, matchId, ordinal } from "./format.js";
+import { formatDate, formatShortDate, kickoffInIndia, matchId, ordinal } from "./format.js";
 
 const app = document.getElementById("app");
 const RESULTS = { W: "Won", D: "Drew", L: "Lost" };
@@ -32,13 +32,14 @@ const evidence = (text) => (text ? el("p", "evidence", text) : null);
 
 function renderTop(league, fixture, plan) {
   const { home, away, prob } = fixture.likely_score;
+  const kickoff = kickoffInIndia(league.code, fixture.date, fixture.time);
   const others = (fixture.top_scores ?? []).filter((s) => s.home !== home || s.away !== away)
     .map((s) => `${s.home}–${s.away} (${Math.round(s.prob * 100)}%)`);
   return el("div", "top",
     el("div", "top-inner",
       renderFlag(fixture, { large: true }),
       el("div", "top-score",
-        el("p", "top-when", `${league.name}, ${formatDate(fixture.date).replace(/ \d{4}$/, "")}${fixture.time ? `, ${fixture.time}` : ""}`),
+        el("p", "top-when", `${league.name}, ${formatDate(kickoff.date).replace(/ \d{4}$/, "")}${kickoff.time ? `, ${kickoff.time} IST` : ""}`),
         el("h1", "visually-hidden", `${fixture.home} v ${fixture.away}`),
         el("p", "score", el("span", "visually-hidden", "Likely score "), `${home}–${away}`),
         el("p", "score-note", `Likely score, a ${Math.round(prob * 100)}% chance.`),

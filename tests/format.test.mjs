@@ -9,6 +9,7 @@ import {
   formatShortDate,
   groupByDate,
   inkOn,
+  kickoffInIndia,
   kitColours,
   matchId,
   ordinal,
@@ -72,7 +73,7 @@ test("formatShortDate formats ISO dates compactly in UTC", () => {
 test("formatGeneratedAt formats timestamps in UTC and handles empty or invalid input", () => {
   assert.equal(
     formatGeneratedAt("2026-12-22T09:05:00Z"),
-    "Updated 22 Dec, 09:05 UTC"
+    "Updated 22 Dec, 14:35 IST"
   );
   assert.equal(formatGeneratedAt(""), "");
   assert.equal(formatGeneratedAt(null), "");
@@ -106,4 +107,11 @@ test("the away team changes colour when the two would look alike", () => {
   assert.deepEqual(kitColours(["#111111", "#ffffff"], ["#7fbdea", "#10284f"]), ["#111111", "#7fbdea"]);
   assert.deepEqual(kitColours(["#c0101f", "#f7d23e"], ["#d3141f", "#111111"]), ["#c0101f", "#111111"]);
   assert.deepEqual(kitColours(["#ffffff", "#111111"], ["#ffffff", "#fefefe"]), ["#ffffff", "#6b7280"]);
+});
+
+test("kickoffs are shown in Indian time, on the right day", () => {
+  assert.deepEqual(kickoffInIndia("E0", "2026-12-26", "20:00"), { date: "2026-12-27", time: "01:30" });
+  assert.deepEqual(kickoffInIndia("SP1", "2027-01-02", "14:00"), { date: "2027-01-02", time: "18:30" });
+  assert.deepEqual(kickoffInIndia("E0", "2027-04-10", "15:00"), { date: "2027-04-10", time: "19:30" }); // summer time
+  assert.deepEqual(kickoffInIndia("CL", "2027-01-19", null), { date: "2027-01-19", time: null });
 });
