@@ -5,14 +5,16 @@
 
 For each upcoming match: what went wrong for both teams, and what each could do
 about this opponent. The numbers come from the football-data.co.uk results files,
-the same ones the predictions use. No lineups, no key and no quota are needed.
+the same ones the predictions use. No lineups are needed. Some Champions League
+teams need one request to football-data.org (see below).
 
 | File | Job |
 |---|---|
 | `footy/ratings.py` | Loads the files, rates and ranks teams, tests which ratings repeat |
 | `footy/postmortem.py` | Verdict on each match, recurring problems, what beat them |
 | `footy/gameplan.py` | Sets the two teams against each other and writes the file |
-| `footy/gameplan_words.py` | The wording, kept away from the calculations |
+| `footy/gameplan_words.py` | The wording of the plan, kept away from the calculations |
+| `footy/approach.py` | The tactics card: an approach, then what to do in each phase |
 
 ## Which numbers may give advice
 
@@ -129,12 +131,58 @@ an average side: the difficulty is ours to solve.
 
 A duel's edge goes to the better rank, unless the two are within 15% of a league.
 
+## The tactics card
+
+The plan says what the numbers show. The card says what a coach might do about it.
+Each instruction has two halves, and they are different kinds of statement:
+
+- **`do` is football judgement.** No file says how deep to defend. The step from
+  "they create the most chances in the league" to "defend in two tight lines" is
+  ours, and it has not been tested.
+- **`because` and `evidence` are facts** from the results or our own forecast.
+  Nothing says that a team already presses, crosses or plays long.
+
+`kind` is "measured" if the reason is a rating that passed the repeatability test, and
+"judgement" if it is only a count from recent matches, such as leads lost, or the forecast.
+
+**Choosing the approach.** The forecast says who has to take risks: a side at least 10
+points more likely to win than its opponent is the favourite. The ratings then say
+where. An underdog with a weak defence gets "Protect the box first"; a favourite facing a
+weak attack gets "Pin them back". `choose_approach()` is the whole decision.
+
+**When the forecast and a rank disagree**, the forecast wins, because it is about this
+opponent. A weak attack expected to score 1.6 or more counts as average, as does a strong
+one expected to score 1.1 or fewer. At 2.2 or more it counts as strong, and at 0.9 or
+fewer as weak.
+
+**Phases.** Without the ball, with the ball, after half-time, if ahead and if behind are
+always there. Corners or the first half joins them if there is something to say. In each phase, the
+first rule that fits is used. The two teams never get the same sentence.
+
+**The board** is for the pitch drawing: `line` is how far up the back line stands (0 is
+the team's own goal; 15 deep, 35 normal, 55 high), `length` runs from there to the furthest forward, `width` goes from
+narrow (40) to wide (80), and `forward` is how many players go beyond halfway. These
+are **our suggestion, not measured positions**. Each comes from the rule that chose the
+instruction, not from its text. The two teams' boards are then fitted
+together: one team's back line limits the other's forwards, as offside does, and
+there must be room between the two lines.
+
+## Champions League teams without league statistics
+
+For teams such as Bodo/Glimt or LASK, no file has shots or xG. Both sides of such a match are then rated on
+this season's Champions League matches from football-data.org: goals and
+half-time goals of all 36 teams, so ranks are "of 36". That is only 6 matches each by
+December, and the text says so. Repeatability was measured on leagues, not here.
+
+A team that does have league statistics keeps its league matches for the verdicts and
+problems, because they say much more. `last_matches_label` says which matches are
+shown. This needs `FOOTBALL_DATA_KEY`; without it these fixtures go to `left_out`.
+
 ## What this cannot tell you
 
 - Where, how or by whom chances came. There are no locations, players or pressing.
-- Whether advice works. A repeatable number describes a team; that acting on it
+- Whether advice works, in the plan or on the card. A repeatable number describes a team; that acting on it
   changes a result has not been tested.
 - How strong the opponents so far were, or who was at home. Averages mix them.
 - How leagues compare. In the Champions League, each rank is within a team's own
-  league, and the text says so. Teams whose league has no shot statistics in these
-  files, such as Bodo/Glimt, are listed under `left_out`.
+  league, and the text says so.

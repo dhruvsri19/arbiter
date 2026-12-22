@@ -22,12 +22,14 @@ MEETINGS = {
     "target": Meeting("chances", "target_for", "target_against", "shots on target", "shots on target allowed",
                       "have {} shots on target", "allow {} shots on target"),
     "shots": Meeting("chances", "shots_for", "shots_against", "shots taken", "shots allowed", "take {} shots", "allow {} shots"),
+    # Only where nothing better exists: the Champions League data has goals alone.
+    "goals": Meeting("chances", "goals_for", "goals_against", "goals scored", "goals conceded", "score {} goals", "concede {} goals"),
     "corners": Meeting("corners", "corners_for", "corners_against", "corners won", "corners conceded",
                        "win {} corners", "concede {} corners"),
     "second half": Meeting("halves", "second_half_for", "second_half_against", "goals after half-time",
                            "goals conceded after half-time", "score {} goals after half-time", "concede {} goals after half-time"),
 }
-UNITS = {"xg": "xG", "target": "shots on target", "shots": "shots", "corners": "corners"}
+UNITS = {"xg": "xG", "target": "shots on target", "shots": "shots", "goals": "goals", "corners": "corners"}
 THEIRS, OURS, PROBLEM = "their weakness", "our strength", "our problem"
 
 # (family, are we attacking?) -> {(our level, their level): (basis, title, wordings)}.
@@ -35,11 +37,11 @@ THEIRS, OURS, PROBLEM = "their weakness", "our strength", "our problem"
 # nothing useful, such as average against average, are missing on purpose.
 RULES = {
     ("chances", True): {
-        ("strong", "weak"): (THEIRS, {"xg": "Press the advantage", "target": "Test the goalkeeper", "shots": "Keep the shots coming"}, [
+        ("strong", "weak"): (THEIRS, {"xg": "Press the advantage", "target": "Test the goalkeeper", "shots": "Keep the shots coming", "goals": "Press the advantage"}, [
             "{us} are {our_rank} for {made}, and {them} are {their_rank} for {allowed}. That should suit this attack.",
             "{them} are {their_rank} for {allowed}. That is a poor place to be weak against {us}, who are {our_rank} for {made}."]),
         ("middling", "weak"): (THEIRS, {"xg": "The opening is their defence", "target": "Make the goalkeeper work",
-                                        "shots": "Shoot more than usual"}, [
+                                        "shots": "Shoot more than usual", "goals": "The opening is their defence"}, [
             "{us} are only average for {made}, but {them} are {their_rank} for {allowed}. That should count for more.",
             "The way in is {possessive_them} defence. They are {their_rank} for {allowed}, so {us} can hope for more than usual."]),
         ("weak", "weak"): (THEIRS, "A chance to get the attack going", [
@@ -60,15 +62,15 @@ RULES = {
         ("middling", "strong"): (PROBLEM, "Be patient for chances", [
             "Chances will be harder to find than usual. {them} are {their_rank} for {allowed}, and {us} are only average for {made}.",
             "{them} are {their_rank} for {allowed}. {us} should expect a quiet spell or two."]),
-        ("weak", "middling"): (PROBLEM, {"xg": "Create more than usual", "target": "Hit the target more", "shots": "Find more shots"}, [
+        ("weak", "middling"): (PROBLEM, {"xg": "Create more than usual", "target": "Hit the target more", "shots": "Find more shots", "goals": "Find more goals"}, [
             "{us} are {our_rank} for {made}. {them} are about average for {allowed}, so the improvement has to come from {us}.",
             "{them} are only average for {allowed}. The bigger obstacle is {possessive_us} own record: {our_rank} for {made}."]),
     },
     ("chances", False): {
-        ("weak", "strong"): (PROBLEM, {"xg": "Cut off the chances", "target": "Protect the goalkeeper", "shots": "Cut down their shots"}, [
+        ("weak", "strong"): (PROBLEM, {"xg": "Cut off the chances", "target": "Protect the goalkeeper", "shots": "Cut down their shots", "goals": "Keep their goals down"}, [
             "This is an awkward match-up at the back. {us} are {our_rank} for {allowed}, and {them} are {their_rank} for {made}.",
             "{them} are {their_rank} for {made}, and {us} are {our_rank} for {allowed}. That is an uncomfortable match-up."]),
-        ("middling", "strong"): (PROBLEM, {"xg": "Expect to defend more", "target": "Expect a busy goalkeeper", "shots": "Expect more shots than usual"}, [
+        ("middling", "strong"): (PROBLEM, {"xg": "Expect to defend more", "target": "Expect a busy goalkeeper", "shots": "Expect more shots than usual", "goals": "Expect to defend more"}, [
             "{them} are {their_rank} for {made}. {us} are only average for {allowed}, which may not be enough.",
             "{us} are about average for {allowed}, and this is a harder test than usual: {them} are {their_rank} for {made}."]),
         ("strong", "strong"): (OURS, "The defence faces a real test", [
@@ -86,7 +88,7 @@ RULES = {
         ("weak", "weak"): (THEIRS, "An easier day for the defence", [
             "{us} are {our_rank} for {allowed}, but {them} are {their_rank} for {made}. There are harder places to put a defence right.",
             "A shaky defence gets some relief: {us} are {our_rank} for {allowed}, but {them} are {their_rank} for {made}."]),
-        ("weak", "middling"): (PROBLEM, {"xg": "Tighten up at the back", "target": "Allow fewer shots on target", "shots": "Allow fewer shots"}, [
+        ("weak", "middling"): (PROBLEM, {"xg": "Tighten up at the back", "target": "Allow fewer shots on target", "shots": "Allow fewer shots", "goals": "Tighten up at the back"}, [
             "{them} are only average for {made}, but {us} are {our_rank} for {allowed}.",
             "The danger here is mostly of {possessive_us} own making. They are {our_rank} for {allowed}, while {them} are only average for {made}."]),
     },
@@ -170,8 +172,8 @@ LINKS = {
                             "{name} have been behind at half-time in {count} of their last {of} matches.",
                             "{name} have been behind at half-time in {count} of their last {of} matches."),
     "Half-time leads slip": (("halves", False),
-                             "{name} have led at the break {of} times lately and failed to win {count} of those matches.",
-                             "{name} have led at the break {of} times lately and failed to win {count} of those matches."),
+                             "{name} have led at the break {times} times lately and failed to win {count} of those matches.",
+                             "{name} have led at the break {times} times lately and failed to win {count} of those matches."),
     "Second halves get away from them": (("halves", False),
                                          "{name} have conceded at least twice after half-time in {count} of their last {of} matches.",
                                          "{name} have conceded at least twice after half-time in {count} of their last {of} matches."),
