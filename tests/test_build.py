@@ -90,7 +90,7 @@ def test_output_follows_the_contract(results, fixtures):
         assert effect["without"].keys() == {"home", "away"}
     assert league["fixtures"][0]["form_effect"]["home"]["matches"] == 10
     assert league["fixtures"][0]["form_effect"]["away"] == {
-        "matches": 0, "goals_for": 0, "expected_for": 0.0, "goals_against": 0, "expected_against": 0.0
+        "since": None, "matches": 0, "goals_for": 0, "expected_for": 0.0, "goals_against": 0, "expected_against": 0.0
     }
     assert league["fixtures"][1]["time"] is None
     assert league["fixtures"][0]["form"]["home"]
