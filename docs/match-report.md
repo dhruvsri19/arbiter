@@ -68,7 +68,7 @@ tuned.
 Built from the 25 earlier matches in the cache on 22 December 2026. The numbers
 under "lineup test" will move as more matches are downloaded.
 
-**Score.** Barcelona 48%, draw 22%, Real Madrid 29%, with 1.84 and 1.39 expected
+**Score.** Barcelona 48%, draw 22%, Real Madrid 29.5%, with 1.84 and 1.39 expected
 goals. The single likeliest score was 1-1, at just under 10%. It finished 4-3.
 Barcelona were favourites and won, but one match can't show that a model is good.
 

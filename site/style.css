@@ -566,3 +566,7 @@ h3 {
   font-size: 0.85rem;
   color: var(--text-muted);
 }
+
+.nowrap {
+  white-space: nowrap;
+}

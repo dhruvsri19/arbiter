@@ -80,8 +80,9 @@ days ahead are appended to the CSV and later scored against real results in
 each league's `track_record`.
 
 The **first prediction wins**: existing rows are never edited, reordered or
-deleted, and their bytes stay untouched on disk. That guarantees forecasts were
-not tweaked closer to match day or after the result came in. Without `--record`,
+deleted, and their bytes stay untouched on disk. The git history,
+where each day's new rows are committed, is the evidence that forecasts were not
+changed after the result came in. Without `--record`,
 the ledger is read for scoring only and never written.
 
 ## Daily GitHub workflow

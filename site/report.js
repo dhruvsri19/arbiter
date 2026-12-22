@@ -54,7 +54,8 @@ function buildTable(headers, rows, ariaLabel, { textCols = [] } = {}) {
   for (const cells of rows) {
     const row = el("tr");
     cells.forEach((value, index) => {
-      const td = el("td", textCols.includes(index) ? "cell-text" : null, value);
+      const td = el("td", textCols.includes(index) ? "cell-text" : null);
+      td.append(value); // text or an element; append never parses HTML
       row.append(td);
     });
     tbody.append(row);
@@ -102,6 +103,17 @@ function renderPredictionSection(data) {
   return section;
 }
 
+// "4-4-2 v 4-2-3-1", which may wrap at the "v" but never inside a formation.
+function formationPair(home, away) {
+  const pair = el("span");
+  pair.append(
+    el("span", "nowrap", home || "unknown"),
+    " v ",
+    el("span", "nowrap", away || "unknown")
+  );
+  return pair;
+}
+
 function renderHeadToHeadSection(meetings) {
   const section = el("section");
   section.setAttribute("aria-labelledby", "h2h-heading");
@@ -117,18 +129,15 @@ function renderHeadToHeadSection(meetings) {
 
   const rows = meetings.map((m) => [
     formatShortDate(m.date),
-    m.home,
-    `${m.home_goals}\u2013${m.away_goals}`,
-    m.away,
-    m.home_formation || "\u2014",
-    m.away_formation || "\u2014",
+    `${m.home} ${m.home_goals}\u2013${m.away_goals} ${m.away}`,
+    formationPair(m.home_formation, m.away_formation),
   ]);
   section.append(
     buildTable(
-      ["Date", "Home", "Score", "Away", "Home formation", "Away formation"],
+      ["Date", "Match", "Formations"],
       rows,
       "Head-to-head meetings with formations",
-      { textCols: [0, 1, 3, 4, 5] }
+      { textCols: [0, 1, 2] }
     )
   );
   return section;

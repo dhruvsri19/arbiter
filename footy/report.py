@@ -190,6 +190,7 @@ def misfits(us):
             f"none used more than {known[0]['matches']} times", us["matches"]))
     ahead = us["states"].get("winning")
     if (ahead and ahead["matches"] >= MIN_STATE_MATCHES
+            and ahead["goals_for_after"] + ahead["goals_against_after"] >= MIN_GOALS
             and ahead["goals_against_after"] > ahead["goals_for_after"]):
         won = us["won_after_changing_ahead"]
         found.append(insight(
@@ -244,13 +245,13 @@ def tweaks(us, them, meetings):
 
     if comes_back(them):
         found.append(insight(
-            "tweak", f"Keep looking for another goal. A one-goal lead has not been enough to settle a match against {them['name']}.",
+            "tweak", f"Don't treat a one-goal lead as safe. {them['name']} have sometimes come back to win after falling behind.",
             f"{them['name']} trailed in {them['trailed']} of their last {them['matches']} matches "
             f"and won {them['won_after_trailing']} of those", them["trailed"], "Winning by one goal"))
     if worked(ahead):
         found.append(insight(
             "tweak", f"Use the bench from about minute {ahead['first_change_minute']}. "
-                     "Making changes while ahead has not cost them control of matches.",
+                     "They have usually kept their lead healthy after making changes in front.",
             after_changes(ahead), ahead["matches"], "Winning after the hour"))
     if worked(behind):
         found.append(insight(
@@ -260,9 +261,9 @@ def tweaks(us, them, meetings):
     elif (them["goals_against"] >= MIN_GOALS
           and them["against_after_60"] <= FEW_LATE_GOALS * them["goals_against"]):
         found.append(insight(
-            "tweak", f"Act before the hour instead of saving changes for a late push. {them['name']} rarely concede late.",
+            "tweak", f"Make attacking changes before the hour instead of saving them for a late push. {them['name']} rarely concede late.",
             f"{them['name']} conceded {them['against_after_60']} of {them['goals_against']} goals after minute 60 "
-            f"and {them['against_after_75']} after minute 75", them["matches"], "Losing at the hour"))
+            f"and {them['against_after_75']} after minute 75", them["matches"], "Losing early in the second half"))
     late = sum(decided_late(match) for match in meetings)
     if late and late >= MANY_LATE_DECIDERS * len(meetings):
         found.append(insight(
@@ -340,7 +341,7 @@ def write_notes(teams, left_out):
         "The lineup guess assumes that a player sent off in the previous league match, or absent from the last "
         f"{tactics.SQUAD_WINDOW} matchday squads, is unavailable. The data does not include injuries.",
         "Insights describe a small number of matches. They are ideas to discuss, not proven effects.",
-        "lineup_test covers every team with enough earlier matches in the cache, and needs at least "
+        "lineup_test covers the teams whose matches are downloaded, mostly Barcelona and Real Madrid so far. It needs at least "
         f"{tactics.MIN_TEST_HISTORY} earlier matches from the same season, including the latest one.",
     ]
     for team in teams:
