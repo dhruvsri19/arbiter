@@ -175,7 +175,7 @@ def choose_approach(us, them):
 APPROACHES = {
     "Take the game to them in bursts": ([
         "Sitting back for ninety minutes would waste {our} attack. Pick spells to go forward in numbers, then get everyone back behind the ball.",
-        "{us} are second favourites but have enough going forward to hurt {them}. Attack in short, committed spells instead of chasing the whole match."],
+        "{us} are less likely to win but have enough going forward to hurt {them}. Attack in short, committed spells instead of chasing the whole match."],
         "attack", "defence"),
     "Stay in it, then go late": ([
         "The first aim is to reach half-time level or one behind. The second half is where {us} have their best chance, so save legs and ideas for it.",
@@ -223,7 +223,7 @@ APPROACHES = {
     "Take charge early": ([
         "{us} should set the terms from the start: go forward with purpose and make {them} chase the match.",
         "There is no reason to wait and see. Start quickly, get the first goal, then choose the pace.",
-        "{us} are expected to win this, so act like it: take the ball, take the initiative, and don't let {them} feel comfortable.",
+        "{us} have the better chance of winning, so act like it: take the ball, take the initiative, and don't let {them} feel comfortable.",
         "The first half-hour is the time to make the difference felt. Keep it simple, keep it quick, and get shots in the box."],
         "attack", "defence"),
     "Outscore them": ([

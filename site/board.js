@@ -8,7 +8,7 @@ const SIDES = ["home", "away"];
 // The pitch is 100 long and 100 wide in these units, but 105 by 68 metres.
 const LENGTH = 105;
 const WIDTH = 68;
-const ALL_OUT = 6; // players beyond halfway at which only the centre-backs stay
+const ALL_OUT = 5; // players beyond halfway from which only the centre-backs stay
 const APART = 7.4; // metres to keep between two dots, so none hides another
 
 /** Players by line, goalkeeper first, each line from the team's left to its right. */

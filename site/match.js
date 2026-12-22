@@ -121,7 +121,7 @@ function renderLineupNotes(team) {
     team.contests.length ? el("div", "tip", el("h4", null, "Close calls"), el("ul", "plain", ...team.contests.map((c) =>
       el("li", null, `${c.pick} (${plural(c.pick_starts, "start")}) ahead of ${c.other} (${c.other_starts})`)))) : null,
     team.absent.length ? el("div", "tip", el("h4", null, "Probably missing"), el("ul", "plain", ...team.absent.map((p) =>
-      el("li", null, `${p.name}: ${p.reason}`)))) : null,
+      el("li", null, `${p.name}: ${p.reason.replace(/\d{4}-\d{2}-\d{2}/g, formatShortDate)}`)))) : null,
   ];
 }
 
@@ -163,7 +163,7 @@ function renderDuels(plan, names) {
       return dot;
     }));
     track.setAttribute("aria-hidden", "true");
-    const value = (side) => el("td", `duel-value duel-value--${side}`, el("strong", null, ordinal(duel[side].rank)), el("span", null, ` ${number(duel[side].value)}`));
+    const value = (side) => el("td", `duel-value duel-value--${side}`, el("strong", null, ordinal(duel[side].rank)), el("span", null, duel.key === "shot_share" ? ` ${Math.round(duel[side].value * 100)}%` : ` ${number(duel[side].value)}`));
     const head = el("th", null, duel.label);
     head.scope = "row";
     return el("tr", null, head, value("home"), el("td", "duel-track", track), value("away"));
