@@ -1,0 +1,30 @@
+// Club colours, [main, second], for the small discs beside team names. These
+// stand in for crests, which we have no rights to use. An unlisted team gets a
+// plain grey disc.
+export const TEAM_COLOURS = {
+  Arsenal: ["#e0202b", "#ffffff"], "Aston Villa": ["#7a1f3d", "#9bd0f0"], Bournemouth: ["#c8141e", "#111111"],
+  Brentford: ["#d8202c", "#ffffff"], Brighton: ["#0a5bc4", "#ffffff"], Burnley: ["#6c1d45", "#99d6ea"],
+  Chelsea: ["#1a3fa8", "#ffffff"], Coventry: ["#62b8ea", "#10284f"], "Crystal Palace": ["#1b458f", "#c4122e"],
+  Everton: ["#123f9c", "#ffffff"], Fulham: ["#ffffff", "#111111"], Hull: ["#f39a1d", "#111111"],
+  Ipswich: ["#1c4fb3", "#ffffff"], Leeds: ["#ffffff", "#1d428a"], Leicester: ["#1552b0", "#ffffff"],
+  Liverpool: ["#c0101f", "#f7d23e"], "Man City": ["#7fbdea", "#10284f"], "Man United": ["#d3141f", "#111111"],
+  Newcastle: ["#111111", "#ffffff"], "Nott'm Forest": ["#d6131f", "#ffffff"], Sunderland: ["#e0202b", "#ffffff"],
+  Tottenham: ["#ffffff", "#14204a"], "West Ham": ["#7a263a", "#7cc0e8"], Wolves: ["#f9b413", "#111111"],
+  Alaves: ["#1b4fa8", "#ffffff"], "Ath Bilbao": ["#d8141f", "#ffffff"], "Ath Madrid": ["#cb2230", "#22408c"],
+  Barcelona: ["#154e9c", "#a5133f"], Betis: ["#0b9a50", "#ffffff"], Celta: ["#8bbfe8", "#ffffff"],
+  Elche: ["#ffffff", "#0d7a3c"], Espanol: ["#1f78c4", "#ffffff"], Getafe: ["#1450a5", "#ffffff"],
+  Girona: ["#cd2534", "#ffffff"], "La Coruna": ["#1f6fc4", "#ffffff"], Levante: ["#b4123c", "#154e9c"],
+  Malaga: ["#3f9fdc", "#ffffff"], Mallorca: ["#d8141f", "#111111"], Osasuna: ["#c4141f", "#132257"],
+  Oviedo: ["#1a4aa0", "#ffffff"], "Real Madrid": ["#ffffff", "#d9b54a"], Santander: ["#ffffff", "#0f8a4a"],
+  Sevilla: ["#ffffff", "#d6131f"], Sociedad: ["#1450a5", "#ffffff"], Valencia: ["#ffffff", "#f08a1d"],
+  Vallecano: ["#ffffff", "#e0202b"], Villarreal: ["#fadc2e", "#1450a5"],
+  AEK: ["#f7cf1d", "#111111"], "Bayern Munich": ["#dc0a2d", "#ffffff"], "Bodo/Glimt": ["#fadc2e", "#111111"],
+  "Club Brugge": ["#1a5fb4", "#111111"], Como: ["#1a4fa0", "#ffffff"], Dortmund: ["#fde100", "#111111"],
+  "FK Shakhtar Donetsk": ["#f27a1a", "#111111"], Fenerbahce: ["#14285a", "#f9d71c"], Feyenoord: ["#e0202b", "#ffffff"],
+  Galatasaray: ["#a5192d", "#fbb51b"], Inter: ["#1350a8", "#111111"], LASK: ["#111111", "#ffffff"],
+  Lens: ["#e0202b", "#f7d21d"], Lille: ["#d8202c", "#1d2a55"], Napoli: ["#189ada", "#ffffff"],
+  "PSV Eindhoven": ["#e0202b", "#ffffff"], "Paris SG": ["#14285f", "#d8202c"], Porto: ["#1450a5", "#ffffff"],
+  "RB Leipzig": ["#ffffff", "#d6133f"], Roma: ["#8e1f2f", "#f0bc42"], "SK Slavia Praha": ["#d6131f", "#ffffff"],
+  "Sabah FK": ["#17529b", "#ffffff"], "Sp Lisbon": ["#0b8050", "#ffffff"], Stuttgart: ["#ffffff", "#d6131f"],
+  Viking: ["#14285a", "#ffffff"], "ŠK Slovan Bratislava": ["#4fa8e0", "#ffffff"],
+};
