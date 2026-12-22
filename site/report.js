@@ -108,7 +108,7 @@ function renderStatusState(node, compCode = null) {
   cleanupScrollSpy = null;
   setActiveCompetition(compCode);
   const title = matchId ? "Match preview" : "Example match report";
-  document.title = `${title} \u2013 Matchday Model`;
+  document.title = `${title} \u2013 Arbiter`;
   appEl.replaceChildren(buildBackLink(compCode), el("h1", "page-title", title), node);
 }
 

@@ -24,7 +24,7 @@ Every prediction is recorded before kickoff in a public ledger that is never edi
 - Required credits: football-data.co.uk, openfootball and "Football data provided by the Football-Data.org API".
 
 ## Brand Commitments
-Name: Matchday Model. Voice: plain and honest. "Unofficial. Not betting advice."
+Name: Arbiter. Voice: plain and honest. "Unofficial. Not betting advice."
 
 ## Evidence on Hand
 Real predictions, backtests and track record in `site/data/predictions.json`; previews in `site/data/previews.json`; example report in `site/data/report.json`. The live record is empty until the first recorded matches are played.

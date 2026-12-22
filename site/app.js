@@ -532,7 +532,7 @@ function openLeague(league, chosen = null) {
   state.chosen = chosen;
   state.rows.clear();
 
-  document.title = `${league.name} predictions \u2013 Matchday Model`;
+  document.title = `${league.name} predictions \u2013 Arbiter`;
   state.leagues.forEach((item, index) => {
     tabsEl.children[index].setAttribute("aria-pressed", String(item === league));
   });

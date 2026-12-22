@@ -1,4 +1,4 @@
-# Matchday Model
+# Arbiter
 
 - Cost stays zero. No scraping of sites whose terms ban it.
 - Never commit `api_cache/` or read out the key in `~/.config/matchday/env`.

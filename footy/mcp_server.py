@@ -1,4 +1,4 @@
-"""Read-only MCP server exposing Matchday Model JSON data to AI assistants.
+"""Read-only MCP server exposing Arbiter JSON data to AI assistants.
 
 Connect this server to Claude Code from the project folder:
     claude mcp add matchday -- python3 -m footy.mcp_server
@@ -206,7 +206,7 @@ def get_example_report(section: str | None = None) -> dict[str, Any]:
 
 
 def main() -> None:
-    """Start the Matchday Model MCP server over stdio."""
+    """Start the Arbiter MCP server over stdio."""
     try:
         from mcp.server.fastmcp import FastMCP
     except ImportError:

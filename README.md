@@ -1,4 +1,4 @@
-# Football predictions
+# Arbiter: football predictions
 
 Win, draw and loss chances for upcoming Premier League, La Liga and Champions
 League matches, from a Dixon-Coles goals model. Backtests compare it with the
