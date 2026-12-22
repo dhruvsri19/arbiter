@@ -25,6 +25,8 @@ from scipy.stats import poisson
 HALF_LIFE_DAYS = 365   # a match this old counts half as much as one today
 PRIOR_STRENGTH = 8.0   # how firmly strengths are pulled towards their prior
 PROMOTED_PRIOR = -0.3  # starting attack and defence of a newly promoted team
+SHOT_WEIGHT = 0.0      # 0 learns from goals only, 1 from shots only
+OFF_TARGET_VALUE = 0.0  # worth of a shot off target, next to 1 for one on target
 
 # Weak starting guesses, worth about one match of evidence. They only matter
 # when there is almost no data, where they stop the estimates running to
@@ -64,7 +66,31 @@ def decay_weights(dates, as_of, half_life):
     return 0.5 ** (age_in_days / half_life)
 
 
-def negative_log_posterior(params, home, away, x, y, weights, prior_mean, prior_strength):
+def goals_from_shots(matches, weights, off_target_value):
+    """(home, away) goals that these shots would bring at the average finishing rate.
+
+    A goal is rare and partly luck; shots are common, so they show sooner how
+    well a team plays. The rate makes the total equal the goals really scored.
+    Matches without shot data keep their real goals.
+    """
+    goals = matches[["home_goals", "away_goals"]].to_numpy(dtype=float)
+    columns = ["home_shots", "away_shots", "home_on_target", "away_on_target"]
+    if not set(columns) <= set(matches.columns):
+        return goals[:, 0], goals[:, 1]
+    shots = matches[columns].to_numpy(dtype=float)
+    on_target = shots[:, 2:]
+    value = on_target + off_target_value * (shots[:, :2] - on_target)
+    known = np.isfinite(value).all(axis=1)
+    total = weights[known] @ value[known].sum(axis=1)
+    if total <= 0:
+        return goals[:, 0], goals[:, 1]
+    rate = weights[known] @ goals[known].sum(axis=1) / total
+    result = np.where(known[:, None], rate * value, goals)
+    return result[:, 0], result[:, 1]
+
+
+def negative_log_posterior(params, home, away, x, y, weights, prior_mean, prior_strength,
+                           learn_x=None, learn_y=None):
     """What the fit minimises, together with its gradient (slope).
 
     params = [attack of each team, defence of each team, base, home adv, rho].
@@ -74,10 +100,15 @@ def negative_log_posterior(params, home, away, x, y, weights, prior_mean, prior_
     explain the scores we saw? log(Poisson(x; lam)) = x*log(lam) - lam, minus
     log(x!), which is dropped because it doesn't depend on the parameters.
 
+    learn_x and learn_y replace the goals in that formula when we also learn
+    from shots; they need not be whole numbers. tau still uses the real score.
+
     The second part (the "prior") charges strengths for moving away from
     prior_mean. A team with many matches can afford it; a team with few stays
     close to its prior. This is ridge regularisation.
     """
+    learn_x = x if learn_x is None else learn_x
+    learn_y = y if learn_y is None else learn_y
     n = len(prior_mean)
     attack, defence = params[:n], params[n:2 * n]
     base, home_advantage, rho = params[2 * n:]
@@ -92,7 +123,7 @@ def negative_log_posterior(params, home, away, x, y, weights, prior_mean, prior_
     safe_t = np.maximum(t, MIN_TAU)
     log_t = np.log(safe_t) + (t - safe_t) / MIN_TAU
 
-    log_likelihood = np.sum(weights * (x * log_lam - lam + y * log_mu - mu + log_t))
+    log_likelihood = np.sum(weights * (learn_x * log_lam - lam + learn_y * log_mu - mu + log_t))
     attack_gap, defence_gap = attack - prior_mean, defence - prior_mean
     base_gap, home_gap = base - TYPICAL_BASE, home_advantage - TYPICAL_HOME_ADVANTAGE
     penalty = 0.5 * (prior_strength * (attack_gap @ attack_gap + defence_gap @ defence_gap)
@@ -105,8 +136,8 @@ def negative_log_posterior(params, home, away, x, y, weights, prior_mean, prior_
     tau_by_log_lam = -lam * mu * rho * is_00 + lam * rho * is_01
     tau_by_log_mu = -lam * mu * rho * is_00 + mu * rho * is_10
     tau_by_rho = -lam * mu * is_00 + lam * is_01 + mu * is_10 - 1.0 * is_11
-    by_log_lam = weights * (x - lam + tau_by_log_lam / safe_t)
-    by_log_mu = weights * (y - mu + tau_by_log_mu / safe_t)
+    by_log_lam = weights * (learn_x - lam + tau_by_log_lam / safe_t)
+    by_log_mu = weights * (learn_y - mu + tau_by_log_mu / safe_t)
 
     # Each team's slope adds up its matches: bincount sums values per team.
     by_attack = np.bincount(home, by_log_lam, n) + np.bincount(away, by_log_mu, n)
@@ -122,7 +153,8 @@ def negative_log_posterior(params, home, away, x, y, weights, prior_mean, prior_
 
 
 def fit_model(matches, as_of, season, half_life=HALF_LIFE_DAYS,
-              prior_strength=PRIOR_STRENGTH, promoted_prior=PROMOTED_PRIOR):
+              prior_strength=PRIOR_STRENGTH, promoted_prior=PROMOTED_PRIOR,
+              shot_weight=SHOT_WEIGHT, off_target_value=OFF_TARGET_VALUE):
     """Fit using only matches played before the date as_of.
 
     season is the one being predicted. A team that did not play in the season
@@ -142,16 +174,20 @@ def fit_model(matches, as_of, season, half_life=HALF_LIFE_DAYS,
         established = set(teams)  # no history, so we can't tell who is new
     prior_mean = np.array([0.0 if team in established else promoted_prior for team in teams])
 
+    weights = decay_weights(matches["date"], as_of, half_life)
+    x = matches["home_goals"].to_numpy(dtype=float)
+    y = matches["away_goals"].to_numpy(dtype=float)
+    shot_x, shot_y = goals_from_shots(matches, weights, off_target_value)
+
     start = np.concatenate([prior_mean, prior_mean, [TYPICAL_BASE, TYPICAL_HOME_ADVANTAGE, 0.0]])
     result = minimize(
         negative_log_posterior, start, jac=True, method="L-BFGS-B",
         bounds=[(None, None)] * (2 * n + 2) + [(-RHO_LIMIT, RHO_LIMIT)],
         args=(matches["home"].map(number).to_numpy(dtype=int),
               matches["away"].map(number).to_numpy(dtype=int),
-              matches["home_goals"].to_numpy(dtype=float),
-              matches["away_goals"].to_numpy(dtype=float),
-              decay_weights(matches["date"], as_of, half_life),
-              prior_mean, prior_strength),
+              x, y, weights, prior_mean, prior_strength,
+              (1 - shot_weight) * x + shot_weight * shot_x,
+              (1 - shot_weight) * y + shot_weight * shot_y),
     )
     if not np.all(np.isfinite(result.x)):
         raise RuntimeError(f"the model fit failed: {result.message}")

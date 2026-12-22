@@ -17,13 +17,16 @@ COLUMNS = {
     # Average bookmaker odds just before kickoff ("closing" odds)
     "AvgCH": "odds_h", "AvgCD": "odds_d", "AvgCA": "odds_a",
 }
+# Shots (S) and shots on target (ST). Blank if a file doesn't have them.
+SHOT_COLUMNS = {"HS": "home_shots", "AS": "away_shots", "HST": "home_on_target", "AST": "away_on_target"}
 
 
 def load_matches(league="E0", seasons=SEASONS):
     frames = []
     for season in seasons:
         df = pd.read_csv(URL.format(season=season, league=league), encoding="utf-8-sig")
-        df = df[list(COLUMNS)].rename(columns=COLUMNS)
+        shots = df.reindex(columns=list(SHOT_COLUMNS)).apply(pd.to_numeric, errors="coerce")
+        df = df[list(COLUMNS)].join(shots).rename(columns={**COLUMNS, **SHOT_COLUMNS})
         df["season"] = season
         frames.append(df)
     matches = pd.concat(frames, ignore_index=True)
