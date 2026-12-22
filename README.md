@@ -65,7 +65,8 @@ The code is in `footy/model.py`.
 
 ## How the backtest avoids using the future
 
-The code is in `footy/backtest.py`. For each match date since August 2024, it
+The code is in `footy/backtest.py`. It is a walk-forward backtest: it moves through
+time the way a real forecaster would. For each match date since August 2024, it
 refits the model on results from before that date, predicts that day's matches,
 then moves on. Matches on the same day never inform each other.
 

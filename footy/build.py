@@ -123,13 +123,20 @@ def parse_date(text):
     return pd.Timestamp(datetime.strptime(text, "%Y-%m-%d"))
 
 
+def parse_days(text):
+    days = int(text)
+    if days < 0:
+        raise argparse.ArgumentTypeError("must be 0 or more")
+    return days
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Build the football predictions file.")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--today", type=parse_date, metavar="YYYY-MM-DD",
                         default=pd.Timestamp(datetime.now(timezone.utc).date()),
                         help="use only results before this date (default: today, UTC)")
-    parser.add_argument("--days", type=int, default=14, help="how many days of fixtures to list")
+    parser.add_argument("--days", type=parse_days, default=14, help="how many days of fixtures to list")
     args = parser.parse_args(argv)
 
     try:

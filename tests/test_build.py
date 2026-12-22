@@ -146,3 +146,10 @@ def check_clean_failure(folder, capfd):
 def test_command_line_help_runs():
     done = subprocess.run([sys.executable, "-m", "footy.build", "--help"], cwd=ROOT, capture_output=True)
     assert done.returncode == 0
+
+
+def test_negative_days_is_rejected(capsys):
+    with pytest.raises(SystemExit) as error:
+        build.main(["--days", "-1"])
+    assert error.value.code != 0
+    assert "must be 0 or more" in capsys.readouterr().err
