@@ -148,7 +148,7 @@ function renderFixturesSection(league) {
   const note = el(
     "p",
     "section-note",
-    "Kickoff times are local to the venue. The likeliest exact score can differ from the likeliest match result."
+    "Kickoff times are local to the venue. Dates without a kickoff time are provisional and may change. The likeliest exact score can differ from the likeliest match result."
   );
   section.append(note);
 

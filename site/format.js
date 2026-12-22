@@ -77,7 +77,7 @@ export function groupByDate(fixtures) {
 
 /**
  * Compare two Brier scores as displayed to three decimal places.
- * Lower Brier score means better calibrated probability forecasts.
+ * A lower Brier score means more accurate probabilities.
  */
 export function compareBrier(modelBrier, otherBrier) {
   const modelRounded = Number(modelBrier.toFixed(3));
