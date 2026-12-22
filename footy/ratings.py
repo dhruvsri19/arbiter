@@ -7,14 +7,19 @@ to stay true. So every measure is tested on past seasons: do teams that were
 high in the first half of a season stay high in the second half? Measures that
 fail may describe what happened, but may not drive a plan.
 """
+import json
+import os
 import statistics
 from collections import defaultdict
 from typing import Callable, NamedTuple
+from urllib.request import Request, urlopen
+from zlib import crc32
 
 import pandas as pd
 
 import data
-from footy.europe import MAIN_LEAGUES
+from check_api_football import find_key
+from footy.europe import CL, CL_URL, CL_YEARS, MAIN_LEAGUES, TEAM_NAMES
 
 # football-data.co.uk columns, home then away. Each becomes <name>_for and
 # <name>_against, seen from one team. "fouls_for" is fouls that team committed.
@@ -22,7 +27,7 @@ STATISTICS = {"goals": ("FTHG", "FTAG"), "half": ("HTHG", "HTAG"), "xg": ("HxG",
               "target": ("HST", "AST"), "corners": ("HC", "AC"), "fouls": ("HF", "AF"), "reds": ("HR", "AR")}
 LEAGUE_NAMES = {**data.LEAGUES, "I1": "Serie A", "D1": "Bundesliga", "F1": "Ligue 1", "N1": "Eredivisie",
                 "P1": "Primeira Liga", "B1": "Belgian Pro League", "T1": "Super Lig", "G1": "Greek Super League",
-                "SC0": "Scottish Premiership"}
+                "SC0": "Scottish Premiership", CL: "Champions League"}
 PAST_SEASONS = data.SEASONS[:-1]
 MIN_MATCHES = 5    # with a statistic, before a team is rated on it
 MIN_TEAMS = 10     # rated, before a rank means anything
@@ -55,6 +60,32 @@ def team_rows(frame):
                 row[f"{name}_for"], row[f"{name}_against"] = value[ours], value[theirs]
             rows.append(row)
     return rows
+
+
+def load_champions_league():
+    """This season's Champions League results, as rows like the ones above.
+
+    One request to football-data.org. The free plan gives goals and half-time
+    goals only, so every other statistic stays None.
+    """
+    key = find_key("FOOTBALL_DATA_KEY")
+    if not key or os.environ.get("FOOTY_RESULTS_URL"):  # no key, or working offline
+        raise ValueError("no football-data.org key")
+    with urlopen(Request(CL_URL.format(year=CL_YEARS[-1]), headers={"X-Auth-Token": key}), timeout=30) as response:
+        return champions_league_rows(json.load(response)["matches"])
+
+
+def champions_league_rows(matches):
+    table = []
+    for match in matches:
+        full, half = match["score"].get("regularTime") or match["score"]["fullTime"], match["score"].get("halfTime") or {}
+        if match["status"] != "FINISHED" or full["home"] is None or full["away"] is None:
+            continue
+        home, away = (match[side]["name"] for side in ("homeTeam", "awayTeam"))
+        day = pd.Timestamp(match["utcDate"]).tz_convert("Europe/Paris")
+        table.append({"Date": f"{day:%d/%m/%Y}", "HomeTeam": TEAM_NAMES.get(home, home), "AwayTeam": TEAM_NAMES.get(away, away),
+                      "FTHG": full["home"], "FTAG": full["away"], "HTHG": half.get("home"), "HTAG": half.get("away")})
+    return team_rows(pd.DataFrame(table)) if table else []
 
 
 def by_team(rows):
@@ -157,6 +188,65 @@ def rate_league(rows):
             ratings[team][key] = {"value": value, "rank": better + 1, "of": len(shown), "below": worse,
                                   "average": round(average, 3)}
     return ratings
+
+
+# ---------------------------------------------------------------- Ranks in words
+
+def quality(rating):
+    """1 for the best in the league, 0 for the worst, so leagues of any size compare."""
+    return 1 - (rating["rank"] - 1) / (rating["of"] - 1)
+
+
+def level(rating):
+    third = rating["of"] / 3
+    return "strong" if rating["rank"] <= third else "weak" if rating["rank"] > 2 * third else "middling"
+
+
+def in_league(name):
+    return name if name in ("La Liga", "Serie A", "Ligue 1") else f"the {name}"
+
+
+PLACES = ["the best", "second best", "third best", "fourth best", "fifth best", "sixth best"]
+LAST_PLACES = ["the worst", "second worst", "third worst"]
+
+
+def standing(rating, league):
+    """A rank in words, such as "second worst in La Liga"."""
+    where = in_league(league)
+    if rating["below"] < len(LAST_PLACES):  # counted from the bottom, so ties are described fairly
+        return f"{LAST_PLACES[rating['below']]} in {where}"
+    if level(rating) == "strong":
+        rank = rating["rank"]
+        return f"{PLACES[rank - 1] if rank <= len(PLACES) else f'{ordinal(rank)} best'} in {where}"
+    if level(rating) == "weak":
+        return f"{ordinal(rating['rank'])} of {rating['of']} in {where}"
+    return f"mid-table in {where}"
+
+
+def name_league_once(text, *leagues):
+    """"best in La Liga ... worst in La Liga" reads better without the second one."""
+    for league in set(leagues):
+        first, found, rest = text.partition(f" in {in_league(league)}")
+        text = first + found + rest.replace(f" in {in_league(league)}", "")
+    return text
+
+
+def ordinal(number):
+    ending = "th" if 10 <= number % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
+    return f"{number}{ending}"
+
+
+def show(team, phrase, rating, mixed_leagues):
+    digits = 1 if rating["value"] >= 3 else 2
+    amount = phrase.format(f"{rating['value']:.{digits}f}")
+    where = f" in {in_league(team['competition'])}" if mixed_leagues else ""
+    return (f"{team['name']} {amount} per match ({ordinal(rating['rank'])} of {rating['of']}{where}, "
+            f"league average {rating['average']:.{digits}f})")
+
+
+def pick(options, *seed):
+    """The same wording every day for the same match, but not for every match."""
+    return options[crc32("|".join(seed).encode()) % len(options)]
 
 
 # ---------------------------------------------------------------- Repeatability
