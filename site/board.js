@@ -98,9 +98,9 @@ export function situationsFor(names, tactics) {
 }
 
 function renderDot(player, side, name) {
-  const unsure = player.starts * 2 < player.of;
+  const unsure = player.doubt || player.starts * 2 < player.of;
   const node = el("li", `player player--${side}${unsure ? " player--unsure" : ""}`, el("span", "dot"), el("span", "player-name", name),
-    el("span", "visually-hidden", `, started ${player.starts} of ${player.of}`));
+    el("span", "visually-hidden", `, started ${player.starts} of ${player.of}${player.doubt ? ", an injury doubt" : ""}`));
   return node;
 }
 

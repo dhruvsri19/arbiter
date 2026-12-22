@@ -115,7 +115,8 @@ const NEWS = { out: "Out", doubt: "Doubt", back: "Back" };
 /** Injuries, bans and returns, with the match the list was made for. */
 function renderNews(team) {
   if (!team.news?.length) {
-    return null;
+    return el("div", "tip", el("h4", null, "Team news"), el("p", null, team.news_as_of
+      ? `Nobody was listed as injured or suspended for the match on ${formatShortDate(team.news_as_of)}.` : "No injury list for this team yet, so someone here may be unavailable."));
   }
   return el("div", "tip", el("h4", null, "Team news"),
     el("ul", "news", ...team.news.map((item) => el("li", null, el("span", `tag tag--${item.status}`, NEWS[item.status] ?? item.status), el("span", null, item.text)))),
@@ -142,7 +143,7 @@ function renderLineupNotes(team) {
 }
 
 function renderLineups(names, teams) {
-  return section("lineups", "Who should play", "Our pick from recent line-ups and the latest injury list we have. On the board, a hollow dot marks a player who started fewer than half of them.",
+  return section("lineups", "Who should play", "Our pick from recent line-ups and the latest injury list we have. On the board, a hollow dot marks a doubt: someone who is carrying an injury or started fewer than half of them.",
     bothTeams(names, (i) => renderLineupNotes(teams[i])));
 }
 
