@@ -217,8 +217,8 @@ def likeliest_score(grid):
     """
     rows, cols = np.indices(grid.shape)
     masks = (rows > cols, rows == cols, rows < cols)
-    # Adding decimals leaves errors around 1e-17, so round before calling a tie.
-    mask = masks[int(np.argmax(outcome_probabilities(grid).round(12)))]
+    # Four decimals is what we publish, so the score agrees with the shown chances.
+    mask = masks[int(np.argmax(outcome_probabilities(grid).round(4)))]
     x, y = np.unravel_index(np.argmax(np.where(mask, grid, -1.0)), grid.shape)
     return int(x), int(y), float(grid[x, y])
 
