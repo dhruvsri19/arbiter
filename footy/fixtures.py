@@ -1,13 +1,21 @@
-"""Loads upcoming fixtures from openfootball JSON feeds."""
+"""Loads upcoming fixtures.
+
+With a football-data.org key (FOOTBALL_DATA_KEY) they come from there: its dates
+and kickoff times are kept up to date. Without one, or if it fails, they come
+from openfootball, whose dates can be provisional.
+"""
 import json
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import pandas as pd
+
+from check_api_football import find_key
 
 DEFAULT_URL = (
     "https://raw.githubusercontent.com/openfootball/football.json/master/"
@@ -20,7 +28,11 @@ LEAGUE_FILES = {
     "SP1": "es.1",
 }
 
-# Maps openfootball club names to the football-data.co.uk names used in data.py.
+API_URL = "https://api.football-data.org/v4/competitions/{code}/matches?season={year}"
+# league -> (football-data.org code, time zone of its grounds)
+API_LEAGUES = {"E0": ("PL", "Europe/London"), "SP1": ("PD", "Europe/Madrid")}
+
+# Maps openfootball and football-data.org club names (they are the same) to the football-data.co.uk names used in data.py.
 TEAM_NAMES = {
     # Premier League (E0)
     "AFC Bournemouth": "Bournemouth",
@@ -122,11 +134,46 @@ def _clean_time(raw_time: object) -> Optional[str]:
     return f"{hour:02d}:{minute:02d}"
 
 
+def _rows_from_api(league: str, season: str, key: str) -> list[dict]:
+    """Unplayed fixtures from football-data.org, in the ground's local time."""
+    code, zone = API_LEAGUES[league]
+    request = Request(API_URL.format(code=code, year=f"20{season[:2]}"), headers={"X-Auth-Token": key})
+    with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        matches = json.load(response)["matches"]
+    if not matches:
+        raise ValueError("no matches listed")
+    rows = []
+    for match in matches:
+        # TIMED has a kickoff time, SCHEDULED only a day. Others are played,
+        # under way, or postponed without a new date.
+        if match["status"] not in ("TIMED", "SCHEDULED"):
+            continue
+        kickoff = pd.Timestamp(match["utcDate"]).tz_convert(zone).tz_localize(None)
+        rows.append({
+            "date": kickoff.normalize(),
+            "time": f"{kickoff:%H:%M}" if match["status"] == "TIMED" else None,
+            "home": _map_team(match["homeTeam"]["name"]),
+            "away": _map_team(match["awayTeam"]["name"]),
+        })
+    return rows
+
+
 def load_fixtures(league: str, season: str = "2627") -> pd.DataFrame:
     """Load unplayed fixtures for a league and season as a sorted DataFrame."""
     if league not in LEAGUE_FILES:
         raise ValueError(f"Unknown league {league!r}; expected one of {list(LEAGUE_FILES)}")
 
+    key = None if os.environ.get("FOOTY_FIXTURES_URL") else find_key("FOOTBALL_DATA_KEY")
+    if key:
+        try:
+            return _as_frame(_rows_from_api(league, season, key))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            print(f"warning: football-data.org fixtures failed for {league} "
+                  f"({type(error).__name__}: {error}); using openfootball", file=sys.stderr)
+    return _as_frame(_rows_from_openfootball(league, season))
+
+
+def _rows_from_openfootball(league: str, season: str) -> list[dict]:
     # Read env var at call time so tests and scripts can override it dynamically.
     template = os.environ.get("FOOTY_FIXTURES_URL") or DEFAULT_URL
     source = template.format(
@@ -150,6 +197,10 @@ def load_fixtures(league: str, season: str = "2627") -> pd.DataFrame:
             "away": _map_team(match["team2"]),
         })
 
+    return rows
+
+
+def _as_frame(rows: list[dict]) -> pd.DataFrame:
     if not rows:
         return pd.DataFrame({
             "date": pd.Series(dtype="datetime64[ns]"),

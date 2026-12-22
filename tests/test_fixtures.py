@@ -281,3 +281,43 @@ def test_time_cleaning_and_sorting(tmp_path, monkeypatch):
     ]
     assert df["time"].iloc[3] is None
     assert df["time"].iloc[4] is None
+
+
+def _api_match(status, when, home="FC Barcelona", away="Real Madrid CF"):
+    return {"status": status, "utcDate": when, "homeTeam": {"name": home}, "awayTeam": {"name": away}}
+
+
+def _use_api(monkeypatch, answer):
+    import io
+    import json
+
+    from footy import fixtures
+
+    def fake_urlopen(request, timeout):
+        if isinstance(answer, Exception):
+            raise answer
+        return io.BytesIO(json.dumps({"matches": answer}).encode())
+
+    monkeypatch.delenv("FOOTY_FIXTURES_URL", raising=False)
+    monkeypatch.setattr(fixtures, "find_key", lambda name: "test")
+    monkeypatch.setattr(fixtures, "urlopen", fake_urlopen)
+    monkeypatch.setattr(fixtures, "_rows_from_openfootball", lambda league, season: [
+        {"date": pd.Timestamp("2027-01-03"), "time": None, "home": "Barcelona", "away": "Real Madrid"}])
+    return fixtures
+
+
+def test_api_times_are_local_and_only_unplayed_matches_count(monkeypatch):
+    fixtures = _use_api(monkeypatch, [
+        _api_match("TIMED", "2027-05-02T22:30:00Z"),  # already 3 May in Madrid
+        _api_match("SCHEDULED", "2027-04-04T00:00:00Z"),
+        _api_match("FINISHED", "2026-10-25T15:00:00Z"),
+        _api_match("POSTPONED", "2027-01-05T20:00:00Z")])
+    frame = fixtures.load_fixtures("SP1")
+    assert list(frame["date"].dt.strftime("%Y-%m-%d")) == ["2027-04-04", "2027-05-03"]
+    assert list(frame["time"]) == [None, "00:30"]
+
+
+def test_openfootball_is_used_when_the_api_fails(monkeypatch, capsys):
+    fixtures = _use_api(monkeypatch, OSError("offline"))
+    assert list(fixtures.load_fixtures("SP1")["home"]) == ["Barcelona"]
+    assert "using openfootball" in capsys.readouterr().err

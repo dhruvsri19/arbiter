@@ -176,6 +176,13 @@ great deal of betting money. Don't use this model to bet.
 - Method: M. Dixon and S. Coles, "Modelling Association Football Scores and
   Inefficiencies in the Football Betting Market", *Applied Statistics*, 1997.
 
+## Fixture dates
+
+With a free [football-data.org](https://www.football-data.org/) key, saved as
+`FOOTBALL_DATA_KEY` in `~/.config/matchday/env` and as a repository secret,
+fixtures get up-to-date days and kickoff times. Without it, or if it fails, they
+come from openfootball, where some days are provisional.
+
 ## Previews of upcoming matches
 
 ```

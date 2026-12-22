@@ -32,6 +32,8 @@ jobs:
         run: python -m pytest
 
       - name: Build predictions
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
         run: python -m footy.build --record
 
       - name: Commit ledger if changed
