@@ -285,7 +285,7 @@ def problem_rules(league):
         (led_at_half_time, lambda row: result(row) != "W", "Half-time leads slip",
          "They led at half-time in {of} of the last {matches} matches and failed to win {count} of those.",
          lambda row: row["goals_for"] - row["goals_against"], "{half_for:.0f}-{half_against:.0f} became {goals_for:.0f}-{goals_against:.0f} {place} {opponent}"),
-        (every("half_against"), lambda row: row["goals_against"] - row["half_against"] >= 2, "Second halves get away from them",
+        (every("half_for", "half_against"), lambda row: row["goals_against"] - row["half_against"] >= 2, "Second halves get away from them",
          "They have conceded at least twice after the break in {count} of the last {of} matches.",
          lambda row: row["half_against"] - row["goals_against"], "from {half_for:.0f}-{half_against:.0f} at the break to {goals_for:.0f}-{goals_against:.0f} {place} {opponent}"),
         (every("shots_for", "xg_for"), lambda row: row["shots_for"] >= league["shots"] and row["xg_for"] < league["xg"],
@@ -383,7 +383,7 @@ def beaten_by(rows, spreads, opponent, opponent_ratings):
         evidence = f"Opponents averaged {when_not:.1f} {unit} in those matches, {when_won:.1f} in the wins"
         rating = opponent_ratings.get(f"{name}_for")
         if rating:
-            text += f" {opponent} average {rating['value']:.1f} {unit} a match; the average in their league is {rating['average']:.1f}."
+            text += f" {opponent} average {rating['exact']:.1f} {unit} a match; the average in their league is {rating['average']:.1f}."
     elif own and own[0] <= -MIN_CONTRAST:
         text = (f"Opponents did much the same in the {len(other)} matches they failed to win as in the {len(won)} they won. "
                 "What changed was their own attack.")

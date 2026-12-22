@@ -26,7 +26,7 @@ def side(win=0.37, expected=1.4, against=1.4, xg_for="middling", xg_against="mid
     """A team with the given levels. rank 10 of 20 is average."""
     ranks = {"strong": 2, "middling": 10, "weak": 19}
     levels = {"xg_for": xg_for, "xg_against": xg_against, **others}
-    table = {key: {"value": 1.5, "rank": ranks[word], "of": 20, "below": 20 - ranks[word], "average": 1.4} for key, word in levels.items()}
+    table = {key: {"value": 1.5, "exact": 1.5, "rank": ranks[word], "of": 20, "below": 20 - ranks[word], "average": 1.4} for key, word in levels.items()}
     team = {"name": name, "ratings": table, "competition": "La Liga", "history": "La Liga", "rows": [], "averages": {"xg": 1.4, "shots": 13}}
     return approach.Side(team, win, expected, against)
 

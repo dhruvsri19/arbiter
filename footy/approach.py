@@ -83,7 +83,7 @@ class Side:
         if key == self.defence_key and self.defence != level(self.ratings[key]):
             return f"The forecast has {self.name} conceding {self.expected_against:.1f} goals"
         rating = self.ratings[key]
-        amount = f"{rating['value']:.1f}"
+        amount = f"{rating['exact']:.1f}"
         return f"{self.name} {FACTS[key].format(amount)} a match, {standing(rating, self.league)}"
 
     def show(self, key, mixed):
@@ -127,6 +127,8 @@ def stronger_late(us, them):
 
 
 def corner_chance(us, them):
+    if not {"corners_for", "corners_against"} <= set(us.ratings) & set(them.ratings):
+        return False  # a league may lack corners even when the opponent's has them
     return (us.is_("corners_for", "strong") and not them.is_("corners_against", "strong")
             or them.is_("corners_against", "weak") and not us.is_("corners_for", "weak"))
 
@@ -763,15 +765,24 @@ def fit_boards(cards):
                 board["forward"] = min(board["forward"], max(3, beyond_halfway))
 
 
-def make_tactics(home, away, forecast):
-    """{"home": card, "away": card}. home and away are teams as gameplan.py builds them."""
+def make_sides(home, away, forecast):
+    """Both teams with their part of the forecast. home and away are teams as gameplan.py builds them."""
     goals = forecast["expected_goals"]
-    sides = {"home": Side(home, forecast["probs"]["home"], goals["home"], goals["away"]),
-             "away": Side(away, forecast["probs"]["away"], goals["away"], goals["home"])}
-    mixed = home["competition"] != away["competition"]
+    return {"home": Side(home, forecast["probs"]["home"], goals["home"], goals["away"]),
+            "away": Side(away, forecast["probs"]["away"], goals["away"], goals["home"])}
+
+
+def make_tactics(sides, forecast):
+    """{"home": card, "away": card}, from make_sides."""
+    mixed = sides["home"].league != sides["away"].league
     cards = {side: tactics_card(sides[side], sides[other], forecast["probs"], mixed) for side, other in (("home", "away"), ("away", "home"))}
     fit_boards(cards)
     return cards
+
+
+def one_sentence(text):
+    """Two facts joined into one sentence need only one capital letter."""
+    return text.replace(", and The ", ", and the ").replace(", but The ", ", but the ")
 
 
 def tactics_card(us, them, probs, mixed):
@@ -787,7 +798,7 @@ def tactics_card(us, them, probs, mixed):
         measured = isinstance(support, list)
         found.append({
             "phase": phase, "do": us.choose(ways, them, phase),
-            "because": f"{name_league_once(because, us.league, them.league)}.",
+            "because": f"{one_sentence(name_league_once(because, us.league, them.league))}.",
             "evidence": "; ".join(side.show(key, mixed) for side, key in support) if measured else support,
             "kind": "measured" if measured else "judgement", "measures": [key for _, key in support] if measured else [],
             "board": draw_board(phase, shape, us, them)})
