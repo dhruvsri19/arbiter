@@ -53,3 +53,8 @@ test("the last-ten chart opens on the latest match that was not won", () => {
   assert.equal(firstToShow([{ result: "W" }, { result: "D" }, { result: "L" }]), 1);
   assert.equal(firstToShow([{ result: "W" }]), 0);
 });
+
+test("an all-out plan takes the full-backs forward and leaves the centre-backs", () => {
+  const places = [...placesFor(eleven, { line: 40, length: 40, width: 80, forward: 6 }).values()];
+  assert.deepEqual([places[1].along > 40, places[2].along, places[3].along, places[4].along > 40], [true, 40, 40, true]);
+});

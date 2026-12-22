@@ -8,6 +8,7 @@ const SIDES = ["home", "away"];
 // The pitch is 100 long and 100 wide in these units, but 105 by 68 metres.
 const LENGTH = 105;
 const WIDTH = 68;
+const ALL_OUT = 6; // players beyond halfway at which only the centre-backs stay
 const APART = 7.4; // metres to keep between two dots, so none hides another
 
 /** Players by line, goalkeeper first, each line from the team's left to its right. */
@@ -38,12 +39,15 @@ export function placesFor(players, board) {
   const width = board ? board.width : 78;
   const places = new Map(keeper.map((p) => [p, { along: board ? Math.max(4, back * 0.25) : 5, across: 50 }]));
   outfield.forEach((line, i) => {
-    const along = back + (depth * i) / Math.max(outfield.length - 1, 1);
+    const gap = depth / Math.max(outfield.length - 1, 1);
+    // Committing this many players forward takes the full-backs with them.
+    const pushOn = i === 0 && line.length >= 4 && board?.forward >= ALL_OUT ? gap * 0.8 : 0;
     line.forEach((player, j) => {
       // A line of two or three stays nearer the middle than a line of four or five.
       const spread = width * Math.min(1, 0.36 + line.length * 0.16);
       const across = line.length === 1 ? 50 : 50 - spread / 2 + (spread * j) / (line.length - 1);
-      places.set(player, { along, across });
+      const wide = j === 0 || j === line.length - 1;
+      places.set(player, { along: back + gap * i + (wide ? pushOn : 0), across });
     });
   });
   return places;

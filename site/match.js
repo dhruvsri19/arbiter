@@ -147,7 +147,8 @@ function renderProblems(plan) {
 function renderPast(fixture, plan) {
   const lists = plan ? plan.teams.map((team) => team.last_matches) : SIDES.map((side) => fixture.form[side]);
   return section("last-ten", "The last ten matches", "Tap a match to see what decided it.",
-    bothTeams([fixture.home, fixture.away], (i, side) => lists[i].length ? renderLastTen(fixture[side], lists[i])
+    bothTeams([fixture.home, fixture.away], (i, side) => lists[i].length
+      ? [plan?.teams[i].last_matches_label ? el("p", "which", plan.teams[i].last_matches_label) : null, ...renderLastTen(fixture[side], lists[i])]
       : el("p", "none", "No recent matches in our data.")));
 }
 

@@ -25,7 +25,7 @@ model is useless?
 
 ## 3. From data to website
 
-- [ ] Follow one match through `data.py`, `footy/fixtures.py`, `footy/build.py`, `site/data/predictions.json` and `site/app.js`.
+- [ ] Follow one match through `data.py`, `footy/fixtures.py`, `footy/build.py`, `site/data/predictions.json`, `site/home.js` and `site/match.js`.
 - [ ] Read `footy/ledger.py`: what stops a saved prediction being changed?
 - [ ] Change one sentence on the site yourself and commit it.
 
