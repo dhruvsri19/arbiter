@@ -7,30 +7,141 @@
       "trained_through": "2026-12-21",
       "fixtures": [
         {
-          "date": "2026-12-26", "time": "12:30",
-          "home": "Aston Villa", "away": "Leeds",
-          "probs": {"home": 0.5312, "draw": 0.2454, "away": 0.2234},
-          "expected_goals": {"home": 1.71, "away": 1.04},
-          "likely_score": {"home": 1, "away": 1, "prob": 0.1213}
+          "date": "2026-12-26",
+          "time": "12:30",
+          "home": "Aston Villa",
+          "away": "Leeds",
+          "probs": {
+            "home": 0.5312,
+            "draw": 0.2454,
+            "away": 0.2234
+          },
+          "expected_goals": {
+            "home": 1.71,
+            "away": 1.04
+          },
+          "likely_score": {
+            "home": 1,
+            "away": 1,
+            "prob": 0.1213
+          },
+          "form": {
+            "home": [
+              {
+                "date": "2026-12-19",
+                "opponent": "Everton",
+                "venue": "H",
+                "goals_for": 2,
+                "goals_against": 1,
+                "result": "W"
+              }
+            ],
+            "away": [
+              {
+                "date": "2026-12-20",
+                "opponent": "Hull",
+                "venue": "A",
+                "goals_for": 0,
+                "goals_against": 0,
+                "result": "D"
+              }
+            ]
+          },
+          "head_to_head": [
+            {
+              "date": "2026-02-21",
+              "home": "Aston Villa",
+              "away": "Leeds",
+              "home_goals": 1,
+              "away_goals": 1
+            }
+          ]
         },
         {
-          "date": "2026-12-27", "time": null,
-          "home": "Nott'm Forest", "away": "Man City",
-          "probs": {"home": 0.2101, "draw": 0.2399, "away": 0.55},
-          "expected_goals": {"home": 0.98, "away": 1.74},
-          "likely_score": {"home": 0, "away": 1, "prob": 0.1147}
+          "date": "2026-12-27",
+          "time": null,
+          "home": "Nott'm Forest",
+          "away": "Man City",
+          "probs": {
+            "home": 0.2101,
+            "draw": 0.2399,
+            "away": 0.55
+          },
+          "expected_goals": {
+            "home": 0.98,
+            "away": 1.74
+          },
+          "likely_score": {
+            "home": 0,
+            "away": 1,
+            "prob": 0.1147
+          },
+          "form": {
+            "home": [],
+            "away": []
+          },
+          "head_to_head": []
         }
       ],
       "backtest": {
-        "matches": 920, "from": "2024-08-16", "to": "2026-12-21",
-        "model": {"accuracy": 0.51, "brier": 0.6, "log_loss": 1.0},
-        "bookmaker": {"accuracy": 0.54, "brier": 0.58, "log_loss": 0.97},
-        "baseline": {"accuracy": 0.42, "brier": 0.65, "log_loss": 1.07}
+        "matches": 920,
+        "from": "2024-08-16",
+        "to": "2026-12-21",
+        "model": {
+          "accuracy": 0.51,
+          "brier": 0.6,
+          "log_loss": 1.0
+        },
+        "bookmaker": {
+          "accuracy": 0.54,
+          "brier": 0.58,
+          "log_loss": 0.97
+        },
+        "baseline": {
+          "accuracy": 0.42,
+          "brier": 0.65,
+          "log_loss": 1.07
+        }
+      },
+      "track_record": {
+        "recorded": 12,
+        "scored": 10,
+        "since": "2026-12-24",
+        "model": {
+          "accuracy": 0.5,
+          "brier": 0.6,
+          "log_loss": 1.0
+        },
+        "recent": [
+          {
+            "date": "2026-12-26",
+            "home": "Aston Villa",
+            "away": "Leeds",
+            "probs": {
+              "home": 0.44,
+              "draw": 0.27,
+              "away": 0.29
+            },
+            "home_goals": 2,
+            "away_goals": 0,
+            "result": "H"
+          }
+        ]
       }
     },
     {
-      "code": "SP1", "name": "La Liga", "trained_through": "2026-12-21",
-      "fixtures": [], "backtest": null
+      "code": "SP1",
+      "name": "La Liga",
+      "trained_through": "2026-12-21",
+      "fixtures": [],
+      "backtest": null,
+      "track_record": {
+        "recorded": 0,
+        "scored": 0,
+        "since": null,
+        "model": null,
+        "recent": []
+      }
     }
   ]
 }
