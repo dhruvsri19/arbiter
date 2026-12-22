@@ -23,6 +23,7 @@ from footy.model import (adjust_for_form, at_neutral_ground, expected_goals, fit
                          form_history, likeliest_score, outcome_probabilities, score_grid, top_scores)
 
 ROOT = Path(__file__).resolve().parent.parent
+SCORE_MAP_SIZE = 6
 DEFAULT_OUT = ROOT / "site" / "data" / "predictions.json"
 DEFAULT_LEDGER = ROOT / "ledger" / "predictions.csv"
 CURRENT_SEASON = data.SEASONS[-1]
@@ -86,6 +87,8 @@ def predict_fixture(model, fixture, history, as_of):
         "expected_goals": {"home": round(home_goals, 2), "away": round(away_goals, 2)},
         "likely_score": {"home": x, "away": y, "prob": round(prob, 4)},
         "top_scores": [{"home": x, "away": y, "prob": round(prob, 4)} for x, y, prob in top_scores(grid)],
+        # The chance of every score up to 5-5: score_map[home goals][away goals].
+        "score_map": [[round(float(p), 4) for p in row[:SCORE_MAP_SIZE]] for row in grid[:SCORE_MAP_SIZE]],
         "form_effect": {side: {name: round(value, 2) for name, value in numbers.items()}
                         for side, numbers in form_effect.items()},
     }

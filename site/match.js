@@ -1,8 +1,9 @@
+import { renderBoard } from "./board.js";
+import { renderLastTen, renderScoreMap } from "./charts.js";
 import { crest, dressIn, el, loadData, renderFlag, renderFooter, renderProblem } from "./dom.js";
 import { formatDate, formatShortDate, kickoffInIndia, matchId, ordinal } from "./format.js";
 
 const app = document.getElementById("app");
-const RESULTS = { W: "Won", D: "Drew", L: "Lost" };
 const SIDES = ["home", "away"];
 
 const number = (value, digits = 1) => Number(value).toFixed(digits);
@@ -30,6 +31,28 @@ const evidence = (text) => (text ? el("p", "evidence", text) : null);
 
 // ---------------------------------------------------------------- Top of the page
 
+/** Share the page, or copy its address where sharing is not built in. */
+function renderShare(title) {
+  const button = el("button", "share", "Share this match");
+  button.type = "button";
+  button.addEventListener("click", async () => {
+    const url = location.href.split("#")[0];
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        button.textContent = "Link copied";
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") { // closing the share sheet is not a failure
+        button.textContent = "Copy the address above";
+      }
+    }
+  });
+  return button;
+}
+
 function renderTop(league, fixture, plan) {
   const { home, away, prob } = fixture.likely_score;
   const kickoff = kickoffInIndia(league.code, fixture.date, fixture.time);
@@ -43,7 +66,8 @@ function renderTop(league, fixture, plan) {
         el("h1", "visually-hidden", `${fixture.home} v ${fixture.away}`),
         el("p", "score", el("span", "visually-hidden", "Likely score "), `${home}–${away}`),
         el("p", "score-note", `Likely score, a ${Math.round(prob * 100)}% chance.`),
-        others.length ? el("p", "score-note", `Also possible: ${others.join(", ")}.`) : null)),
+        others.length ? el("p", "score-note", `Also possible: ${others.join(", ")}.`) : null,
+        renderShare(`${fixture.home} ${home}–${away} ${fixture.away}? The game plan for both sides`))),
     plan?.headline ? el("p", "headline", plan.headline) : null);
 }
 
@@ -58,59 +82,30 @@ function renderContents(parts) {
   return nav;
 }
 
-// ---------------------------------------------------------------- What to do
+// ---------------------------------------------------------------- The board, and every instruction
 
-function renderPlan(plan) {
-  return section("tactics", "What each side should do", "The numbers are facts. Turning them into tactics is our judgement.",
-    bothTeams(plan.teams.map((team) => team.name), (i) => {
-      const { tactics, plan: reasons } = plan.teams[i];
-      const points = reasons.map((point) => el("li", null, el("h4", null, point.title), el("p", null, point.text), evidence(point.evidence)));
-      if (!tactics) {
-        return points.length ? el("ol", "points", ...points) : el("p", "none", "Nothing in the numbers stands out enough to advise on.");
-      }
-      const { approach, instructions } = tactics;
-      return [
-        el("p", "approach", approach.name),
-        el("p", null, approach.text),
-        el("dl", "orders", ...instructions.flatMap((order) => [
-          el("dt", null, order.phase),
-          el("dd", null, el("p", "order", order.do), el("p", "because", order.because)),
-        ])),
-        points.length ? el("details", "reasons", el("summary", null, "The numbers behind this"), el("ol", "points", ...points)) : null,
-      ];
-    }));
+function renderBoardSection(names, teams, plan) {
+  const tactics = SIDES.map((side, i) => plan?.teams[i].tactics ?? null);
+  return section("board", "The game plan", "Pick a moment and both teams move. The numbers behind it are facts; turning them into tactics is our judgement.",
+    renderBoard(names, teams, tactics));
+}
+
+function renderReasons(plan) {
+  return section("reasons", "Why these tactics", null, bothTeams(plan.teams.map((team) => team.name), (i) => {
+    const { tactics, plan: reasons } = plan.teams[i];
+    const extra = tactics?.instructions.filter(({ phase }) => phase === "Corners" || phase === "First half") ?? [];
+    return [
+      tactics ? el("p", "approach", tactics.approach.name) : null,
+      tactics ? el("p", null, tactics.approach.text) : null,
+      reasons.length || extra.length ? el("ol", "points",
+        ...extra.map((order) => el("li", null, el("h4", null, order.do), el("p", null, order.because), evidence(order.evidence))),
+        ...reasons.map((point) => el("li", null, el("h4", null, point.title), el("p", null, point.text), evidence(point.evidence))))
+        : el("p", "none", "Nothing in the numbers stands out enough to advise on."),
+    ];
+  }));
 }
 
 // ---------------------------------------------------------------- Who should play
-
-/** Players by line, goalkeeper first, each line from left to right. */
-function linesOf(players) {
-  const lines = new Map();
-  for (const player of players) {
-    lines.set(player.line, [...(lines.get(player.line) ?? []), player]);
-  }
-  return [...lines.keys()].sort((a, b) => a - b).map((line) => lines.get(line).sort((a, b) => a.slot - b.slot));
-}
-
-/** Surname, with an initial only when two players in the eleven share it. */
-function shortNames(players) {
-  const last = (name) => name.replace(/^(\p{L}\.\s*)+/u, "") || name;
-  const uses = players.reduce((count, p) => count.set(last(p.name), (count.get(last(p.name)) ?? 0) + 1), new Map());
-  return new Map(players.map((p) => [p, uses.get(last(p.name)) > 1 ? p.name : last(p.name)]));
-}
-
-function renderHalf(team, side) {
-  const names = shortNames(team.players);
-  const half = el("div", `half half--${side}`);
-  half.append(...linesOf(team.players).map((line) => el("ul", "line", ...line.map((player) => {
-    const unsure = player.starts * 2 < player.of;
-    const dot = el("span", "dot");
-    dot.setAttribute("aria-hidden", "true");
-    return el("li", unsure ? "player player--unsure" : "player", dot, el("span", "player-name", names.get(player)),
-      el("span", "visually-hidden", `, started ${player.starts} of ${player.of}`));
-  }))));
-  return half;
-}
 
 function renderLineupNotes(team) {
   if (!team) {
@@ -130,12 +125,9 @@ function renderLineupNotes(team) {
   ];
 }
 
-function renderLineups(fixture, teams) {
-  const names = [fixture.home, fixture.away];
-  const pitch = teams.some(Boolean) ? el("div", "pitch", ...SIDES.map((side, i) => (teams[i] ? renderHalf(teams[i], side)
-    : el("div", `half half--${side} half--empty`, el("p", null, `No ${names[i]} lineup yet`))))) : null;
-  return section("lineups", "Who should play", "Our pick from recent lineups, not team news. A hollow dot marks a player who started fewer than half of them.",
-    pitch, bothTeams(names, (i) => renderLineupNotes(teams[i])));
+function renderLineups(names, teams) {
+  return section("lineups", "Who should play", "Our pick from recent line-ups, not team news. On the board, a hollow dot marks a player who started fewer than half of them.",
+    bothTeams(names, (i) => renderLineupNotes(teams[i])));
 }
 
 // ---------------------------------------------------------------- What went wrong
@@ -152,35 +144,10 @@ function renderProblems(plan) {
     }));
 }
 
-/** One past match: what the score was, what the chances were worth, and why. */
-function renderPastMatch(match, scale) {
-  const bar = (value, kind) => {
-    const node = el("span", `xg xg--${kind}`);
-    node.style.setProperty("--size", Math.min(value / scale, 1));
-    return el("span", "xg-row", node, el("span", "xg-value", number(value)));
-  };
-  const hasXg = match.xg_for !== null && match.xg_for !== undefined && match.xg_against !== null && match.xg_against !== undefined;
-  const bars = hasXg ? el("div", "xgs", bar(match.xg_for, "for"), bar(match.xg_against, "against")) : null;
-  bars?.setAttribute("role", "img");
-  bars?.setAttribute("aria-label", `Expected goals ${number(match.xg_for)} for, ${number(match.xg_against)} against`);
-  return el("li", `past past--${match.result}`,
-    el("div", "past-score", el("strong", null, `${match.goals_for}–${match.goals_against}`), el("span", null, RESULTS[match.result])),
-    el("div", "past-text",
-      el("p", "past-title", el("strong", null, match.verdict ?? RESULTS[match.result]),
-        ` ${match.venue === "H" ? "v" : "at"} ${match.opponent}, ${formatShortDate(match.date).replace(/ \d+$/, "")}`),
-      match.why ? el("p", null, match.why) : null),
-    bars);
-}
-
-function renderLastTen(fixture, plan) {
+function renderPast(fixture, plan) {
   const lists = plan ? plan.teams.map((team) => team.last_matches) : SIDES.map((side) => fixture.form[side]);
-  const all = lists.flat().flatMap((m) => [m.xg_for ?? 0, m.xg_against ?? 0]);
-  const scale = Math.max(2, ...all);
-  return section("last-ten", "The last ten matches", plan
-    ? "The team's score comes first. Bars show what the chances were worth in expected goals: theirs in colour, the opponent's in grey."
-    : "The team's score comes first.",
-    bothTeams([fixture.home, fixture.away], (i) => lists[i].length
-      ? el("ol", "past-list", ...lists[i].map((match) => renderPastMatch(match, scale)))
+  return section("last-ten", "The last ten matches", "Tap a match to see what decided it.",
+    bothTeams([fixture.home, fixture.away], (i, side) => lists[i].length ? renderLastTen(fixture[side], lists[i])
       : el("p", "none", "No recent matches in our data.")));
 }
 
@@ -233,7 +200,7 @@ function renderWhy(fixture) {
   }
   text.push(el("p", null, "Lineups shape the advice above but not the score: we have too few of them to prove they would improve it."));
   const meetings = fixture.head_to_head ?? [];
-  return section("why", "Why this score", null, el("div", "prose", ...text),
+  return section("why", "Why this score", null, el("div", "why", el("div", "prose", ...text), renderScoreMap(fixture)),
     meetings.length ? el("div", "prose", el("h3", null, "Last meetings"), el("ul", "plain meetings", ...meetings.map((m) =>
       el("li", null, `${m.home} ${m.home_goals}–${m.away_goals} ${m.away}, ${formatShortDate(m.date)}`)))) : null);
 }
@@ -247,10 +214,11 @@ function renderMatchPage(league, fixture, plan, lineup) {
   const names = [fixture.home, fixture.away];
   const lineups = SIDES.map((side) => lineup?.teams.find((team) => team?.side === side && team.players?.length === 11) ?? null);
   const parts = [
-    plan ? renderPlan(plan) : null,
-    renderLineups(fixture, lineups),
+    renderBoardSection(names, lineups, plan),
     plan ? renderProblems(plan) : null,
-    renderLastTen(fixture, plan),
+    renderPast(fixture, plan),
+    renderLineups(names, lineups),
+    plan ? renderReasons(plan) : null,
     plan?.duels.length ? renderDuels(plan, names) : null,
     renderWhy(fixture),
   ].filter(Boolean);

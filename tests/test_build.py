@@ -66,7 +66,7 @@ def test_output_follows_the_contract(results, fixtures):
     assert league["backtest"]["to"] == league["trained_through"]
     assert league["track_record"].keys() == sample_league["track_record"].keys()
     for fixture, sample_fixture in zip(league["fixtures"], sample_league["fixtures"], strict=True):
-        assert fixture.keys() == sample_fixture.keys() | {"top_scores", "form_effect"}
+        assert fixture.keys() == sample_fixture.keys() | {"top_scores", "form_effect", "score_map"}
         assert sum(fixture["probs"].values()) == pytest.approx(1, abs=2e-4)
         assert all(round(p, 4) == p for p in fixture["probs"].values())
         assert len(fixture["top_scores"]) == 3
