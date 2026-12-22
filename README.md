@@ -19,11 +19,12 @@ Build options:
 - `--today 2026-12-22` uses only results from before that date (default: today, UTC)
 - `--days 14` sets how many days of fixtures to list
 - `--out FILE` writes somewhere else
+- `--record` saves predictions 1–3 days ahead to the ledger (off by default)
+- `--ledger PATH` sets the ledger CSV path (default: `ledger/predictions.csv`)
 
-If a source can't be read, the build prints one line, exits with an error and
-leaves the previous file as it was. To work offline, set `FOOTY_RESULTS_URL` to
-a path such as `/my/folder/{season}_{league}.csv`, and `FOOTY_FIXTURES_URL` to
-one such as `/my/folder/{season}_{file}.json`.
+If a source or existing ledger can't be read or is damaged, the build prints one line, exits with an error and leaves existing files as they were. To work offline, set `FOOTY_RESULTS_URL` to a path such as `/my/folder/{season}_{league}.csv`, and `FOOTY_FIXTURES_URL` to one such as `/my/folder/{season}_{file}.json`.
+
+See `docs/match-report.md` for an example match report, and `footy/mcp_server.py` for connecting AI assistants.
 
 Tests:
 
@@ -62,6 +63,37 @@ The code is in `footy/model.py`.
 6. **Everything shown comes from the same grid.** Home win, draw and away win are
    sums over parts of it. Expected goals are its averages, and the likeliest
    score is its largest cell.
+
+## Form and head-to-heads
+
+Each fixture in the output includes both teams' recent league matches across
+seasons and their latest head-to-head meetings (`footy/form.py`). These are for
+display only: the model does not feed them in as separate numbers, because its
+time decay already weights every past result smoothly by age.
+
+## The prediction ledger
+
+A backtest shows how the model would have done in the past, whereas the ledger
+(`footy/ledger.py`, saved to `ledger/predictions.csv`) proves what the model
+actually predicted before kickoff. When `--record` is passed, fixtures 1 to 3
+days ahead are appended to the CSV and later scored against real results in
+each league's `track_record`.
+
+The **first prediction wins**: existing rows are never edited, reordered or
+deleted, and their bytes stay untouched on disk. That guarantees forecasts were
+not tweaked closer to match day or after the result came in. Without `--record`,
+the ledger is read for scoring only and never written.
+
+## Daily GitHub workflow
+
+`.github/workflows/daily.yml` runs the tests, builds `site/data/predictions.json`
+with `--record`, commits `ledger/predictions.csv` when new predictions are
+added, and deploys `site/` to GitHub Pages every day at 06:17 UTC. To turn it on:
+
+1. Create a GitHub repository and push this project.
+2. In **Settings > Pages > Source**, choose **GitHub Actions**.
+3. Open the **Actions** tab and run the **Daily predictions** workflow once by
+   hand (`workflow_dispatch`) to publish right away.
 
 ## How the backtest avoids using the future
 

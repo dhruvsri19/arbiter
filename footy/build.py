@@ -1,6 +1,7 @@
 """Builds the website's data file: predictions and backtest for each league.
 
     python3 -m footy.build [--out FILE] [--today YYYY-MM-DD] [--days 14]
+                           [--record] [--ledger FILE]
 """
 import argparse
 import json
@@ -14,9 +15,13 @@ import pandas as pd
 
 import data
 from footy.backtest import run_backtest
+from footy.form import head_to_head, recent_form
+from footy.ledger import LedgerError, append_ledger, ledger_key, read_ledger, track_record
 from footy.model import expected_goals, fit_model, likeliest_score, outcome_probabilities, score_grid
 
-DEFAULT_OUT = Path(__file__).resolve().parent.parent / "site" / "data" / "predictions.json"
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_OUT = ROOT / "site" / "data" / "predictions.json"
+DEFAULT_LEDGER = ROOT / "ledger" / "predictions.csv"
 CURRENT_SEASON = data.SEASONS[-1]
 
 
@@ -77,31 +82,116 @@ def predict_fixture(model, fixture):
     }
 
 
-def build_league(code, matches, fixtures, today):
+def _ledger_row(code, recorded_at, prediction):
+    return {
+        "recorded_at": recorded_at,
+        "league": code,
+        "season": CURRENT_SEASON,
+        "date": prediction["date"],
+        "home": prediction["home"],
+        "away": prediction["away"],
+        "p_home": prediction["probs"]["home"],
+        "p_draw": prediction["probs"]["draw"],
+        "p_away": prediction["probs"]["away"],
+        "xg_home": prediction["expected_goals"]["home"],
+        "xg_away": prediction["expected_goals"]["away"],
+        "score_home": prediction["likely_score"]["home"],
+        "score_away": prediction["likely_score"]["away"],
+    }
+
+
+def build_league(code, matches, fixtures, today, days=14, existing_ledger=(), record=False, recorded_at=None):
     this_season = matches[matches["season"] == CURRENT_SEASON]
     # Each pairing is played once at each ground, so (home, away) identifies a
     # match. If we already have its result, the fixture list is out of date.
     played = set(zip(this_season["home"], this_season["away"]))
     model = fit_model(matches, today, CURRENT_SEASON)
-    return {
+
+    dates = fixtures["date"].dt.normalize()
+    display_fixtures = fixtures[dates < today + pd.Timedelta(days=days)]
+
+    predictions_by_match = {}
+    fixture_entries = []
+    for fixture in display_fixtures.itertuples():
+        if (fixture.home, fixture.away) in played:
+            continue
+        prediction = predict_fixture(model, fixture)
+        predictions_by_match[(prediction["date"], fixture.home, fixture.away)] = prediction
+        fixture_entries.append({
+            **prediction,
+            "form": {
+                "home": recent_form(matches, fixture.home),
+                "away": recent_form(matches, fixture.away),
+            },
+            "head_to_head": head_to_head(matches, fixture.home, fixture.away),
+        })
+
+    new_rows = []
+    if record:
+        # Record only before match day (1 to 3 days ahead), regardless of --days.
+        record_start = today + pd.Timedelta(days=1)
+        record_end = today + pd.Timedelta(days=3)
+        record_fixtures = fixtures[(dates >= record_start) & (dates <= record_end)]
+        seen_keys = {ledger_key(row) for row in existing_ledger}
+        stamp = recorded_at or f"{today:%Y-%m-%d}T00:00:00Z"
+        for fixture in record_fixtures.itertuples():
+            if (fixture.home, fixture.away) in played:
+                continue
+            key = (code, CURRENT_SEASON, fixture.home, fixture.away)
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            date_str = f"{fixture.date:%Y-%m-%d}"
+            prediction = predictions_by_match.get((date_str, fixture.home, fixture.away))
+            if prediction is None:
+                prediction = predict_fixture(model, fixture)
+            new_rows.append(_ledger_row(code, stamp, prediction))
+
+    scored_ledger = [*existing_ledger, *new_rows] if new_rows else existing_ledger
+    league_data = {
         "code": code,
         "name": data.LEAGUES[code],
         "trained_through": f"{matches['date'].max():%Y-%m-%d}",
-        "fixtures": [predict_fixture(model, f) for f in fixtures.itertuples()
-                     if (f.home, f.away) not in played],
+        "fixtures": fixture_entries,
         "backtest": run_backtest(matches),
+        "track_record": track_record(scored_ledger, matches, code),
     }
+    return league_data, new_rows
 
 
-def build(today, days):
-    # Read every source before the slow part, so a bad one fails straight away.
-    sources = {code: (read_results(code, today), read_fixtures(code, today, days))
-               for code in data.LEAGUES}
-    return {
+def _build_all(today, days, record=False, ledger_path=DEFAULT_LEDGER, recorded_at=None):
+    # Read every source and the ledger before the slow part, so bad inputs fail at once.
+    existing_ledger = read_ledger(ledger_path)
+    fixture_days = max(days, 4) if record else days
+    sources = {
+        code: (read_results(code, today), read_fixtures(code, today, fixture_days))
+        for code in data.LEAGUES
+    }
+    leagues = []
+    all_new_rows = []
+    for code, (matches, fixtures) in sources.items():
+        league_data, new_rows = build_league(
+            code,
+            matches,
+            fixtures,
+            today,
+            days=days,
+            existing_ledger=existing_ledger,
+            record=record,
+            recorded_at=recorded_at,
+        )
+        leagues.append(league_data)
+        all_new_rows.extend(new_rows)
+    payload = {
         "generated_at": f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
-        "leagues": [build_league(code, matches, fixtures, today)
-                    for code, (matches, fixtures) in sources.items()],
+        "leagues": leagues,
     }
+    return payload, all_new_rows
+
+
+def build(today, days, record=False, ledger_path=DEFAULT_LEDGER, recorded_at=None):
+    payload, _ = _build_all(today, days, record=record, ledger_path=ledger_path, recorded_at=recorded_at)
+    return payload
 
 
 def write_atomically(path, content):
@@ -133,21 +223,42 @@ def parse_days(text):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Build the football predictions file.")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
-    parser.add_argument("--today", type=parse_date, metavar="YYYY-MM-DD",
-                        default=pd.Timestamp(datetime.now(timezone.utc).date()),
+    parser.add_argument("--today", type=parse_date, metavar="YYYY-MM-DD", default=None,
                         help="use only results before this date (default: today, UTC)")
     parser.add_argument("--days", type=parse_days, default=14, help="how many days of fixtures to list")
+    parser.add_argument("--record", action="store_true",
+                        help="append upcoming (1-3 days ahead) predictions to the ledger")
+    parser.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER, metavar="PATH",
+                        help="path to the prediction ledger CSV")
     args = parser.parse_args(argv)
+
+    if args.today is None:
+        now = datetime.now(timezone.utc)
+        today = pd.Timestamp(now.date())
+        recorded_at = f"{now:%Y-%m-%dT%H:%M:%SZ}"
+    else:
+        today = args.today
+        recorded_at = f"{today:%Y-%m-%d}T00:00:00Z"
 
     try:
         with warnings.catch_warnings():
             # pandas warns about odd input files; we check the contents ourselves.
             warnings.simplefilter("ignore")
-            result = build(args.today, args.days)
+            result, new_rows = _build_all(
+                today,
+                args.days,
+                record=args.record,
+                ledger_path=args.ledger,
+                recorded_at=recorded_at,
+            )
         # allow_nan=False: NaN is not valid JSON and would break the website.
-        write_atomically(args.out, json.dumps(result, indent=2, allow_nan=False) + "\n")
-    except (SourceError, OSError) as error:
-        print(f"error: {error}", file=sys.stderr)
+        json_text = json.dumps(result, indent=2, allow_nan=False) + "\n"
+        if args.record and new_rows:
+            append_ledger(args.ledger, new_rows)
+        write_atomically(args.out, json_text)
+    except (SourceError, LedgerError, OSError) as error:
+        message = describe(error) if isinstance(error, OSError) else " ".join(str(error).split())
+        print(f"error: {message}", file=sys.stderr)
         return 1
     print(f"Wrote {args.out}")
     return 0

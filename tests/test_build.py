@@ -9,6 +9,7 @@ import pytest
 
 import data
 from footy import build
+from footy.ledger import read_ledger
 from tests.test_backtest import make_league
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,11 +64,15 @@ def test_output_follows_the_contract(results, fixtures):
     assert league["trained_through"] < TODAY
     assert league["backtest"].keys() == sample_league["backtest"].keys()
     assert league["backtest"]["to"] == league["trained_through"]
+    assert league["track_record"].keys() == sample_league["track_record"].keys()
     for fixture, sample_fixture in zip(league["fixtures"], sample_league["fixtures"], strict=True):
         assert fixture.keys() == sample_fixture.keys()
         assert sum(fixture["probs"].values()) == pytest.approx(1, abs=2e-4)
         assert all(round(p, 4) == p for p in fixture["probs"].values())
     assert league["fixtures"][1]["time"] is None
+    assert league["fixtures"][0]["form"]["home"]
+    assert league["fixtures"][0]["form"]["away"] == []
+    assert league["fixtures"][0]["head_to_head"] == []
 
 
 def test_fixture_window_order_and_played_pairings(results, fixtures):
@@ -153,3 +158,62 @@ def test_negative_days_is_rejected(capsys):
         build.main(["--days", "-1"])
     assert error.value.code != 0
     assert "must be 0 or more" in capsys.readouterr().err
+
+
+def test_no_record_never_writes_ledger(results, fixtures):
+    ledger_path = results / "ledger" / "predictions.csv"
+    code, output = run(results, "--ledger", str(ledger_path))
+    assert code == 0
+    assert not ledger_path.exists()
+    assert output["leagues"][0]["track_record"]["recorded"] == 0
+
+
+def test_record_window_edges_even_with_smaller_days_and_idempotency(results, fixtures):
+    ledger_path = results / "ledger" / "predictions.csv"
+    # Use newcomer away teams so none of these pairings were already played in 2627.
+    fixtures.rows = [
+        ("2026-09-01", "15:00", "A", "N0"),  # today: excluded from ledger
+        ("2026-09-02", "15:00", "A", "N1"),  # +1 day: recorded
+        ("2026-09-03", "15:00", "B", "N2"),  # +2 days: recorded
+        ("2026-09-04", "15:00", "C", "N3"),  # +3 days: recorded
+        ("2026-09-05", "15:00", "D", "N4"),  # +4 days: excluded from ledger
+    ]
+    code, output = run(results, "--days", "1", "--record", "--ledger", str(ledger_path))
+    assert code == 0
+    # Display obeys --days 1 (only 2026-09-01), while ledger still records +1..+3.
+    assert [f["away"] for f in output["leagues"][0]["fixtures"]] == ["N0"]
+    assert output["leagues"][0]["track_record"]["recorded"] == 3
+    assert output["leagues"][0]["track_record"]["since"] == TODAY
+
+    rows = read_ledger(ledger_path)
+    # 3 fixtures recorded per league (E0 and SP1 use the same fake fixtures)
+    assert len(rows) == 6
+    e0_aways = [r["away"] for r in rows if r["league"] == "E0"]
+    assert e0_aways == ["N1", "N2", "N3"]
+    assert all(r["recorded_at"] == f"{TODAY}T00:00:00Z" for r in rows)
+
+    first_bytes = ledger_path.read_bytes()
+    code_again, _ = run(results, "--days", "1", "--record", "--ledger", str(ledger_path))
+    assert code_again == 0
+    assert ledger_path.read_bytes() == first_bytes
+
+
+@pytest.mark.parametrize("record_flag", [False, True])
+def test_damaged_ledger_fails_cleanly_and_leaves_both_files_untouched(
+    results, fixtures, capfd, record_flag
+):
+    out = results / "predictions.json"
+    out.write_text("old-json")
+    ledger_path = results / "predictions.csv"
+    ledger_path.write_text("corrupt,csv\n1,2\n")
+
+    argv = ["--out", str(out), "--today", TODAY, "--ledger", str(ledger_path)]
+    if record_flag:
+        argv.append("--record")
+    assert build.main(argv) != 0
+
+    stderr = capfd.readouterr().err
+    assert len(stderr.splitlines()) == 1 and "Traceback" not in stderr
+    assert out.read_text() == "old-json"
+    assert ledger_path.read_text() == "corrupt,csv\n1,2\n"
+    assert not list(results.glob("*.tmp"))
