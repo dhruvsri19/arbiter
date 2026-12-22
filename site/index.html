@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Matchday Model</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <h1>Matchday Model</h1>
+      <p class="subtitle">
+        Statistical match forecasts for upcoming fixtures, estimated from past league results.
+      </p>
+      <p id="updated-at" class="meta"></p>
+    </header>
+
+    <main id="app" aria-live="polite">
+      <p id="status" class="status">Loading predictions...</p>
+    </main>
+
+    <footer class="site-footer">
+      <p>Unofficial. Not betting advice. Not affiliated with any club or league.</p>
+      <p class="credits">
+        Data sources:
+        <a href="https://www.football-data.co.uk/">football-data.co.uk</a> (results and odds) and
+        <a href="https://github.com/openfootball/football.json">openfootball</a> (fixtures).
+      </p>
+    </footer>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
