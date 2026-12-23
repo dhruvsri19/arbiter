@@ -83,13 +83,15 @@ export function spreadOut(dots) {
   return dots;
 }
 
-const SLIDES = [0, 10, -10, 20, -20, 30, -30, 40, -40, 52, -52];
+const SLIDES = [0, ...[8, 16, 24, 32, 40, 48, 56, 64].flatMap((slide) => [slide, -slide])];
 const DOT = 11; // half a dot, in pixels
+const TRIES = 30;
 
 /**
  * Where to print each name so that no two overlap: below its dot if possible,
  * else above, else slid sideways. Works on [{x, y, width}] in pixels, x and y
- * being the dot's middle, and returns [{up, slide}] in the same order.
+ * being the dot's middle, and returns [{up, slide, stuck}] in the same order,
+ * stuck being true for a name that found no free room.
  * others are dots without a name; wide and high are the size of the pitch.
  */
 export function placeLabels(labels, { below = 13, above = -28, height = 15, others = [], wide = Infinity, high = Infinity } = {}) {
@@ -104,11 +106,11 @@ export function placeLabels(labels, { below = 13, above = -28, height = 15, othe
   const outside = (box) => box.left < 0 || box.right > wide || box.top < 0 || box.bottom > high;
   const options = SLIDES.flatMap((slide) => [{ up: false, slide }, { up: true, slide }]);
 
-  /** Place the names one after another. Where the first ones go limits the rest, so the order matters. */
+  /** Place the names one after another. Returns their places and those that found no free room. */
   function attempt(order) {
     const taken = [];
     const places = [];
-    let clashes = 0;
+    const stuck = [];
     for (const i of order) {
       let best = null;
       for (const option of options) {
@@ -122,25 +124,24 @@ export function placeLabels(labels, { below = 13, above = -28, height = 15, othe
       }
       taken.push(best.box);
       places[i] = best.option;
-      clashes += best.clash;
+      if (best.clash) {
+        stuck.push(i);
+      }
     }
-    return { places, clashes };
+    return { places, stuck };
   }
 
-  const all = labels.map((_, i) => i);
-  const sorted = (value) => [...all].sort((a, b) => value(labels[a]) - value(labels[b]));
-  const orders = [all, sorted((l) => -l.width), sorted((l) => l.y), sorted((l) => -l.y), sorted((l) => l.x), sorted((l) => -l.x)];
-  let best = null;
-  for (const order of orders) {
+  // Where the first names go limits the rest. So whoever found no room goes first in the next round.
+  let order = labels.map((_, i) => i);
+  let best = attempt(order);
+  for (let round = 0; round < TRIES && best.stuck.length; round += 1) {
     const result = attempt(order);
-    if (!best || result.clashes < best.clashes) {
+    if (result.stuck.length < best.stuck.length) {
       best = result;
     }
-    if (best.clashes === 0) {
-      break;
-    }
+    order = [...result.stuck, ...order.filter((i) => !result.stuck.includes(i))];
   }
-  return best.places;
+  return best.places.map((place, i) => ({ ...place, stuck: best.stuck.includes(i) }));
 }
 
 /** The moments a match can be in, and which instruction each side then follows. */
@@ -233,8 +234,18 @@ export function renderBoard(names, teams, tactics) {
       y: upright ? (spots[i].x / LENGTH) * high : (spots[i].y / WIDTH) * high,
     }));
     points.forEach(({ dot, named }) => dot.node.classList.toggle("player--small", !named));
-    const labels = points.filter(({ named }) => named).map((point) => ({ ...point, width: point.dot.name.offsetWidth + 4 }));
-    placeLabels(labels, { others: points.filter(({ named }) => !named), wide, high }).forEach(({ up, slide }, i) => {
+    const others = points.filter(({ named }) => !named);
+    let labels = [];
+    let places = [];
+    for (const tight of [false, true]) { // smaller print only where the names do not fit otherwise
+      pitch.classList.toggle("pitch--tight", tight);
+      labels = points.filter(({ named }) => named).map((point) => ({ ...point, width: point.dot.name.offsetWidth + 4 }));
+      places = placeLabels(labels, { others, wide, high });
+      if (!places.some(({ stuck }) => stuck)) {
+        break;
+      }
+    }
+    places.forEach(({ up, slide }, i) => {
       labels[i].dot.node.classList.toggle("player--up", up);
       labels[i].dot.name.style.setProperty("--slide", `${slide}px`);
     });

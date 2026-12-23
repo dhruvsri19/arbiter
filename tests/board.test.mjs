@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { linesOf, placeLabels, placesFor, shortNames, situationsFor, spreadOut } from "../site/board.js";
-import { firstToShow } from "../site/charts.js";
+import { firstToShow, sideBySide } from "../site/charts.js";
 
 const player = (name, line, slot) => ({ name, line, slot, starts: 1, of: 1 });
 const eleven = [player("K. Keeper", 1, 1),
@@ -63,4 +63,26 @@ test("names go below, then above, then sideways, and never overlap", () => {
   const at = (x, y) => ({ x, y, width: 60 });
   assert.deepEqual(placeLabels([at(100, 100), at(130, 102), at(300, 100)]).map(({ up }) => up), [false, true, false]);
   assert.notEqual(placeLabels([at(100, 100), at(120, 100), at(140, 100)])[2].slide, 0);
+});
+
+test("names stay on the pitch, and a crowd is sorted out by starting with whoever is stuck", () => {
+  const wide = 200;
+  const crowd = [40, 90, 140, 60, 120].map((x, i) => ({ x, y: 60 + i * 9, width: 70 }));
+  const boxes = placeLabels(crowd, { wide, high: 200 }).map(({ up, slide }, i) => ({ left: crowd[i].x + slide - 35, top: crowd[i].y + (up ? -28 : 13) }));
+  boxes.forEach((a, i) => {
+    assert.ok(a.left >= 0 && a.left + 70 <= wide);
+    boxes.slice(i + 1).forEach((b) => assert.ok(Math.abs(a.left - b.left) >= 70 || Math.abs(a.top - b.top) >= 15));
+  });
+});
+
+test("side by side sets the same number of both teams next to each other", () => {
+  const value = (v) => ({ value: v, rank: 1, of: 20 });
+  const rows = sideBySide([
+    { key: "home_xg", home: value(1.3), away: value(1.4) }, // home's attack, away's defence
+    { key: "away_xg", home: value(1.1), away: value(1.8) }, // home's defence, away's attack
+    { key: "shot_share", home: value(0.56), away: value(0.59) },
+  ]);
+  assert.deepEqual(rows.map((row) => [row.name, row.home.value, row.away.value, row.fewer]), [
+    ["Chances created", 1.3, 1.8, false], ["Chances allowed", 1.1, 1.4, true], ["Share of all shots", 0.56, 0.59, false]]);
+  assert.deepEqual(sideBySide([]), []);
 });

@@ -15,6 +15,8 @@ export function firstToShow(matches) {
 
 const scoreOf = (match) => `${match.goals_for}–${match.goals_against}`;
 const against = (match) => `${match.venue === "H" ? "at home to" : "away to"} ${match.opponent}, ${shortDay(match.date)}`;
+/** Whether the sentence about a match already gives both xG numbers. */
+const tellsXg = ({ why, xg_for, xg_against }) => Boolean(why?.includes(oneDecimal(xg_for)) && why.includes(oneDecimal(xg_against)));
 const hasXg = (match) => known(match.xg_for) && known(match.xg_against);
 
 function renderStory(match) {
@@ -22,7 +24,7 @@ function renderStory(match) {
     el("p", "story-title", match.verdict ?? RESULTS[match.result]),
     el("p", "quiet", `${scoreOf(match)} ${against(match)}`),
     match.why ? el("p", null, match.why) : null,
-    hasXg(match) ? el("p", "quiet", `Chances worth ${oneDecimal(match.xg_for)} xG for, ${oneDecimal(match.xg_against)} against`) : null,
+    hasXg(match) && !tellsXg(match) ? el("p", "quiet", `Chances worth ${oneDecimal(match.xg_for)} xG for, ${oneDecimal(match.xg_against)} against`) : null,
   ].filter(Boolean);
 }
 
@@ -83,7 +85,7 @@ export function renderScoreMap(fixture) {
   table.setAttribute("aria-label", `Chance of each score. ${fixture.home}'s goals run down, ${fixture.away}'s run across.`);
   return el("div", "score-chart",
     el("p", "score-axes", el("span", null, `${fixture.home} goals, down`), el("span", null, `${fixture.away} goals, across`)),
-    table, el("p", "quiet", "Brighter means likelier. Grey is a draw, and the ring marks our pick."));
+    table, el("p", "quiet", "Brighter means likelier. The diagonal is a draw, and the ring marks our pick."));
 }
 
 // What a pair of duels measures: its name in the data, then how to say it for the attack and for the defence.

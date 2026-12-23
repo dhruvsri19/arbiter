@@ -216,7 +216,7 @@ export function matchColours(home, away) {
  */
 export function fieldGradient([home, away], [homeWin, draw], space = "") {
   const middle = homeWin + draw / 2;
-  const homeEnds = Math.max(homeWin - 20, 4);
-  const awayStarts = Math.min(homeWin + draw + 20, 96);
-  return `linear-gradient(90deg${space}, ${home} ${homeEnds}%, ${NIGHT} ${middle - 3}%, ${NIGHT} ${middle + 3}%, ${away} ${awayStarts}%)`;
+  const homeEnds = Math.max(homeWin - 20, 0);
+  const awayStarts = Math.min(homeWin + draw + 20, 100);
+  return `linear-gradient(90deg${space}, ${home} ${homeEnds}%, ${NIGHT} ${Math.max(middle - 3, 0)}%, ${NIGHT} ${Math.min(middle + 3, 100)}%, ${away} ${awayStarts}%)`;
 }

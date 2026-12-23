@@ -2,8 +2,8 @@
 
 For every upcoming Premier League, La Liga and Champions League match: what went
 wrong in each team's last ten, what each side should do about it against this
-opponent, who should play and who is injured, next to the likely score and the
-chance of each result. Site: https://dhruvsri19.github.io/arbiter/
+opponent, who should play and who is injured, next to the chance of each result
+and, inside each match, the likely score. Site: https://dhruvsri19.github.io/arbiter/
 
 The forecast is a Dixon-Coles goals model, compared in backtests with the
 bookmakers (or a simple baseline where there are no free odds). The tactics follow
@@ -25,6 +25,13 @@ python3 -m http.server -d site      # then open http://localhost:8000
 ```
 
 Only `build` and `pack` are essential. Without the others the pages say what is missing.
+
+The site is plain HTML, CSS and JavaScript modules in `site/`, without a build
+step: `home.js` and `match.js` draw the two pages, `board.js` the moving tactics
+board, `charts.js` the last ten, the score map and the side-by-side numbers,
+`tabs.js` the tabs on a phone, and `format.js` holds the logic without a page
+(dates, rounding, colours), which is what the tests cover. `DESIGN.md` explains
+the look.
 
 How each part works: `docs/gameplan.md`, `docs/lineups.md` and `docs/experiments.md`.
 

@@ -54,7 +54,7 @@ export const TEAM_COLOURS = {
 // blue get their dark second colour or a darker shade; black shirts, and the
 // white change shirts, get a charcoal that still shows against the page.
 const CHARCOAL = "#34373e";
-const GOLD = "#8a6a00";
+const GOLD = "#946200";
 const SKY = "#2a6d9f";
 const NAVY = "#1c2a5e";
 export const TEAM_FIELDS = {
@@ -71,7 +71,7 @@ export const TEAM_FIELDS = {
   Elche: ["#0d7a3c", CHARCOAL], Espanyol: ["#1a68ab", CHARCOAL], Getafe: ["#1450a5", CHARCOAL],
   Girona: ["#c01f2e", CHARCOAL], "Deportivo La Coruña": ["#1b62b0", CHARCOAL], Levante: ["#a81238", "#154e9c"],
   "Málaga": ["#1f6fa6", CHARCOAL], Mallorca: ["#c9131d", CHARCOAL], Osasuna: ["#b5121d", "#1d2f6b"],
-  Oviedo: ["#1a4aa0", CHARCOAL], "Real Madrid": [GOLD, CHARCOAL], "Racing Santander": ["#0d7a41", CHARCOAL],
+  Oviedo: ["#1a4aa0", CHARCOAL], "Real Madrid": ["#43338a", GOLD], "Racing Santander": ["#0d7a41", CHARCOAL],
   Sevilla: ["#b8121c", CHARCOAL], "Real Sociedad": ["#1450a5", CHARCOAL], Valencia: ["#b35408", CHARCOAL],
   "Rayo Vallecano": ["#c01a24", CHARCOAL], Villarreal: [GOLD, "#1450a5"],
   AEK: [GOLD, CHARCOAL], "Bayern Munich": ["#c80a28", CHARCOAL], "Bodø/Glimt": [GOLD, CHARCOAL],

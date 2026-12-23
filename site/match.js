@@ -183,7 +183,7 @@ function renderPast(names, fixture, plan) {
   const lists = SIDES.map((side, i) => (plan ? plan.teams[i].last_matches : fixture.form[side]));
   return panel("last-ten", "Last ten",
     part("What decided the last ten", bothTeams(names, (i) => (lists[i].length
-      ? [el("p", "quiet", `${plan?.teams[i].last_matches_label ?? `Last ${lists[i].length} matches`}, latest first. Tap one to see what decided it.`),
+      ? [el("p", "quiet", `${plan?.teams[i].last_matches_label ?? `Last ${lists[i].length} matches`}, latest first. Choose one to see what decided it.`),
         ...renderLastTen(names[i], lists[i])]
       : el("p", "quiet", "No recent matches in our data.")))),
     plan ? part("What keeps going wrong", bothTeams(names, (i) => {
@@ -200,6 +200,9 @@ const STATUS = { out: "Out", doubt: "Doubt", back: "Back" };
 
 /** "Calf injury, out on 19 Dec". A list from days ago says what was true then, not what is true now. */
 function newsLine(item, team, matchDate) {
+  if (item.reason === "Rest" && item.as_of) {
+    return `Rested on ${shortDay(item.as_of)}${item.status === "back" ? ", back in our eleven" : ""}`;
+  }
   const reason = (item.reason ?? "Unknown reason").toLowerCase().replace(" - acl", " (ACL)").replace("jumpers", "jumper's");
   const since = item.as_of === matchDate ? "out of this match"
     : !item.as_of ? "listed as out"
@@ -254,7 +257,9 @@ const renderTeamNews = (names, teams, matchDate) => panel("team-news", "Team new
 function renderMatchPage(league, fixture, plan, lineup) {
   const names = [fixture.home, fixture.away];
   const title = names.join(" v ");
-  document.title = `${title} · Arbiter`;
+  if (!document.documentElement.dataset.match) { // a match's own page already has its title (see footy/pack.py)
+    document.title = `${title} · Arbiter`;
+  }
   document.getElementById("back").href = `index.html#${league.code}`;
   document.getElementById("back").setAttribute("aria-label", `All matches, ${league.name}`);
   document.getElementById("league").textContent = league.name;

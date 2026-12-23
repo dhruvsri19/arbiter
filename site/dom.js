@@ -1,13 +1,23 @@
 import { brighten, fieldGradient, formatDate, inkOn, matchColours, roundPercents, UNKNOWN_CLUB } from "./format.js";
 import { CREST_BASE, TEAM_COLOURS, TEAM_CRESTS, TEAM_FIELDS } from "./teams.js";
 
+const HYPHENATED = /([\p{L}\d]+(?:[-–][\p{L}\d]+)+)/u;
+
+/** A sentence in pieces, so that no line can end in the middle of "2–1" or "one-sided". */
+function unbroken(part) {
+  if (typeof part !== "string" || !part.includes(" ")) {
+    return [part];
+  }
+  return part.split(HYPHENATED).map((piece) => (HYPHENATED.test(piece) ? el("span", "unbroken", piece) : piece));
+}
+
 /** A new element. Text goes in as text, never as HTML. */
 export function el(tag, className, ...content) {
   const node = document.createElement(tag);
   if (className) {
     node.className = className;
   }
-  node.append(...content.filter((part) => part !== null && part !== undefined));
+  node.append(...content.filter((part) => part !== null && part !== undefined).flatMap(unbroken));
   return node;
 }
 
@@ -120,13 +130,18 @@ export function renderFooter(footer) {
     a.href = href;
     return a;
   };
+  // The links stand apart from the sentences so that each is large enough to tap.
   footer.replaceChildren(
     el("p", null, "Unofficial. Not betting advice. Not affiliated with any club or league. Crests belong to their clubs and load from football-data.org."),
-    el("p", null, "Data: ", link("football-data.co.uk", "https://www.football-data.co.uk/"), " (results, shots, expected goals, odds), ",
-      link("openfootball", "https://github.com/openfootball/football.json"), " (fixtures), ",
-      link("Highlightly", "https://highlightly.net/"), " and ", link("API-Football", "https://www.api-football.com/"), " (lineups), ",
-      link("TheSportsDB", "https://www.thesportsdb.com/"), " (match list). Football data provided by the ",
-      link("Football-Data.org", "https://www.football-data.org/"), " API."),
-    el("p", null, link("How it works, and the code", "https://github.com/dhruvsri19/arbiter"))
+    el("p", null, "Results, shots, expected goals and odds from football-data.co.uk, fixtures from openfootball, lineups from Highlightly and API-Football, " +
+      "match list from TheSportsDB. Football data provided by the Football-Data.org API."),
+    el("p", "footer-links",
+      link("How it works, and the code", "https://github.com/dhruvsri19/arbiter"),
+      link("football-data.co.uk", "https://www.football-data.co.uk/"),
+      link("openfootball", "https://github.com/openfootball/football.json"),
+      link("Highlightly", "https://highlightly.net/"),
+      link("API-Football", "https://www.api-football.com/"),
+      link("TheSportsDB", "https://www.thesportsdb.com/"),
+      link("Football-Data.org", "https://www.football-data.org/"))
   );
 }

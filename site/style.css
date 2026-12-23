@@ -50,6 +50,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .num { font-family: "Numerals", "Arial Narrow", sans-serif; font-weight: 800; line-height: .8; letter-spacing: -.01em; }
 .quiet { font-size: 13px; line-height: 19px; font-weight: 400; color: var(--quiet); text-wrap: pretty; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.unbroken { white-space: nowrap; }
 .skip { position: absolute; left: 16px; top: -80px; z-index: 5; padding: 12px 20px; border-radius: 22px; background: #fff; color: var(--night); font-weight: 600; }
 .skip:focus { top: 12px; }
 
@@ -127,8 +128,9 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .status h1 { font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -.035em; }
 .page .status { margin: 0; padding: 24px 0; }
 .footer { width: 100%; max-width: 1288px; margin: 0 auto; padding: 0 16px 48px; font-size: 13px; line-height: 20px; color: var(--quiet); }
-.footer a { display: inline-block; padding: 2px 0; }
-.footer p:last-child a { min-height: 44px; padding: 12px 0; }
+.footer p + p { margin-top: 8px; }
+.footer-links { display: flex; flex-wrap: wrap; column-gap: 24px; }
+.footer-links a { display: flex; align-items: center; min-height: 44px; }
 
 /* ---------- Home: days of cards */
 .day { display: flex; flex-direction: column; gap: 16px; }
@@ -158,7 +160,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .tabs { display: flex; padding: 4px; border-radius: 26px; background: rgb(255 255 255 / .12); overflow-x: auto; scrollbar-width: none; scroll-margin-top: 8px; }
 .tab { flex: 1 1 auto; min-height: 44px; padding: 0 8px; border-radius: 22px; background: none; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .panel, .part { display: flex; flex-direction: column; min-width: 0; }
-.panel { gap: 64px; }
+.panel { gap: 64px; scroll-margin-top: 80px; } /* keeps the tabs in view when the back button returns to a tab */
 .part { gap: 24px; }
 .part > h2 { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; text-wrap: balance; }
 .lead { max-width: 720px; font-size: 17px; line-height: 1.5; text-wrap: pretty; }
@@ -167,6 +169,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .side > h3 { font-size: 17px; font-weight: 600; }
 .side > p { text-wrap: pretty; }
 .point { display: flex; flex-direction: column; gap: 6px; }
+.point + .point { margin-top: 8px; }
 .point h4 { font-size: 19px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; text-wrap: pretty; }
 .point p:not(.quiet, .shape) { color: rgb(255 255 255 / .86); text-wrap: pretty; }
 .shape { margin: 6px 0 8px; font-size: 40px; }
@@ -213,6 +216,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
   position: absolute; left: var(--slide, 0); top: 13px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; line-height: 15px; font-weight: 600;
   text-shadow: 0 0 3px #0c2a1e, 0 0 3px #0c2a1e, 0 1px 2px #0c2a1e;
 }
+.pitch--tight .player-name { font-size: 10px; }
 .player--up .player-name { top: -28px; }
 .player--small { z-index: 1; }
 .player--small .dot { width: 13px; height: 13px; border-width: 1.5px; font-size: 0; }
@@ -233,7 +237,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .result--L { background: rgb(255 255 255 / .08); }
 .result[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--night), 0 0 0 4px #fff; }
 .result:focus-visible { outline-offset: 6px; }
-.story { display: flex; flex-direction: column; gap: 6px; min-height: 142px; }
+.story { display: flex; flex-direction: column; gap: 6px; min-height: 116px; }
 .story-title { font-size: 21px; line-height: 26px; font-weight: 700; letter-spacing: -.02em; }
 .story .quiet { font-size: 14px; line-height: 20px; }
 
@@ -241,7 +245,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .score-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; }
 .score-part .part { gap: 28px; container-type: inline-size; }
 .score { display: flex; align-items: center; justify-content: space-between; }
-.score-team { --crest: clamp(52px, 18.5cqw, 112px); width: 25cqw; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; font-size: clamp(13px, 4.2cqw, 15px); line-height: 1.25; font-weight: 600; }
+.score-team { --crest: clamp(52px, 18.5cqw, 112px); width: 25cqw; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; font-size: clamp(13px, 3.9cqw, 15px); line-height: 1.25; font-weight: 600; }
+.score-team > :last-child { min-height: 2.5em; } /* room for two lines, so both crests stay level */
 .score-digits { --digit: clamp(88px, calc(63.7cqw - 92px), 280px); display: flex; align-items: center; gap: calc(var(--digit) * .09); font-size: var(--digit); line-height: .8; }
 .score-dash { width: .11em; height: .036em; border-radius: 5px; background: rgb(255 255 255 / .7); }
 .top-scores { display: flex; gap: 10px; }
@@ -285,10 +290,18 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .pill--back { background: #fff; color: var(--night); }
 
 /* ---------- Small phones */
+@media (max-width: 389px) {
+  .competitions { gap: 2px; }
+  .competitions a { padding: 0 7px; }
+}
 @media (max-width: 359px) {
-  .competitions a { padding: 0 6px; font-size: 12px; }
+  .competitions { gap: 0; }
+  .competitions a { padding: 0 5px; font-size: 12px; }
+  .pitch:not(.pitch--tight) .player-name { font-size: 11px; }
   .tab { padding: 0 4px; font-size: 13px; }
+  .hero .face { --crest: 80px; }
   .hero .team { font-size: 14px; line-height: 18px; }
+  .hero .when { font-size: 12px; }
   .hero .question, .inside .hero .question { font-size: 34px; }
 }
 
@@ -336,7 +349,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
   .later[open] summary { margin-bottom: 64px; }
   .later .day + .day { margin-top: 64px; }
 
-  .chips { flex-wrap: wrap; justify-content: center; margin: 0; padding: 0; }
+  .chips { flex-wrap: wrap; margin: 0; padding: 0; }
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; }
   .chips, .pitch { grid-column: 1 / -1; }
   .pitch { max-width: 760px; aspect-ratio: 105 / 68; background: repeating-linear-gradient(90deg, #14412f 0 10%, #123a2a 10% 20%); }
@@ -355,10 +368,12 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 /* ---------- Sections instead of tabs (the same width as in tabs.js) */
 @media (min-width: 900px) {
   .inside .page, .panel { gap: 104px; }
+  .panel { scroll-margin-top: 24px; }
   .inside .page { padding-top: 24px; padding-bottom: 72px; }
   .part { gap: 36px; }
   .part > h2 { font-size: 40px; }
   #plan > .part:first-child > h2, .board-note { text-align: center; }
+  .chips { justify-content: center; }
   .board-note { max-width: 720px; margin: 0 auto; }
   .sides { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 72px; }
   .score-part { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 72px; align-items: center; }
