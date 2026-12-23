@@ -86,3 +86,8 @@ test("side by side sets the same number of both teams next to each other", () =>
     ["Chances created", 1.3, 1.8, false], ["Chances allowed", 1.1, 1.4, true], ["Share of all shots", 0.56, 0.59, false]]);
   assert.deepEqual(sideBySide([]), []);
 });
+
+test("a name stays off the other dots when there is room for it", () => {
+  const [name] = placeLabels([{ x: 100, y: 100, width: 40 }], { others: [{ x: 100, y: 124 }, { x: 100, y: 76 }] });
+  assert.ok(name.beside || Math.abs(name.slide) >= 31);
+});

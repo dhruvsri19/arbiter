@@ -158,6 +158,7 @@ export function contrast(a, b) {
 export const inkOn = (hex) => (contrast(hex, "#ffffff") >= contrast(hex, "#000000") ? "#ffffff" : "#000000");
 
 const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const toHex = (values) => `#${values.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
 const distance = (a, b) => Math.hypot(...channels(a).map((value, i) => value - channels(b)[i]));
 
 /**
@@ -181,7 +182,7 @@ export const UNKNOWN_CLUB = { kits: ["#6b7280", "#d1d5db"], fields: ["#4a505c", 
 export function brighten(hex) {
   let colour = hex;
   while (contrast(colour, NIGHT) < 4) {
-    colour = `#${channels(colour).map((value) => Math.min(255, Math.ceil(value * 1.04)).toString(16).padStart(2, "0")).join("")}`;
+    colour = toHex(channels(colour).map((value) => Math.min(255, Math.ceil(value * 1.04))));
   }
   return colour;
 }
@@ -198,18 +199,25 @@ export function fieldColours(home, away) {
   return [home[0], pick ?? UNKNOWN_CLUB.fields[0]];
 }
 
+/** Whether a shirt could be taken for a field colour, as it is or in brighter light. */
+const passesFor = (kit, field) => Math.min(distance(kit, field), distance(brighten(kit), brighten(field))) < 50;
+
+// What the away side wears when all its own colours belong to the home side here.
+const NEUTRAL = { kits: ["#34373e", "#f7d23e", "#1f9aa8"], fields: ["#34373e", "#946200", "#1f6f78"] };
+
 /**
- * Shirt and field colours of a match. Both change together where they can, so
- * that the away side wears the same colour on the board as behind its crest.
+ * Shirt and field colours of a match. A colour must mean the same club on the
+ * whole page, so the away side takes its first pair in which the shirts differ,
+ * the fields differ, and neither side's shirt looks like the other's field.
  * A club is { kits: [main, change], fields: [main, change] }.
  */
 export function matchColours(home, away) {
-  const kitsFor = (i) => kitColours(home.kits, [away.kits[i]]);
-  const fieldsFor = (i) => fieldColours(home.fields, [away.fields[i]]);
-  const both = away.fields.findIndex((field, i) => kitsFor(i)[1] === away.kits[i] && fieldsFor(i)[1] === field);
-  return both === -1
-    ? { kits: kitColours(home.kits, away.kits), fields: fieldColours(home.fields, away.fields) }
-    : { kits: kitsFor(both), fields: fieldsFor(both) };
+  const kits = [...away.kits, ...NEUTRAL.kits];
+  const fields = [...away.fields, ...NEUTRAL.fields];
+  const fits = (kit, i) => kitColours(home.kits, [kit])[1] === kit && fieldColours(home.fields, [fields[i]])[1] === fields[i]
+    && !passesFor(kit, home.fields[0]) && !passesFor(home.kits[0], fields[i]);
+  const chosen = Math.max(kits.findIndex(fits), 0); // a test makes sure that every pair of clubs finds one
+  return { kits: [home.kits[0], kits[chosen]], fields: [home.fields[0], fields[chosen]] };
 }
 
 /**

@@ -216,6 +216,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 }
 .pitch--tight .player-name { font-size: 10px; }
 .player--up .player-name { top: -28px; }
+.player--beside .player-name { top: -7.5px; }
 .player--small { z-index: 1; }
 .player--small .dot { width: 13px; height: 13px; border-width: 1.5px; font-size: 0; }
 .player--small .player-name { width: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -261,7 +262,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .score-cell { aspect-ratio: 1.25; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--cell) var(--heat), var(--night)); }
 .score-cell--home { --cell: var(--home-bright); }
 .score-cell--away { --cell: var(--away-bright); }
-.score-cell--draw { --cell: #686e7a; }
+/* A draw belongs to nobody, so it has no filling: a grey one would look like a club in black or white. */
+.score-cell--draw { background: none; border: 1.5px solid color-mix(in srgb, #fff calc(var(--heat) * .6), var(--night)); }
 .score-cell--pick { box-shadow: 0 0 0 2px var(--night), 0 0 0 4px #fff; }
 
 .side-by-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }

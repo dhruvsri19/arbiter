@@ -15,7 +15,7 @@ teams need one request to football-data.org (see below).
 | `footy/gameplan.py` | Sets the two teams against each other and writes the file |
 | `footy/gameplan_words.py` | The wording of the plan, kept away from the calculations |
 | `footy/approach.py` | The tactics card: an approach, then what to do in each phase |
-| `footy/teaser.py` | Two or three sentences per match for the front page |
+| `footy/teaser.py` | Two or three sentences per match, for the match page and its description in search and shared links |
 | `footy/headline.py` | One sentence per match, for the card and the top of the match page |
 
 ## Which numbers may give advice
