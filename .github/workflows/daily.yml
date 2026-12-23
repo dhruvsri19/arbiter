@@ -73,7 +73,9 @@ jobs:
         env:
           HIGHLIGHTLY_KEY: ${{ secrets.HIGHLIGHTLY_KEY }}
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
-        run: python -m footy.collect_lineups  # a missing key only skips that source
+        # On 26 December 50 requests are left over for the test of half-time scores.
+        run: |  # a missing key only skips that source
+          python -m footy.collect_lineups --max-api-football "$([ "$(date -u +%m%d)" = 1226 ] && echo 50 || echo 95)"
 
       - name: Encrypt downloaded lineups
         id: encrypt

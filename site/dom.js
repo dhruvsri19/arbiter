@@ -127,25 +127,3 @@ export function renderProblem(text) {
   box.append(again);
   return box;
 }
-
-export function renderFooter(footer) {
-  const link = (text, href) => {
-    const a = el("a", null, text);
-    a.href = href;
-    return a;
-  };
-  // The links stand apart from the sentences so that each is large enough to tap.
-  footer.replaceChildren(
-    el("p", null, "Unofficial. Not betting advice. Not affiliated with any club or league. Crests belong to their clubs and load from football-data.org."),
-    el("p", null, "Results, shots, expected goals and odds from football-data.co.uk, fixtures from openfootball, lineups from Highlightly and API-Football, " +
-      "match list from TheSportsDB. Football data provided by the Football-Data.org API."),
-    el("p", "footer-links",
-      link("How it works, and the code", "https://github.com/dhruvsri19/arbiter"),
-      link("football-data.co.uk", "https://www.football-data.co.uk/"),
-      link("openfootball", "https://github.com/openfootball/football.json"),
-      link("Highlightly", "https://highlightly.net/"),
-      link("API-Football", "https://www.api-football.com/"),
-      link("TheSportsDB", "https://www.thesportsdb.com/"),
-      link("Football-Data.org", "https://www.football-data.org/"))
-  );
-}

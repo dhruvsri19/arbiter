@@ -29,7 +29,7 @@
   --glass: rgb(8 9 12 / .42);
   --bar-height: 118px; /* what the header takes from the top of the opening */
 }
-.inside { --bar-height: 60px; }
+.inside, .about { --bar-height: 60px; }
 
 /* ---------- Base */
 *, *::before, *::after { box-sizing: border-box; }
@@ -130,9 +130,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .late { display: flex; align-items: center; min-height: 44px; animation: late 1ms 8s backwards; } /* needs no script, in case none arrived */
 @keyframes late { from { visibility: hidden; } }
 .footer { width: 100%; max-width: 1288px; margin: 0 auto; padding: 0 16px 48px; font-size: 13px; line-height: 20px; color: var(--quiet); }
-.footer p + p { margin-top: 8px; }
-.footer-links { display: flex; flex-wrap: wrap; column-gap: 24px; }
-.footer-links a { display: flex; align-items: center; min-height: 44px; }
+.footer a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.footer a:hover { color: #fff; }
 
 /* ---------- Home: days of cards */
 .day { display: flex; flex-direction: column; gap: 16px; }
@@ -154,8 +153,18 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .later summary::-webkit-details-marker { display: none; }
 .later[open] summary { margin-bottom: 44px; }
 .later .day + .day { margin-top: 44px; }
-.accuracy { display: flex; flex-direction: column; gap: 8px; max-width: 760px; font-size: 14px; line-height: 21px; color: var(--quiet); }
-.accuracy h2 { font-size: 17px; font-weight: 600; color: #fff; }
+
+/* ---------- About */
+main.page { width: 100%; }
+.about main { padding-top: calc(var(--bar-height) + 24px); gap: 48px; }
+.about section, #accuracy, .accuracy { display: flex; flex-direction: column; gap: 12px; max-width: 680px; }
+#accuracy { gap: 24px; }
+.accuracy { gap: 4px; }
+.about h1 { font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -.035em; }
+.about h2 { font-size: 24px; line-height: 1.15; font-weight: 700; letter-spacing: -.025em; }
+.about h3 { font-weight: 600; }
+.about p, .about li { color: rgb(255 255 255 / .8); }
+.about li a, .about p a { display: inline-flex; align-items: center; min-height: 44px; color: #fff; }
 
 /* ---------- Choosing favourite teams */
 html:has(.picker) { overflow: hidden; }

@@ -1,6 +1,6 @@
 import { renderBoard, shortNames } from "./board.js";
 import { renderLastTen, renderScoreMap, renderSideBySide } from "./charts.js";
-import { crest, dressIn, el, loadData, renderFooter, renderHero, renderProblem, spoken } from "./dom.js";
+import { crest, dressIn, el, loadData, renderHero, renderProblem, spoken } from "./dom.js";
 import { enDash, formatDate, formatShortDate, kickoffInIndia } from "./format.js";
 import { arrange, openedTabs } from "./tabs.js";
 
@@ -299,7 +299,6 @@ function renderMatchPage(league, fixture, plan, lineup) {
 }
 
 async function start() {
-  renderFooter(document.getElementById("footer"));
   try {
     const id = document.documentElement.dataset.match ?? new URLSearchParams(location.search).get("m") ?? "";
     // Only a plain file name: an address must not be able to point elsewhere.
