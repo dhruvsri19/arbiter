@@ -306,6 +306,16 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 }
 
 /* ---------- The large opening */
+/* Narrower than nearly every phone: small folding ones, and side panels. */
+@media (max-width: 319px) {
+  .bar { gap: 14px 8px; }
+  .updated { display: none; }
+  .inside .bar { flex-wrap: nowrap; }
+  .tab { flex: none; padding: 0 12px; }
+  .hero .chance { padding: 0; }
+  .hero .chance .num { font-size: 16.5vw; }
+}
+
 @media (min-width: 700px) {
   :root, .inside { --bar-height: 72px; }
   .bar { padding: 20px 24px 0; }
