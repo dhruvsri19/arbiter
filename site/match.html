@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="The likely score, the chances, both game plans, both lineups and what went wrong in each team's last ten matches.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0c0f">
+  <meta name="description" content="The chances, both game plans, both lineups and what decided each team's last ten matches.">
   <title>Match plan · Arbiter</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <meta property="og:type" content="website">
@@ -12,18 +14,20 @@
   <meta property="og:description" content="See both teams move on the tactics board, who should play, and what decided their last ten matches.">
   <meta property="og:image" content="https://dhruvsri19.github.io/arbiter/share.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/numerals.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="inside">
   <a class="skip" href="#app">Skip to the match</a>
-  <header class="masthead">
+  <header class="bar">
+    <a id="back" class="tool" href="index.html"><svg aria-hidden="true" width="10" height="18" viewBox="0 0 10 18"><path d="M9 1L1 9l8 8"/></svg><span class="tool-word">All matches</span></a>
+    <p id="league" class="bar-league"></p>
     <a class="wordmark" href="index.html">Arbiter</a>
-    <a id="back" class="back" href="index.html">All matches</a>
+    <button id="share" class="tool tool--share" type="button" hidden><svg aria-hidden="true" width="18" height="20" viewBox="0 0 18 20"><path d="M9 13V1.5M5 5l4-4 4 4M5 8.5H2v10h14v-10h-3"/></svg><span class="tool-word">Share</span></button>
   </header>
   <main id="app">
-    <p class="status page">Loading the match…</p>
-    <noscript><p class="status page">This page needs JavaScript to show the match.</p></noscript>
+    <p class="status">Loading the match…</p>
+    <noscript><p class="status">This page needs JavaScript to show the match.</p></noscript>
   </main>
   <footer id="footer" class="footer"></footer>
   <script type="module" src="match.js"></script>

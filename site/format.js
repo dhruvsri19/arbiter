@@ -101,25 +101,6 @@ export function formatGeneratedAt(isoTimestamp) {
 }
 
 /**
- * Return the probability the model gave to the actual match outcome ("H", "D", or "A").
- */
-export function actualResultChance(entry) {
-  if (!entry || !entry.probs) {
-    return null;
-  }
-  if (entry.result === "H") {
-    return entry.probs.home ?? null;
-  }
-  if (entry.result === "D") {
-    return entry.probs.draw ?? null;
-  }
-  if (entry.result === "A") {
-    return entry.probs.away ?? null;
-  }
-  return null;
-}
-
-/**
  * Group fixtures into [{ date, fixtures }] while preserving input order.
  */
 export function groupByDate(fixtures) {
@@ -164,16 +145,17 @@ export function luminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Black or white, whichever is easier to read on this colour. */
-export function inkOn(hex) {
-  const light = luminance(hex);
-  return 1.05 / (light + 0.05) >= (light + 0.05) / 0.05 ? "#ffffff" : "#000000";
+/** How well two colours read on each other, from 1 (not at all) to 21. */
+export function contrast(a, b) {
+  const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (light + 0.05) / (dark + 0.05);
 }
 
-function distance(a, b) {
-  const part = (hex, i) => parseInt(hex.slice(i, i + 2), 16);
-  return Math.hypot(...[1, 3, 5].map((i) => part(a, i) - part(b, i)));
-}
+/** Black or white, whichever is easier to read on this colour. */
+export const inkOn = (hex) => (contrast(hex, "#ffffff") >= contrast(hex, "#000000") ? "#ffffff" : "#000000");
+
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const distance = (a, b) => Math.hypot(...channels(a).map((value, i) => value - channels(b)[i]));
 
 /**
  * One colour per team. As with real kits, the away team changes when the two
@@ -183,4 +165,58 @@ export function kitColours(home, away, changeKit = "#6b7280") {
   const ALIKE = 110;
   const pick = away.find((colour) => distance(colour, home[0]) > ALIKE);
   return [home[0], pick ?? changeKit];
+}
+
+export const NIGHT = "#0b0c0f"; // the page; the same value as --night in style.css
+export const UNKNOWN_CLUB = { kits: ["#6b7280", "#d1d5db"], fields: ["#4a505c", "#4a505c"] };
+
+/**
+ * A club's field colour turned up until it stands out from the page (4:1), for
+ * bars and the score map. White text still reads on it, because 4:1 against
+ * the page leaves more than 4.5:1 against white.
+ */
+export function brighten(hex) {
+  let colour = hex;
+  while (contrast(colour, NIGHT) < 4) {
+    colour = `#${channels(colour).map((value) => Math.min(255, Math.ceil(value * 1.04)).toString(16).padStart(2, "0")).join("")}`;
+  }
+  return colour;
+}
+
+/**
+ * The two colours behind a match. Each club brings [main, change], both dark
+ * enough for white text. Red and dark red are one colour in different light,
+ * so they are compared after turning both up. If they are alike the away side
+ * changes, as it does with its kit.
+ */
+export function fieldColours(home, away) {
+  const ALIKE = 45;
+  const pick = away.find((colour) => distance(brighten(colour), brighten(home[0])) > ALIKE);
+  return [home[0], pick ?? UNKNOWN_CLUB.fields[0]];
+}
+
+/**
+ * Shirt and field colours of a match. Both change together where they can, so
+ * that the away side wears the same colour on the board as behind its crest.
+ * A club is { kits: [main, change], fields: [main, change] }.
+ */
+export function matchColours(home, away) {
+  const kitsFor = (i) => kitColours(home.kits, [away.kits[i]]);
+  const fieldsFor = (i) => fieldColours(home.fields, [away.fields[i]]);
+  const both = away.fields.findIndex((field, i) => kitsFor(i)[1] === away.kits[i] && fieldsFor(i)[1] === field);
+  return both === -1
+    ? { kits: kitColours(home.kits, away.kits), fields: fieldColours(home.fields, away.fields) }
+    : { kits: kitsFor(both), fields: fieldsFor(both) };
+}
+
+/**
+ * The background of a match: home colour from the left, away colour from the
+ * right, and a dark band where the chance of a draw sits. So the likelier side
+ * holds more of the picture. percents are [home, draw, away].
+ */
+export function fieldGradient([home, away], [homeWin, draw], space = "") {
+  const middle = homeWin + draw / 2;
+  const homeEnds = Math.max(homeWin - 20, 4);
+  const awayStarts = Math.min(homeWin + draw + 20, 96);
+  return `linear-gradient(90deg${space}, ${home} ${homeEnds}%, ${NIGHT} ${middle - 3}%, ${NIGHT} ${middle + 3}%, ${away} ${awayStarts}%)`;
 }

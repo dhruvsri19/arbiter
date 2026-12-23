@@ -2,7 +2,7 @@
 //
 // Places come from the "board" numbers that footy/approach.py gives each
 // instruction. They are our suggestion, not where players have really stood.
-import { crest, el } from "./dom.js";
+import { crest, el, spoken } from "./dom.js";
 
 const SIDES = ["home", "away"];
 // The pitch is 100 long and 100 wide in these units, but 105 by 68 metres.
@@ -83,26 +83,64 @@ export function spreadOut(dots) {
   return dots;
 }
 
+const SLIDES = [0, 10, -10, 20, -20, 30, -30, 40, -40, 52, -52];
+const DOT = 11; // half a dot, in pixels
+
 /**
  * Where to print each name so that no two overlap: below its dot if possible,
  * else above, else slid sideways. Works on [{x, y, width}] in pixels, x and y
  * being the dot's middle, and returns [{up, slide}] in the same order.
+ * others are dots without a name; wide and high are the size of the pitch.
  */
-export function placeLabels(labels, { below = 14, above = -28, height = 14, most = 30 } = {}) {
-  const taken = [];
-  const overlap = (label, shift, slide) => taken.reduce((sum, box) => {
-    const wide = (box.width + label.width) / 2 - Math.abs(box.x - label.x - slide);
-    const high = height - Math.abs(box.y - label.y - shift);
-    return sum + (wide > 0 && high > 0 ? wide : 0);
-  }, 0);
-  const options = [0, 8, -8, 16, -16, 24, -24, most, -most].flatMap((slide) => [{ up: false, slide }, { up: true, slide }]);
-  return labels.map((label) => {
-    // The first option without overlap wins; if there is none, the one with least.
-    const cost = ({ up, slide }) => overlap(label, up ? above : below, slide);
-    const best = options.find((option) => cost(option) === 0) ?? options.reduce((a, b) => (cost(b) < cost(a) ? b : a));
-    taken.push({ x: label.x + best.slide, y: label.y + (best.up ? above : below), width: label.width });
-    return best;
-  });
+export function placeLabels(labels, { below = 13, above = -28, height = 15, others = [], wide = Infinity, high = Infinity } = {}) {
+  const across = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+  const down = (a, b) => Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  const overlap = (a, b) => across(a, b) * down(a, b);
+  const boxFor = ({ x, y, width }, { up, slide }) => {
+    const top = y + (up ? above : below);
+    return { left: x + slide - width / 2, right: x + slide + width / 2, top, bottom: top + height };
+  };
+  const dots = [...labels, ...others].map(({ x, y }) => ({ left: x - DOT, right: x + DOT, top: y - DOT, bottom: y + DOT }));
+  const outside = (box) => box.left < 0 || box.right > wide || box.top < 0 || box.bottom > high;
+  const options = SLIDES.flatMap((slide) => [{ up: false, slide }, { up: true, slide }]);
+
+  /** Place the names one after another. Where the first ones go limits the rest, so the order matters. */
+  function attempt(order) {
+    const taken = [];
+    const places = [];
+    let clashes = 0;
+    for (const i of order) {
+      let best = null;
+      for (const option of options) {
+        const box = boxFor(labels[i], option);
+        const clash = taken.reduce((sum, other) => sum + overlap(box, other), 0) + (outside(box) ? 1000 : 0);
+        // Two names must not touch. Covering part of a dot is only a pity.
+        const cost = clash * 100 + dots.reduce((sum, dot, j) => sum + (j === i ? 0 : overlap(box, dot)), 0);
+        if (!best || cost < best.cost) {
+          best = { option, box, cost, clash };
+        }
+      }
+      taken.push(best.box);
+      places[i] = best.option;
+      clashes += best.clash;
+    }
+    return { places, clashes };
+  }
+
+  const all = labels.map((_, i) => i);
+  const sorted = (value) => [...all].sort((a, b) => value(labels[a]) - value(labels[b]));
+  const orders = [all, sorted((l) => -l.width), sorted((l) => l.y), sorted((l) => -l.y), sorted((l) => l.x), sorted((l) => -l.x)];
+  let best = null;
+  for (const order of orders) {
+    const result = attempt(order);
+    if (!best || result.clashes < best.clashes) {
+      best = result;
+    }
+    if (best.clashes === 0) {
+      break;
+    }
+  }
+  return best.places;
 }
 
 /** The moments a match can be in, and which instruction each side then follows. */
@@ -123,45 +161,55 @@ export function situationsFor(names, tactics) {
 const isDoubt = (player) => player.doubt || player.starts * 2 < player.of;
 
 function renderDot(player, side, name) {
-  const node = el("li", `player player--${side}`, el("span", "dot", isDoubt(player) ? "?" : null), el("span", "player-name", name),
-    el("span", "visually-hidden", `, started ${player.starts} of ${player.of}${player.doubt ? ", an injury doubt" : ""}`));
-  return node;
+  return el("li", `player player--${side}`, el("span", "dot", isDoubt(player) ? "?" : null), el("span", "player-name", name),
+    spoken(`, started ${player.starts} of ${player.of}${player.doubt ? ", an injury doubt" : ""}`));
+}
+
+/** Whose names a phone shows: the side with the ball, or the one that must chase. All 22 fit only in the line-ups. */
+function focusOf(orders) {
+  if (!orders.some(Boolean)) {
+    return "both";
+  }
+  return ["With the ball", "If behind"].includes(orders[1]?.phase) ? "away" : "home";
+}
+
+/** What one side does in this moment, or how it means to play overall. */
+function renderOrder(name, order, tactics) {
+  const { title, text, proof } = order ? { title: order.do, text: order.because, proof: order.evidence }
+    : { title: tactics?.approach.name ?? "No tactics for this team yet", text: tactics?.approach.text, proof: tactics?.approach.evidence };
+  return [el("p", "club", crest(name), name), el("p", "order-do", title),
+    text ? el("p", "order-why", text) : null,
+    proof ? el("details", "proof", el("summary", null, "The numbers"), el("p", null, proof)) : null].filter(Boolean);
 }
 
 /**
  * teams: two lineups (or null). tactics: two sets of instructions (or null).
- * Returns the whole board: situation buttons, the pitch and what each side does.
+ * Returns the whole board: the moments, the pitch and what each side does.
  */
 export function renderBoard(names, teams, tactics) {
   const situations = [{ label: "Line-ups", orders: [null, null] }, ...situationsFor(names, tactics)];
   const pitch = el("div", "pitch", el("span", "pitch-box pitch-box--home"), el("span", "pitch-box pitch-box--away"));
   const dots = [];
-  const blocks = SIDES.map((side) => {
-    const block = el("span", `block block--${side}`);
-    pitch.append(block);
-    return block;
-  });
-  teams.forEach((team, i) => {
-    const list = el("ul", "eleven");
-    list.setAttribute("aria-label", `${names[i]}, predicted eleven`);
-    if (team) {
-      const short = shortNames(team.players);
-      linesOf(team.players).flat().forEach((player) => {
-        const node = renderDot(player, SIDES[i], short.get(player));
-        dots.push({ node, player, team: i, name: node.querySelector(".player-name") });
-        list.append(node);
-      });
-    }
-    pitch.append(list);
-  });
   teams.forEach((team, i) => {
     if (!team) {
       pitch.append(el("p", `pitch-empty pitch-empty--${SIDES[i]}`, `No ${names[i]} line-up yet`));
+      return;
     }
+    const list = el("ul", "eleven");
+    list.setAttribute("aria-label", `${names[i]}, predicted eleven`);
+    const short = shortNames(team.players);
+    linesOf(team.players).flat().forEach((player) => {
+      const node = renderDot(player, SIDES[i], short.get(player));
+      dots.push({ node, player, team: i, name: node.querySelector(".player-name") });
+      list.append(node);
+    });
+    pitch.append(list);
   });
-
-  const orders = el("div", "board-orders");
-  orders.setAttribute("aria-live", "polite");
+  const orders = SIDES.map((side) => {
+    const box = el("div", `order order--${side}`);
+    box.setAttribute("aria-live", "polite");
+    return box;
+  });
   const buttons = situations.map((situation, index) => {
     const button = el("button", "chip", situation.label);
     button.type = "button";
@@ -169,69 +217,53 @@ export function renderBoard(names, teams, tactics) {
     return button;
   });
 
-  let where = [];
+  let spots = [];
   // Names need real sizes, so this runs again whenever the pitch changes size.
   function placeNames() {
     const { clientWidth: wide, clientHeight: high } = pitch;
     if (!wide) {
-      return;
+      return; // in a tab that is not open
     }
     const upright = high > wide;
-    const shown = dots.map((dot, i) => ({ dot, spot: where[i] })).filter(({ dot }) => dot.name.offsetWidth);
-    const labels = shown.map(({ dot, spot }) => ({
-      x: upright ? (1 - spot.y / WIDTH) * wide : (spot.x / LENGTH) * wide,
-      y: upright ? (spot.x / LENGTH) * high : (spot.y / WIDTH) * high,
-      width: dot.name.offsetWidth + 4,
+    const { focus } = pitch.dataset;
+    const points = dots.map((dot, i) => ({
+      dot,
+      named: !upright || focus === "both" || focus === SIDES[dot.team],
+      x: upright ? (1 - spots[i].y / WIDTH) * wide : (spots[i].x / LENGTH) * wide,
+      y: upright ? (spots[i].x / LENGTH) * high : (spots[i].y / WIDTH) * high,
     }));
-    // A long name near the edge slides inwards instead of being cut off.
-    const inside = labels.map((label) => ({ ...label, x: Math.min(Math.max(label.x, label.width / 2), wide - label.width / 2) }));
-    placeLabels(inside).forEach(({ up, slide }, i) => {
-      shown[i].dot.node.classList.toggle("player--up", up);
-      shown[i].dot.name.style.setProperty("--nudge", `${Math.round(inside[i].x - labels[i].x + slide)}px`);
+    points.forEach(({ dot, named }) => dot.node.classList.toggle("player--small", !named));
+    const labels = points.filter(({ named }) => named).map((point) => ({ ...point, width: point.dot.name.offsetWidth + 4 }));
+    placeLabels(labels, { others: points.filter(({ named }) => !named), wide, high }).forEach(({ up, slide }, i) => {
+      labels[i].dot.node.classList.toggle("player--up", up);
+      labels[i].dot.name.style.setProperty("--slide", `${slide}px`);
     });
   }
   new ResizeObserver(placeNames).observe(pitch);
+  document.fonts?.ready.then(placeNames); // names are wider or narrower in the final font
 
   function choose(index) {
     const { orders: current } = situations[index];
     buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
-    const boards = current.map((order) => order?.board ?? null);
-    const places = teams.map((team, i) => (team ? placesFor(team.players, boards[i]) : null));
+    const places = teams.map((team, i) => (team ? placesFor(team.players, current[i]?.board ?? null) : null));
     // Home attacks to the right, away to the left, so away's places are turned round.
-    const spots = dots.map((dot) => {
+    spots = spreadOut(dots.map((dot) => {
       const { along, across } = places[dot.team].get(dot.player);
       return dot.team === 0 ? { x: (along / 100) * LENGTH, y: (across / 100) * WIDTH }
         : { x: ((100 - along) / 100) * LENGTH, y: ((100 - across) / 100) * WIDTH };
-    });
-    spreadOut(spots).forEach((spot, i) => {
+    }));
+    spots.forEach((spot, i) => {
       dots[i].node.style.setProperty("--x", spot.x / LENGTH);
       dots[i].node.style.setProperty("--y", spot.y / WIDTH);
     });
-    // The side with the ball keeps its names on a small screen, where all 22 would collide.
-    pitch.dataset.focus = current.some(Boolean) ? (current[1]?.phase === "With the ball" || current[1]?.phase === "If behind" ? "away" : "home") : "both";
-    where = spots;
+    pitch.dataset.focus = focusOf(current);
     placeNames();
-    blocks.forEach((block, i) => {
-      const board = boards[i];
-      block.classList.toggle("block--on", Boolean(board && teams[i]));
-      if (board) {
-        const from = i === 0 ? board.line : 100 - board.line - board.length;
-        block.style.setProperty("--from", from / 100);
-        block.style.setProperty("--long", board.length / 100);
-        block.style.setProperty("--wide", board.width / 100);
-      }
-    });
-    orders.replaceChildren(...current.map((order, i) => el("div", `board-order board-order--${SIDES[i]}`,
-      el("p", "board-team", crest(names[i]), names[i]),
-      ...(order ? [el("p", "order", order.do), el("p", "because", order.because),
-        order.evidence ? el("p", "evidence", order.evidence) : null]
-        : [el("p", "order", tactics[i]?.approach.name ?? "No tactics for this team yet"),
-          tactics[i] ? el("p", "because", tactics[i].approach.text) : null]))));
+    orders.forEach((box, i) => box.replaceChildren(...renderOrder(names[i], current[i], tactics[i])));
   }
 
   const chips = el("div", "chips", ...buttons);
   chips.setAttribute("role", "group");
   chips.setAttribute("aria-label", "Choose a moment in the match");
-  choose(0);
-  return el("div", "board", chips, pitch, orders);
+  choose(Math.min(1, situations.length - 1)); // the first moment of play says more than the line-ups
+  return el("div", "board", chips, pitch, ...orders);
 }
