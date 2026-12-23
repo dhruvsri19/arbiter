@@ -19,6 +19,16 @@ export const TEAM_CRESTS = {
   Villarreal: "94.png", "Slovan Bratislava": "7509.png",
 };
 
+// Other names people type when they look for a team.
+export const TEAM_ALIASES = {
+  "Athletic Club": ["Athletic Bilbao"], "Atlético Madrid": ["Atleti"], Barcelona: ["Barça", "FC Barcelona"],
+  "Bayern Munich": ["Bayern München"], Bournemouth: ["AFC Bournemouth"], Brighton: ["Hove Albion"], "Club Brugge": ["Bruges"],
+  Coventry: ["Coventry City"], "Deportivo La Coruña": ["Depor"], Dortmund: ["Borussia Dortmund", "BVB"], Hull: ["Hull City"],
+  Inter: ["Inter Milan", "Internazionale"], Ipswich: ["Ipswich Town"], Leeds: ["Leeds United"], "Man City": ["Manchester City"],
+  "Man Utd": ["Manchester United"], Newcastle: ["Newcastle United"], PSG: ["Paris Saint-Germain"],
+  "Sporting CP": ["Sporting Lisbon"], Tottenham: ["Spurs", "Tottenham Hotspur"],
+};
+
 // Shirt colours, [main, change], for the players on the board. The change goes
 // with the one at the same place in TEAM_FIELDS below.
 // An unlisted team plays in grey.

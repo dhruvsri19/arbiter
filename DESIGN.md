@@ -24,6 +24,10 @@ are the two clubs', meeting behind their crests. There is no light version.
 - **A question first.** Cards and pages open with a question and the fact behind
   it. The predicted score has its own section inside the match page, and appears
   nowhere before it.
+- **Favourite teams**: a new visitor chooses them once, in a dialog over the page
+  (`site/picker.js`). Each league then opens with their next match, and their other
+  matches follow before the rest. The names are kept in the browser only
+  (`site/favourites.js`). "Your teams" in the header changes them.
 - **Crests** are the clubs' official ones on a white disc, linked from
   football-data.org. Without one the disc shows the club's first letter.
 - **The board**: both elevens on one striped pitch, upright on a phone. A phone
