@@ -3,25 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="What went wrong, what to do next and who should play: a game plan for every upcoming Premier League, La Liga and Champions League match.">
-  <title>Arbiter: a game plan for every match</title>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0c0f">
+  <meta name="description" content="Every upcoming Premier League, La Liga and Champions League match asks a question. See the chances, both game plans, both line-ups and what decided the last ten.">
+  <title>Arbiter: the question behind every match</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Arbiter">
-  <meta property="og:title" content="A game plan for both sides of every match">
-  <meta property="og:description" content="What went wrong in the last ten, what to do about it against this opponent, and who should play. Premier League, La Liga and Champions League.">
+  <meta property="og:title" content="Every match asks a question">
+  <meta property="og:description" content="The chances, both game plans, both line-ups and what decided the last ten. Premier League, La Liga and Champions League.">
   <meta property="og:image" content="https://dhruvsri19.github.io/arbiter/share.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/numerals.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="home">
   <a class="skip" href="#app">Skip to the matches</a>
-  <header class="masthead">
+  <header class="bar">
     <a class="wordmark" href="index.html">Arbiter</a>
     <nav id="competitions" class="competitions" aria-label="Competitions"></nav>
+    <p id="updated" class="updated"></p>
   </header>
-  <main id="app" class="page">
+  <main id="app">
     <p class="status">Loading the matches…</p>
     <noscript><p class="status">This page needs JavaScript to show the matches.</p></noscript>
   </main>
