@@ -4,23 +4,28 @@ tactics.py was written for API-Football. Translating here means both sources
 share the same counting code, and a third source would need only a new file.
 """
 import html
-import json
 import sys
+import unicodedata
 from pathlib import Path
 
 from footy import tactics
-from footy.collect_current import FOLDER, is_finished
+from footy.collect_current import FOLDER, is_finished, load_season
 
-# Highlightly name -> the name used in the results data, where they differ.
+# Highlightly name, without accents -> the name used in the results data, where
+# they differ. Some teams have two entries because sources spell them both ways.
 TEAM_NAMES = {
     "Hull City": "Hull",
     "Manchester City": "Man City",
     "Manchester United": "Man United",
     "Newcastle United": "Newcastle",
     "Nottingham Forest": "Nott'm Forest",
+    "Athletic Bilbao": "Ath Bilbao",
     "Athletic Club": "Ath Bilbao",
     "Atletico Madrid": "Ath Madrid",
     "Celta Vigo": "Celta",
+    "Celta de Vigo": "Celta",
+    "Sevilla FC": "Sevilla",
+    "Deportivo Alaves": "Alaves",
     "Deportivo La Coruna": "La Coruna",
     "Espanyol": "Espanol",
     "Racing Santander": "Santander",
@@ -30,25 +35,6 @@ TEAM_NAMES = {
 }
 POSITIONS = {"Goalkeeper": "G", "Defender": "D", "Midfielder": "M", "Forward": "F"}
 GOALS = {"Goal", "Penalty", "Own Goal"}  # an own goal is listed under the side that gets it
-
-
-def load_season(cache, code):
-    """The league's matches from the newest complete list, or [] if there is none.
-
-    A list comes in pages, so one can be cut short when the requests run out.
-    """
-    days = {}
-    for file in (cache / FOLDER).glob(f"season_{code}_*_*.json"):
-        days.setdefault(file.stem.split("_")[2], []).append(file)
-    for day in sorted(days, reverse=True):
-        try:
-            pages = [json.loads(file.read_text(encoding="utf-8")) for file in days[day]]
-            matches = {match["id"]: match for page in pages for match in page["data"]}
-            if len(matches) >= pages[0]["pagination"]["totalCount"]:
-                return sorted(matches.values(), key=lambda match: match["date"])
-        except (ValueError, KeyError, TypeError) as error:
-            print(f"warning: unreadable {code} season list from {day}: {type(error).__name__}", file=sys.stderr)
-    return []
 
 
 def translate_fixture(match):
@@ -63,7 +49,13 @@ def translate_fixture(match):
 
 
 def team_name(team):
-    return TEAM_NAMES.get(team["name"], team["name"])
+    plain = without_accents(team["name"])
+    return TEAM_NAMES.get(plain, plain)
+
+
+def without_accents(text):
+    """'Atlético' -> 'Atletico': splits each letter from its accent, then drops the accent."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
 
 
 def clean(name):
@@ -72,13 +64,18 @@ def clean(name):
 
 
 def translate_lineups(raw):
-    def rows(players):
-        return [{"player": {"id": p["id"], "name": clean(p["name"]), "pos": POSITIONS.get(p["position"])}}
-                for p in players]
+    """Highlightly nests the starters in lines, each from left to right.
+
+    We number them as "line:slot", which is how API-Football writes its "grid".
+    """
+    def row(player, grid=None):
+        return {"player": {"id": player["id"], "name": clean(player["name"]),
+                           "pos": POSITIONS.get(player["position"]), "grid": grid}}
 
     return [{"team": {"id": side["id"]}, "formation": side["formation"],
-             "startXI": rows(p for line in side["initialLineup"] for p in line),
-             "substitutes": rows(side["substitutes"])}
+             "startXI": [row(p, f"{number}:{slot}") for number, line in enumerate(side["initialLineup"], 1)
+                         for slot, p in enumerate(line, 1)],
+             "substitutes": [row(p) for p in side["substitutes"]]}
             for side in (raw["homeTeam"], raw["awayTeam"])]
 
 
@@ -107,15 +104,28 @@ def translate_event(event):
             "player": {"id": event["playerId"]}, "assist": {"id": event["assistingPlayerId"]}}
 
 
-def load_history(cache, code):
-    """(finished fixtures, usable matches, [(fixture, why it was left out)])."""
-    fixtures, history, left_out = [], [], []
+def load_fixtures(cache, code):
+    """The league's finished matches, oldest first."""
+    fixtures = []
     for match in load_season(cache, code):
         try:
             if is_finished(match):
                 fixtures.append(translate_fixture(match))
         except (KeyError, TypeError, AttributeError, ValueError):  # such as a missing score
             print(f"warning: skipped unreadable {code} match {match.get('id')}", file=sys.stderr)
+    return fixtures
+
+
+def load_lineups(cache, number):
+    """(lineups, events) of one match, each None if not downloaded."""
+    lineups, events = (tactics.read_detail(Path(cache) / FOLDER, kind, number) for kind in ("lineups", "events"))
+    return (translate_lineups(lineups) if lineups else None,
+            [translate_event(e) for e in events] if events else None)
+
+
+def load_history(cache, code):
+    """(finished fixtures, usable matches, [(fixture, why it was left out)])."""
+    fixtures, history, left_out = load_fixtures(cache, code), [], []
     for fixture in fixtures:
         lineups, events, statistics = (tactics.read_detail(Path(cache) / FOLDER, kind, fixture["fixture"]["id"])
                            for kind in ("lineups", "events", "statistics"))

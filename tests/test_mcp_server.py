@@ -44,6 +44,11 @@ def test_get_match_preview_accents_and_case(data_dir):
             "probs": {"home": 0.65, "draw": 0.2, "away": 0.15},
             "expected_goals": {"home": 2.0, "away": 0.7},
             "likely_score": {"home": 2, "away": 0, "prob": 0.15},
+            "top_scores": [
+                {"home": 2, "away": 0, "prob": 0.15},
+                {"home": 1, "away": 0, "prob": 0.14},
+                {"home": 2, "away": 1, "prob": 0.10},
+            ],
             "form": {"home": [], "away": []},
             "head_to_head": [],
         }
@@ -57,6 +62,7 @@ def test_get_match_preview_accents_and_case(data_dir):
     assert "error" not in preview
     assert preview["home"] == "Atlético Madrid"
     assert preview["away"] == "Alavés"
+    assert [s["home"] for s in preview["top_scores"]] == [2, 1, 2]
 
 
 def test_get_match_preview_unknown_team(data_dir):

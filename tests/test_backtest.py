@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from footy.backtest import bookmaker_probabilities, metrics, run_backtest, walk_forward
+from footy.model import adjust_for_form, fit_model, form_history, outcome_probabilities, score_grid
 
 
 def make_league(seasons=("2324", "2425"), teams="ABCDEF", seed=3):
@@ -99,3 +100,17 @@ def test_nothing_to_score_gives_none():
     assert run_backtest(matches[matches["season"] == "2324"]) is None
     matches["odds_h"] = np.nan
     assert run_backtest(matches) is None
+
+
+def test_walk_forward_uses_form_adjustment():
+    matches = make_league()
+    rows, probs, _ = walk_forward(matches)
+    last = rows["date"].max()
+    past = matches[matches["date"] < last]
+    model = fit_model(past, last, "2425")
+    last_rows = rows["date"] == last
+    expected = []
+    for match in rows[last_rows].itertuples():
+        averages, _ = adjust_for_form(model, form_history(past), match.home, match.away, last)
+        expected.append(outcome_probabilities(score_grid(model, match.home, match.away, averages)))
+    assert np.allclose(probs[last_rows], expected)

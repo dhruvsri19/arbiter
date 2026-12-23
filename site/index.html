@@ -3,37 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Win, draw and loss chances for upcoming football matches, worked out from past results.">
-  <title>Arbiter</title>
+  <meta name="description" content="What went wrong, what to do next and who should play: a game plan for every upcoming Premier League, La Liga and Champions League match.">
+  <title>Arbiter: a game plan for every match</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Arbiter">
+  <meta property="og:title" content="A game plan for both sides of every match">
+  <meta property="og:description" content="What went wrong in the last ten, what to do about it against this opponent, and who should play. Premier League, La Liga and Champions League.">
+  <meta property="og:image" content="https://dhruvsri19.github.io/arbiter/share.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="wordmark" href="index.html">Arbiter</a>
-      <nav id="tabs" class="tabs" aria-label="Competitions" hidden></nav>
-      <p id="updated-at" class="updated"></p>
-    </div>
+  <a class="skip" href="#app">Skip to the matches</a>
+  <header class="masthead">
+    <a class="wordmark" href="index.html">Arbiter</a>
+    <nav id="competitions" class="competitions" aria-label="Competitions"></nav>
   </header>
-
-  <div class="page">
-    <main id="app">
-      <p class="status">Loading predictions...</p>
-      <noscript><p class="status">This page needs JavaScript to show the predictions.</p></noscript>
-    </main>
-
-    <footer class="footer">
-      <p>Unofficial. Not betting advice. Not affiliated with any club or league. Club crests belong to their clubs and load from football-data.org.</p>
-      <p>
-        Data sources:
-        <a href="https://www.football-data.co.uk/">football-data.co.uk</a> (results and odds) and
-        <a href="https://github.com/openfootball/football.json">openfootball</a> (fixtures).
-      </p>
-      <p>Football data provided by the <a href="https://www.football-data.org/">Football-Data.org</a> API.</p>
-      <p id="example-link" hidden><a href="report.html">Example match report: Barcelona v Real Madrid, May 2025</a></p>
-    </footer>
-  </div>
-
-  <script type="module" src="app.js"></script>
+  <main id="app" class="page">
+    <p class="status">Loading the matches…</p>
+    <noscript><p class="status">This page needs JavaScript to show the matches.</p></noscript>
+  </main>
+  <footer id="footer" class="footer"></footer>
+  <script type="module" src="home.js"></script>
 </body>
 </html>

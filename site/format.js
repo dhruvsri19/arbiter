@@ -13,22 +13,6 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const POSITION_GROUPS = [
-  { code: "G", label: "Goalkeeper" },
-  { code: "D", label: "Defenders" },
-  { code: "M", label: "Midfielders" },
-  { code: "F", label: "Forwards" },
-];
-
-// The five kinds footy/report.py writes, in display order.
-const INSIGHT_GROUPS = [
-  { title: "Strengths", kind: "strength" },
-  { title: "Weaknesses", kind: "weakness" },
-  { title: "What didn't work", kind: "misfit" },
-  { title: "Suggested approach", kind: "tactic" },
-  { title: "Changes for different situations", kind: "tweak" },
-];
-
 /**
  * Round outcome probabilities into whole percentages that always sum to 100
  * using the largest-remainder method (ties go to the earlier item).
@@ -77,18 +61,43 @@ export function formatShortDate(isoDate) {
   return `${day} ${monthName} ${year}`;
 }
 
+// Every time on the site is shown in Indian Standard Time.
+const IST = "Asia/Kolkata";
+// The data files give kickoffs in the league's own time (see footy/fixtures.py).
+const LEAGUE_ZONES = { E0: "Europe/London", SP1: "Europe/Madrid", CL: "Europe/Paris" };
+
+/** The clock in a time zone at one moment: { date: "2026-12-27", time: "01:30" }. */
+function clockIn(zone, moment) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  }).formatToParts(moment).map(({ type, value }) => [type, value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
 /**
- * Format an ISO timestamp ("2026-12-22T18:03:00Z") as
- * "Updated 22 Dec, 18:03 UTC". Empty when there is no usable time.
+ * A kickoff in IST. An evening match in Europe is often the next day in India,
+ * so the date can change too. Without a time, only the league's date is known.
  */
+export function kickoffInIndia(code, date, time) {
+  const zone = LEAGUE_ZONES[code];
+  if (!time || !zone) {
+    return { date, time: null };
+  }
+  // Pretend the league's clock shows UTC, then see how far off that is.
+  const guess = Date.parse(`${date}T${time}:00Z`);
+  const shown = clockIn(zone, guess);
+  const offset = Date.parse(`${shown.date}T${shown.time}:00Z`) - guess;
+  return clockIn(IST, guess - offset);
+}
+
+/** "2026-12-22T18:03:00Z" -> "Updated 22 Dec, 23:33 IST". Empty without a usable time. */
 export function formatGeneratedAt(isoTimestamp) {
   const time = new Date(isoTimestamp || NaN);
   if (Number.isNaN(time.getTime())) {
     return "";
   }
-  const iso = time.toISOString();
-  const dayAndMonth = formatShortDate(iso.slice(0, 10)).replace(/ \d+$/, "");
-  return `Updated ${dayAndMonth}, ${iso.slice(11, 16)} UTC`;
+  const clock = clockIn(IST, time);
+  return `Updated ${formatShortDate(clock.date).replace(/ \d+$/, "")}, ${clock.time} IST`;
 }
 
 /**
@@ -140,82 +149,38 @@ export function compareBrier(modelBrier, otherBrier) {
   return "equal to";
 }
 
-/**
- * Group predicted starters by position in display order:
- * Goalkeeper (G), Defenders (D), Midfielders (M), Forwards (F), then any other code.
- */
-export function groupPlayersByPosition(players) {
-  if (!Array.isArray(players) || players.length === 0) {
-    return [];
-  }
-  const byCode = new Map();
-  for (const player of players) {
-    const code = player?.position ?? "Other";
-    if (!byCode.has(code)) {
-      byCode.set(code, []);
-    }
-    byCode.get(code).push(player);
-  }
+/** 1 -> "1st", 2 -> "2nd", 11 -> "11th". */
+export function ordinal(n) {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  return n + (teen ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
+}
 
-  const groups = [];
-  for (const { code, label } of POSITION_GROUPS) {
-    if (byCode.has(code)) {
-      groups.push({ code, label, players: byCode.get(code) });
-      byCode.delete(code);
-    }
-  }
-  for (const [code, remaining] of byCode.entries()) {
-    groups.push({ code, label: code, players: remaining });
-  }
-  return groups;
+/** "#d3141f" -> how bright it looks, from 0 (black) to 1 (white), as WCAG defines it. */
+export function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Black or white, whichever is easier to read on this colour. */
+export function inkOn(hex) {
+  const light = luminance(hex);
+  return 1.05 / (light + 0.05) >= (light + 0.05) / 0.05 ? "#ffffff" : "#000000";
+}
+
+function distance(a, b) {
+  const part = (hex, i) => parseInt(hex.slice(i, i + 2), 16);
+  return Math.hypot(...[1, 3, 5].map((i) => part(a, i) - part(b, i)));
 }
 
 /**
- * Group team insights into ordered categories for display.
- * Unrecognized kinds are preserved at the end rather than dropped.
+ * One colour per team. As with real kits, the away team changes when the two
+ * are too alike: to its second colour, or to grey if that is no better.
  */
-export function groupInsights(insights) {
-  if (!Array.isArray(insights) || insights.length === 0) {
-    return [];
-  }
-
-  const kindToTitle = new Map(INSIGHT_GROUPS.map(({ kind, title }) => [kind, title]));
-
-  const buckets = new Map();
-  for (const insight of insights) {
-    const rawKind = String(insight?.kind ?? "").toLowerCase();
-    const title = kindToTitle.get(rawKind) ?? (insight?.kind || "Other");
-    if (!buckets.has(title)) {
-      buckets.set(title, []);
-    }
-    buckets.get(title).push(insight);
-  }
-
-  const ordered = [];
-  for (const group of INSIGHT_GROUPS) {
-    if (buckets.has(group.title)) {
-      ordered.push({ title: group.title, items: buckets.get(group.title) });
-      buckets.delete(group.title);
-    }
-  }
-  for (const [title, items] of buckets.entries()) {
-    ordered.push({ title, items });
-  }
-  return ordered;
-}
-
-/**
- * Compare lineup test averages as displayed to one decimal place.
- * Higher average correct starters is better.
- */
-export function compareLineupTest(modelCorrect, sameAsLastCorrect) {
-  const modelRounded = Number(modelCorrect.toFixed(1));
-  const baselineRounded = Number(sameAsLastCorrect.toFixed(1));
-  if (modelRounded > baselineRounded) {
-    return "model";
-  }
-  if (modelRounded < baselineRounded) {
-    return "same_as_last";
-  }
-  return "tied";
+export function kitColours(home, away, changeKit = "#6b7280") {
+  const ALIKE = 110;
+  const pick = away.find((colour) => distance(colour, home[0]) > ALIKE);
+  return [home[0], pick ?? changeKit];
 }

@@ -95,6 +95,11 @@ def test_output_follows_the_contract(cache):
     assert barca["predicted_lineup"]["correct"] == 11
     assert content["actual"] == {"home_goals": 4, "away_goals": 3}
     assert content["data_through"] < "2025-05-11"
+    top = content["prediction"]["top_scores"]
+    assert len(top) == 3 and [s["prob"] for s in top] == sorted((s["prob"] for s in top), reverse=True)
+    score = content["prediction"]["likely_score"]
+    implied = "home" if score["home"] > score["away"] else "draw" if score["home"] == score["away"] else "away"
+    assert implied == max(("home", "draw", "away"), key=lambda k: content["prediction"]["probs"][k])
 
 
 def test_the_target_and_later_matches_do_not_leak(cache):

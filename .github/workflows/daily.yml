@@ -72,23 +72,19 @@ jobs:
         continue-on-error: true
         env:
           HIGHLIGHTLY_KEY: ${{ secrets.HIGHLIGHTLY_KEY }}
-        run: |
-          if [ -n "$HIGHLIGHTLY_KEY" ]; then
-            python -m footy.collect_current
-          else
-            echo "No HIGHLIGHTLY_KEY secret, so no lineup previews."
-          fi
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+        run: python -m footy.collect_lineups  # a missing key only skips that source
 
       - name: Encrypt downloaded lineups
         id: encrypt
-        if: ${{ hashFiles('api_cache/highlightly/**') != '' }}
+        if: ${{ hashFiles('api_cache/highlightly/**', 'api_cache/champions_league/**') != '' }}
         continue-on-error: true
         env:
           HIGHLIGHTLY_KEY: ${{ secrets.HIGHLIGHTLY_KEY }}
         run: |
           rm -f lineups.enc
           test -n "$HIGHLIGHTLY_KEY"
-          tar -czf "$RUNNER_TEMP/lineups.tgz" api_cache/highlightly
+          tar -czf "$RUNNER_TEMP/lineups.tgz" api_cache
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:HIGHLIGHTLY_KEY -in "$RUNNER_TEMP/lineups.tgz" -out lineups.enc
 
       - name: Save downloaded lineups
@@ -99,15 +95,28 @@ jobs:
           path: lineups.enc
           key: lineups-encrypted-${{ github.run_id }}
 
-      - name: Build lineup previews
+      - name: Build predicted lineups
         continue-on-error: true
-        run: python -m footy.preview
+        run: python -m footy.lineups
+
+      # Also an extra: without it the site shows its predictions as usual.
+      - name: Build game plans
+        continue-on-error: true
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+        run: python -m footy.gameplan
+
+      # Not an extra: without these files the pages have nothing to show, so a
+      # failure here stops the job and leaves the published site as it was.
+      - name: Split the data into one small file per page
+        run: python -m footy.pack
 
       - name: Stage site without sample data
         run: |
           rm -rf "$RUNNER_TEMP/site"
           cp -R site "$RUNNER_TEMP/site"
           rm -f "$RUNNER_TEMP/site/data/sample.json" "$RUNNER_TEMP/site/data/sample_report.json"
+          rm -f "$RUNNER_TEMP/site/data/gameplans.json" "$RUNNER_TEMP/site/data/lineups.json"  # already split
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

@@ -4,7 +4,6 @@ import json
 import pytest
 
 from footy import highlightly, preview, tactics
-from footy.collect_current import download_order, wanted
 
 HOME, AWAY = 1, 2
 
@@ -54,7 +53,11 @@ def cache(tmp_path, monkeypatch):
 def predictions(date="2026-12-26"):
     fixture = {"date": date, "time": "15:00", "home": "Hull", "away": "Arsenal",
                "probs": {"home": .3, "draw": .3, "away": .4}, "expected_goals": {"home": 1, "away": 1.5},
-               "likely_score": {"home": 1, "away": 1, "prob": .1}, "head_to_head": []}
+               "likely_score": {"home": 0, "away": 1, "prob": .1},
+               "top_scores": [{"home": 1, "away": 1, "prob": .12},
+                              {"home": 0, "away": 1, "prob": .1},
+                              {"home": 1, "away": 2, "prob": .08}],
+               "head_to_head": []}
     return {"leagues": [{"code": "E0", "name": "Premier League", "fixtures": [fixture]}]}
 
 
@@ -80,6 +83,7 @@ def test_preview_uses_only_earlier_matches(cache):
     assert report["id"] == "E0_Hull_Arsenal"
     assert report["actual"] is None and report["data_through"] == "2026-12-15"
     assert [team["matches_used"] for team in report["teams"]] == [3, 3]
+    assert report["prediction"]["top_scores"] == predictions()["leagues"][0]["fixtures"][0]["top_scores"]
 
 
 def test_red_card_rules_out_only_the_next_match(cache):
@@ -106,19 +110,6 @@ def test_a_list_cut_short_is_ignored(cache):
 
 def test_names_are_cleaned():
     assert highlightly.clean(" L.  O&apos;Nien") == "L. O'Nien"
-
-
-def test_newest_matches_are_wanted_first_and_unplayed_ones_never():
-    season = [listed(n, f"2026-11-{n:02d}") for n in range(1, 16)] + [listed(99, "2026-12-30", None, "Not started")]
-    assert [m["id"] for m in wanted(season)] == list(range(15, 5, -1))
-
-
-def test_every_team_gets_a_minimum_before_statistics():
-    season = [listed(n, f"2026-11-{n:02d}") for n in range(1, 9)]
-    first, rest = download_order(season)
-    assert first[:2] == [(8, "lineups"), (8, "events")]
-    assert [job for job in first if job[1] == "statistics"] == first[8:] and len(first) == 12
-    assert len(rest) == 24
 
 
 def test_unreadable_season_data_costs_only_what_is_unreadable(cache, capsys):

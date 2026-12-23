@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="The likely score, the chances, both game plans, both lineups and what went wrong in each team's last ten matches.">
+  <title>Match plan · Arbiter</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Arbiter">
+  <meta property="og:title" content="The game plan for both sides">
+  <meta property="og:description" content="See both teams move on the tactics board, who should play, and what decided their last ten matches.">
+  <meta property="og:image" content="https://dhruvsri19.github.io/arbiter/share.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#app">Skip to the match</a>
+  <header class="masthead">
+    <a class="wordmark" href="index.html">Arbiter</a>
+    <a id="back" class="back" href="index.html">All matches</a>
+  </header>
+  <main id="app">
+    <p class="status page">Loading the match…</p>
+    <noscript><p class="status page">This page needs JavaScript to show the match.</p></noscript>
+  </main>
+  <footer id="footer" class="footer"></footer>
+  <script type="module" src="match.js"></script>
+</body>
+</html>

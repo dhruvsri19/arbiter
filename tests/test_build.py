@@ -66,9 +66,32 @@ def test_output_follows_the_contract(results, fixtures):
     assert league["backtest"]["to"] == league["trained_through"]
     assert league["track_record"].keys() == sample_league["track_record"].keys()
     for fixture, sample_fixture in zip(league["fixtures"], sample_league["fixtures"], strict=True):
-        assert fixture.keys() == sample_fixture.keys()
+        assert fixture.keys() == sample_fixture.keys() | {"top_scores", "form_effect", "score_map"}
         assert sum(fixture["probs"].values()) == pytest.approx(1, abs=2e-4)
         assert all(round(p, 4) == p for p in fixture["probs"].values())
+        assert len(fixture["top_scores"]) == 3
+        assert [s.keys() for s in fixture["top_scores"]] == [{"home", "away", "prob"}] * 3
+        assert [s["prob"] for s in fixture["top_scores"]] == sorted(
+            (s["prob"] for s in fixture["top_scores"]), reverse=True
+        )
+        outcome = max(("home", "draw", "away"), key=lambda k: fixture["probs"][k])
+        score = fixture["likely_score"]
+        implied = "home" if score["home"] > score["away"] else "draw" if score["home"] == score["away"] else "away"
+        assert implied == outcome
+        effect = fixture["form_effect"]
+        assert effect.keys() == {"home", "away", "without"}
+        for side in ("home", "away"):
+            assert effect[side].keys() == {"since", 
+                "matches", "goals_for", "expected_for", "goals_against", "expected_against"
+            }
+            assert type(effect[side]["matches"]) is int
+            assert type(effect[side]["goals_for"]) is int
+            assert type(effect[side]["goals_against"]) is int
+        assert effect["without"].keys() == {"home", "away"}
+    assert league["fixtures"][0]["form_effect"]["home"]["matches"] == 10
+    assert league["fixtures"][0]["form_effect"]["away"] == {
+        "since": None, "matches": 0, "goals_for": 0, "expected_for": 0.0, "goals_against": 0, "expected_against": 0.0
+    }
     assert league["fixtures"][1]["time"] is None
     assert league["fixtures"][0]["form"]["home"]
     assert league["fixtures"][0]["form"]["away"] == []
@@ -217,3 +240,36 @@ def test_damaged_ledger_fails_cleanly_and_leaves_both_files_untouched(
     assert out.read_text() == "old-json"
     assert ledger_path.read_text() == "corrupt,csv\n1,2\n"
     assert not list(results.glob("*.tmp"))
+
+
+def test_predict_fixture_and_ledger_use_result_consistent_likely_score():
+    from footy.model import Model
+
+    balanced = Model({}, {}, base=0.1, home_advantage=0.2, rho=-0.1, unseen=0.0)
+    fixture = types.SimpleNamespace(date=pd.Timestamp("2026-09-05"), time="15:00", home="A", away="B")
+    prediction = build.predict_fixture(balanced, fixture, {}, pd.Timestamp(TODAY))
+
+    assert prediction["probs"]["home"] > prediction["probs"]["draw"]
+    assert prediction["probs"]["home"] > prediction["probs"]["away"]
+    assert prediction["likely_score"]["home"] > prediction["likely_score"]["away"]
+    assert prediction["top_scores"][0]["home"] == prediction["top_scores"][0]["away"] == 1
+    assert prediction["top_scores"][0]["prob"] > prediction["likely_score"]["prob"]
+    assert [s["prob"] for s in prediction["top_scores"]] == sorted(
+        (s["prob"] for s in prediction["top_scores"]), reverse=True
+    )
+
+    row = build._ledger_row("E0", f"{TODAY}T00:00:00Z", prediction, "2627")
+    assert (row["score_home"], row["score_away"]) == (
+        prediction["likely_score"]["home"],
+        prediction["likely_score"]["away"],
+    )
+
+
+def test_newcomers_keep_unadjusted_expected_goals_in_form_effect(results, fixtures):
+    fixtures.rows = [("2026-09-05", "15:00", "NewHome", "NewAway")]
+    code, output = run(results)
+    assert code == 0
+    fixture = output["leagues"][0]["fixtures"][0]
+    effect = fixture["form_effect"]
+    assert effect["home"]["matches"] == 0 and effect["away"]["matches"] == 0
+    assert fixture["expected_goals"] == effect["without"]

@@ -14,6 +14,8 @@ football has slightly more 0-0 and 1-1 draws than that, because the two scores
 are not quite independent. Dixon and Coles (1997) fixed it by multiplying the
 four lowest scores by a factor tau, controlled by one number, rho.
 """
+from bisect import bisect_left
+from collections import defaultdict
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -36,16 +38,26 @@ RHO_LIMIT = 0.2   # real leagues give roughly -0.15 to 0.05
 MIN_TAU = 1e-6
 MAX_GOALS = 20    # the score grid runs from 0-0 to 20-20
 
+# Recent form adjusts expected goals after fitting. The weight was chosen on
+# 2021/22 to 2023/24 (see section 7 of docs/experiments.md).
+FORM_MATCHES = 10
+FORM_WEIGHT = 0.1
+FORM_PRIOR = 15
+
 
 @dataclass(frozen=True)
 class Model:
-    """Fitted numbers. Teams missing from the dicts are treated as promoted."""
+    """Fitted numbers. Teams missing from the dicts are treated as promoted.
+
+    competitions is only set by europe.fit: {code: (base, home_advantage)}.
+    """
     attack: dict
     defence: dict
     base: float
     home_advantage: float
     rho: float
     unseen: float = PROMOTED_PRIOR
+    competitions: dict | None = None
 
 
 def tau(x, y, lam, mu, rho):
@@ -181,12 +193,63 @@ def at_neutral_ground(model):
     return replace(model, base=model.base + model.home_advantage / 2, home_advantage=0.0)
 
 
-def score_grid(model, home, away):
+def form_history(matches):
+    """{team: its matches, oldest first}: sorted once, so looking up a last ten is quick."""
+    history = defaultdict(list)
+    for match in matches.sort_values("date", kind="stable").itertuples():
+        history[match.home].append(match)
+        history[match.away].append(match)
+    return history
+
+
+def recent_goals(model, history, team, as_of):
+    """Goals for and against in a team's last matches before as_of, next to what
+    the model expects for those same matches."""
+    played = history.get(team, [])
+    end = bisect_left(played, as_of, key=lambda match: match.date)  # never look at the future
+    recent = played[max(0, end - FORM_MATCHES):end]
+    total = {"matches": len(recent), "since": f"{recent[0].date:%Y-%m-%d}" if recent else None, "goals_for": 0, "expected_for": 0.0,
+             "goals_against": 0, "expected_against": 0.0}
+    for match in recent:
+        venue = model
+        if model.competitions:  # each league has its own scoring level and home advantage
+            base, home_advantage = model.competitions[match.competition]
+            venue = replace(model, base=base, home_advantage=home_advantage)
+        if getattr(match, "neutral", False):
+            venue = at_neutral_ground(venue)
+        goals, expected = (match.home_goals, match.away_goals), goal_averages(venue, match.home, match.away)
+        us, them = (0, 1) if match.home == team else (1, 0)
+        total["goals_for"] += int(goals[us])
+        total["goals_against"] += int(goals[them])
+        total["expected_for"] += expected[us]
+        total["expected_against"] += expected[them]
+    return total
+
+
+def adjust_for_form(model, history, home, away, as_of):
+    """(home average, away average, the numbers behind them).
+
+    A team that has scored more than expected lately gets a little more now, and
+    so does the opponent of a team that has conceded more. FORM_PRIOR pulls each
+    ratio towards 1 and the small FORM_WEIGHT keeps the effect modest.
+    """
+    lam, mu = goal_averages(model, home, away)
+    ours, theirs = (recent_goals(model, history, team, as_of) for team in (home, away))
+
+    def ratio(form, side):
+        return (form[f"goals_{side}"] + FORM_PRIOR) / (form[f"expected_{side}"] + FORM_PRIOR)
+
+    averages = (lam * (ratio(ours, "for") * ratio(theirs, "against")) ** FORM_WEIGHT,
+                mu * (ratio(theirs, "for") * ratio(ours, "against")) ** FORM_WEIGHT)
+    return averages, {"home": ours, "away": theirs, "without": {"home": lam, "away": mu}}
+
+
+def score_grid(model, home, away, averages=None):
     """grid[x, y] = probability that the match ends x-y.
 
     Every published number is read off this one grid, so they always agree.
     """
-    lam, mu = goal_averages(model, home, away)
+    lam, mu = goal_averages(model, home, away) if averages is None else averages
     # tau must stay positive for all four scores. Only an extreme mismatch
     # (an average above 5 goals) can make this narrow rho.
     rho = np.clip(model.rho, -0.99 / max(lam, mu, 1), 0.99 / max(lam * mu, 1))
@@ -209,6 +272,22 @@ def expected_goals(grid):
 
 
 def likeliest_score(grid):
-    """(home goals, away goals, probability) of the single likeliest score."""
-    x, y = np.unravel_index(np.argmax(grid), grid.shape)
+    """(home goals, away goals, probability) of the likeliest score for the likeliest result.
+
+    Picks the likeliest of [home win, draw, away win] (ties take the first),
+    then the highest-probability score in that part of the grid. Its
+    probability stays its chance over the whole grid.
+    """
+    rows, cols = np.indices(grid.shape)
+    masks = (rows > cols, rows == cols, rows < cols)
+    # Four decimals is what we publish, so the score agrees with the shown chances.
+    mask = masks[int(np.argmax(outcome_probabilities(grid).round(4)))]
+    x, y = np.unravel_index(np.argmax(np.where(mask, grid, -1.0)), grid.shape)
     return int(x), int(y), float(grid[x, y])
+
+
+def top_scores(grid, count=3):
+    """The count likeliest exact scores overall, [(home, away, probability)], highest first."""
+    # Stable sort on -grid preserves row-major order on ties, matching np.argmax.
+    flat = np.argsort(-grid, axis=None, kind="stable")[:count]
+    return [(int(x), int(y), float(grid[x, y])) for x, y in zip(*np.unravel_index(flat, grid.shape))]

@@ -28,7 +28,7 @@ COLUMNS = [
     "p_away",
     "xg_home",
     "xg_away",
-    "score_home",
+    "score_home",  # from likely_score (follows the likeliest result)
     "score_away",
 ]
 

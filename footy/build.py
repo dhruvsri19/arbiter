@@ -19,9 +19,11 @@ from footy import europe
 from footy.backtest import run_backtest
 from footy.form import head_to_head, recent_form
 from footy.ledger import LedgerError, append_ledger, ledger_key, read_ledger, track_record
-from footy.model import at_neutral_ground, expected_goals, fit_model, likeliest_score, outcome_probabilities, score_grid
+from footy.model import (adjust_for_form, at_neutral_ground, expected_goals, fit_model,
+                         form_history, likeliest_score, outcome_probabilities, score_grid, top_scores)
 
 ROOT = Path(__file__).resolve().parent.parent
+SCORE_MAP_SIZE = 6
 DEFAULT_OUT = ROOT / "site" / "data" / "predictions.json"
 DEFAULT_LEDGER = ROOT / "ledger" / "predictions.csv"
 CURRENT_SEASON = data.SEASONS[-1]
@@ -68,10 +70,11 @@ def describe(error):
     return " ".join(f"{type(error).__name__}: {error}".split())[:200]
 
 
-def predict_fixture(model, fixture):
+def predict_fixture(model, fixture, history, as_of):
     if getattr(fixture, "neutral", False):
         model = at_neutral_ground(model)
-    grid = score_grid(model, fixture.home, fixture.away)
+    averages, form_effect = adjust_for_form(model, history, fixture.home, fixture.away, as_of)
+    grid = score_grid(model, fixture.home, fixture.away, averages)
     home, draw, away = (round(float(p), 4) for p in outcome_probabilities(grid))
     home_goals, away_goals = expected_goals(grid)
     x, y, prob = likeliest_score(grid)
@@ -83,6 +86,11 @@ def predict_fixture(model, fixture):
         "probs": {"home": home, "draw": draw, "away": away},
         "expected_goals": {"home": round(home_goals, 2), "away": round(away_goals, 2)},
         "likely_score": {"home": x, "away": y, "prob": round(prob, 4)},
+        "top_scores": [{"home": x, "away": y, "prob": round(prob, 4)} for x, y, prob in top_scores(grid)],
+        # The chance of every score up to 5-5: score_map[home goals][away goals].
+        "score_map": [[round(float(p), 4) for p in row[:SCORE_MAP_SIZE]] for row in grid[:SCORE_MAP_SIZE]],
+        "form_effect": {side: {name: round(value, 2) if isinstance(value, float) else value for name, value in numbers.items()}
+                        for side, numbers in form_effect.items()},
     }
 
 
@@ -118,6 +126,7 @@ def build_league(code, matches, fixtures, today, days=14, existing_ledger=(), re
     fixtures = fixtures if "season" in fixtures else fixtures.assign(season=CURRENT_SEASON)
     model = european["model"] if european else fit_model(matches, today, CURRENT_SEASON)
     form_matches = european["form_matches"] if european else matches
+    history = form_history(form_matches)
 
     dates = fixtures["date"].dt.normalize()
     display_fixtures = fixtures[dates < today + pd.Timedelta(days=days)]
@@ -127,7 +136,7 @@ def build_league(code, matches, fixtures, today, days=14, existing_ledger=(), re
     for fixture in display_fixtures.itertuples():
         if (fixture.season, fixture.home, fixture.away) in played:
             continue
-        prediction = predict_fixture(model, fixture)
+        prediction = predict_fixture(model, fixture, history, today)
         predictions_by_match[(prediction["date"], fixture.home, fixture.away)] = prediction
         fixture_entries.append({
             **prediction,
@@ -157,7 +166,7 @@ def build_league(code, matches, fixtures, today, days=14, existing_ledger=(), re
             date_str = f"{fixture.date:%Y-%m-%d}"
             prediction = predictions_by_match.get((date_str, fixture.home, fixture.away))
             if prediction is None:
-                prediction = predict_fixture(model, fixture)
+                prediction = predict_fixture(model, fixture, history, today)
             new_rows.append(_ledger_row(code, stamp, prediction, fixture.season))
 
     scored_ledger = [*existing_ledger, *new_rows] if new_rows else existing_ledger

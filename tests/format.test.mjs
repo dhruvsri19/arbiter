@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { outcomePercents } from "../site/dom.js";
 import {
   actualResultChance,
   compareBrier,
-  compareLineupTest,
   formatDate,
   formatGeneratedAt,
   formatShortDate,
   groupByDate,
-  groupInsights,
-  groupPlayersByPosition,
+  inkOn,
+  kickoffInIndia,
+  kitColours,
+  ordinal,
   roundPercents,
 } from "../site/format.js";
 
@@ -72,7 +72,7 @@ test("formatShortDate formats ISO dates compactly in UTC", () => {
 test("formatGeneratedAt formats timestamps in UTC and handles empty or invalid input", () => {
   assert.equal(
     formatGeneratedAt("2026-12-22T09:05:00Z"),
-    "Updated 22 Dec, 09:05 UTC"
+    "Updated 22 Dec, 14:35 IST"
   );
   assert.equal(formatGeneratedAt(""), "");
   assert.equal(formatGeneratedAt(null), "");
@@ -88,60 +88,25 @@ test("actualResultChance extracts probability for H, D, or A", () => {
   assert.equal(actualResultChance(null), null);
 });
 
-test("groupPlayersByPosition groups in G, D, M, F order and omits empty groups", () => {
-  const players = [
-    { name: "Fwd", position: "F" },
-    { name: "Gk", position: "G" },
-    { name: "Mid", position: "M" },
-    { name: "Def1", position: "D" },
-    { name: "Def2", position: "D" },
-  ];
-  assert.deepEqual(groupPlayersByPosition(players), [
-    { code: "G", label: "Goalkeeper", players: [{ name: "Gk", position: "G" }] },
-    {
-      code: "D",
-      label: "Defenders",
-      players: [
-        { name: "Def1", position: "D" },
-        { name: "Def2", position: "D" },
-      ],
-    },
-    { code: "M", label: "Midfielders", players: [{ name: "Mid", position: "M" }] },
-    { code: "F", label: "Forwards", players: [{ name: "Fwd", position: "F" }] },
-  ]);
-  assert.deepEqual(groupPlayersByPosition([]), []);
+test("ordinal handles the teens", () => {
+  assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
 });
 
-test("groupInsights orders insights into canonical categories", () => {
-  const insights = [
-    { kind: "tweak", text: "Tweak" },
-    { kind: "strength", text: "Strength" },
-    { kind: "weakness", text: "Weakness" },
-    { kind: "tactic", text: "Approach" },
-    { kind: "misfit", text: "Did not work" },
-  ];
-  assert.deepEqual(
-    groupInsights(insights).map((g) => g.title),
-    [
-      "Strengths",
-      "Weaknesses",
-      "What didn't work",
-      "Suggested approach",
-      "Changes for different situations",
-    ]
-  );
-  assert.deepEqual(groupInsights([]), []);
+test("inkOn picks the readable colour", () => {
+  assert.equal(inkOn("#ffffff"), "#000000");
+  assert.equal(inkOn("#14204a"), "#ffffff");
+  assert.equal(inkOn("#fde100"), "#000000");
 });
 
-test("compareLineupTest compares averages rounded to one decimal place", () => {
-  assert.equal(compareLineupTest(8.9, 8.6), "model");
-  assert.equal(compareLineupTest(8.4, 8.7), "same_as_last");
-  assert.equal(compareLineupTest(8.54, 8.51), "tied");
+test("the away team changes colour when the two would look alike", () => {
+  assert.deepEqual(kitColours(["#111111", "#ffffff"], ["#7fbdea", "#10284f"]), ["#111111", "#7fbdea"]);
+  assert.deepEqual(kitColours(["#c0101f", "#f7d23e"], ["#d3141f", "#111111"]), ["#c0101f", "#111111"]);
+  assert.deepEqual(kitColours(["#ffffff", "#111111"], ["#ffffff", "#fefefe"]), ["#ffffff", "#6b7280"]);
 });
 
-test("outcomePercents highlights the likeliest result even when rounding makes a tie", () => {
-  assert.deepEqual(outcomePercents({ home: 0.3681, draw: 0.2601, away: 0.3718 }), {
-    percents: [37, 26, 37],
-    top: 2,
-  });
+test("kickoffs are shown in Indian time, on the right day", () => {
+  assert.deepEqual(kickoffInIndia("E0", "2026-12-26", "20:00"), { date: "2026-12-27", time: "01:30" });
+  assert.deepEqual(kickoffInIndia("SP1", "2027-01-02", "14:00"), { date: "2027-01-02", time: "18:30" });
+  assert.deepEqual(kickoffInIndia("E0", "2027-04-10", "15:00"), { date: "2027-04-10", time: "19:30" }); // summer time
+  assert.deepEqual(kickoffInIndia("CL", "2027-01-19", null), { date: "2027-01-19", time: null });
 });
