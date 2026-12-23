@@ -84,17 +84,24 @@ export function spreadOut(dots) {
 }
 
 /**
- * Which names to print above their dot instead of below, so that no two names
- * overlap. Works on [{x, y, width}] in pixels, x and y being the dot's middle.
+ * Where to print each name so that no two overlap: below its dot if possible,
+ * else above, else slid sideways. Works on [{x, y, width}] in pixels, x and y
+ * being the dot's middle, and returns [{up, slide}] in the same order.
  */
-export function namesAbove(labels, { below = 14, above = -28, height = 15 } = {}) {
+export function placeLabels(labels, { below = 14, above = -28, height = 14, most = 30 } = {}) {
   const taken = [];
-  const clash = (label, shift) => taken.filter((box) =>
-    Math.abs(box.x - label.x) < (box.width + label.width) / 2 && Math.abs(box.y - (label.y + shift)) < height).length;
+  const overlap = (label, shift, slide) => taken.reduce((sum, box) => {
+    const wide = (box.width + label.width) / 2 - Math.abs(box.x - label.x - slide);
+    const high = height - Math.abs(box.y - label.y - shift);
+    return sum + (wide > 0 && high > 0 ? wide : 0);
+  }, 0);
+  const options = [0, 8, -8, 16, -16, 24, -24, most, -most].flatMap((slide) => [{ up: false, slide }, { up: true, slide }]);
   return labels.map((label) => {
-    const up = clash(label, below) > clash(label, above);
-    taken.push({ x: label.x, y: label.y + (up ? above : below), width: label.width });
-    return up;
+    // The first option without overlap wins; if there is none, the one with least.
+    const cost = ({ up, slide }) => overlap(label, up ? above : below, slide);
+    const best = options.find((option) => cost(option) === 0) ?? options.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    taken.push({ x: label.x + best.slide, y: label.y + (best.up ? above : below), width: label.width });
+    return best;
   });
 }
 
@@ -177,12 +184,11 @@ export function renderBoard(names, teams, tactics) {
       width: dot.name.offsetWidth + 4,
     }));
     // A long name near the edge slides inwards instead of being cut off.
-    labels.forEach((label, i) => {
-      const middle = Math.min(Math.max(label.x, label.width / 2), wide - label.width / 2);
-      shown[i].dot.name.style.setProperty("--nudge", `${Math.round(middle - label.x)}px`);
-      label.x = middle;
+    const inside = labels.map((label) => ({ ...label, x: Math.min(Math.max(label.x, label.width / 2), wide - label.width / 2) }));
+    placeLabels(inside).forEach(({ up, slide }, i) => {
+      shown[i].dot.node.classList.toggle("player--up", up);
+      shown[i].dot.name.style.setProperty("--nudge", `${Math.round(inside[i].x - labels[i].x + slide)}px`);
     });
-    namesAbove(labels).forEach((up, i) => shown[i].dot.node.classList.toggle("player--up", up));
   }
   new ResizeObserver(placeNames).observe(pitch);
 

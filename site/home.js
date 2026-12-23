@@ -42,7 +42,7 @@ function renderDays(league) {
   const later = days.splice(DAYS_SHOWN);
   if (later.length) {
     const count = later.reduce((sum, day) => sum + day.querySelectorAll(".card").length, 0);
-    days.push(el("details", "later", el("summary", null, `Show ${count} later matches`), ...later));
+    days.push(el("details", "later", el("summary", null, `Show ${count} later ${count === 1 ? "match" : "matches"}`), ...later));
   }
   return days;
 }

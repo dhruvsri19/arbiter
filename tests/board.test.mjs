@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { linesOf, namesAbove, placesFor, shortNames, situationsFor, spreadOut } from "../site/board.js";
+import { linesOf, placeLabels, placesFor, shortNames, situationsFor, spreadOut } from "../site/board.js";
 import { firstToShow } from "../site/charts.js";
 
 const player = (name, line, slot) => ({ name, line, slot, starts: 1, of: 1 });
@@ -59,6 +59,8 @@ test("an all-out plan takes the full-backs forward and leaves the centre-backs",
   assert.deepEqual([places[1].along > 40, places[2].along, places[3].along, places[4].along > 40], [true, 40, 40, true]);
 });
 
-test("a name moves above its dot when it would cover another name", () => {
-  assert.deepEqual(namesAbove([{ x: 100, y: 100, width: 60 }, { x: 130, y: 102, width: 60 }, { x: 300, y: 100, width: 60 }]), [false, true, false]);
+test("names go below, then above, then sideways, and never overlap", () => {
+  const at = (x, y) => ({ x, y, width: 60 });
+  assert.deepEqual(placeLabels([at(100, 100), at(130, 102), at(300, 100)]).map(({ up }) => up), [false, true, false]);
+  assert.notEqual(placeLabels([at(100, 100), at(120, 100), at(140, 100)])[2].slide, 0);
 });

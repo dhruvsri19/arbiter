@@ -71,7 +71,8 @@ function renderTop(league, fixture, plan) {
         el("h1", "visually-hidden", `${fixture.home} v ${fixture.away}`),
         el("p", "score", el("span", "visually-hidden", "Likely score "), `${home}–${away}`),
         el("p", "score-note", differs
-          ? `The likeliest result is ${result}, and this is its likeliest score (${percent(prob)}). As a single score, ${single.home}–${single.away} is likelier (${percent(single.prob)}).`
+          ? `The likeliest result is ${result}, and this is its likeliest score (${percent(prob)}). As a single score, ${single.home}–${single.away} is ${
+            percent(single.prob) === percent(prob) ? "about as likely" : `likelier (${percent(single.prob)})`}.`
           : `The likeliest score, with a ${percent(prob)} chance.`),
         renderShare(`${fixture.home} ${home}–${away} ${fixture.away}? The game plan for both sides`))),
     plan?.headline ? el("p", "headline", plan.headline) : null);
