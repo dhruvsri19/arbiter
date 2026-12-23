@@ -158,7 +158,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 /* ---------- Match: tabs, sections and what they share */
 .inside .page { gap: 28px; }
 .tabs { display: flex; padding: 4px; border-radius: 26px; background: rgb(255 255 255 / .12); overflow-x: auto; scrollbar-width: none; scroll-margin-top: 8px; }
-.tab { flex: 1 1 auto; min-height: 44px; padding: 0 8px; border-radius: 22px; background: none; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.tab { flex: 1 1 auto; min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: 22px; background: none; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .panel, .part { display: flex; flex-direction: column; min-width: 0; }
 .panel { gap: 64px; scroll-margin-top: 80px; } /* keeps the tabs in view when the back button returns to a tab */
 .part { gap: 24px; }
@@ -199,9 +199,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .pitch-box { position: absolute; left: 20%; width: 60%; height: 15.7%; border: 1.5px solid var(--line); }
 .pitch-box--home { top: -2px; }
 .pitch-box--away { bottom: -2px; }
-.pitch-empty { position: absolute; left: 0; right: 0; text-align: center; font-size: 15px; font-weight: 600; }
-.pitch-empty--home { top: 25%; }
-.pitch-empty--away { bottom: 25%; }
+.pitch-note { text-align: center; font-size: 15px; font-weight: 600; }
 .player {
   position: absolute; z-index: 2; left: calc((1 - var(--y)) * 100%); top: calc(var(--x) * 100%); width: 0; height: 0;
   transition: left .7s cubic-bezier(.3, .9, .3, 1), top .7s cubic-bezier(.3, .9, .3, 1);
@@ -351,15 +349,13 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 
   .chips { flex-wrap: wrap; margin: 0; padding: 0; }
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; }
-  .chips, .pitch { grid-column: 1 / -1; }
+  .chips, .pitch, .pitch-note { grid-column: 1 / -1; }
   .pitch { max-width: 760px; aspect-ratio: 105 / 68; background: repeating-linear-gradient(90deg, #14412f 0 10%, #123a2a 10% 20%); }
   .pitch::before { left: 50%; right: auto; top: 0; bottom: 0; width: 1.5px; height: auto; }
   .pitch::after { width: 17.4%; }
   .pitch-box { top: 20%; bottom: auto; width: 15.7%; height: 60%; }
   .pitch-box--home { left: -2px; }
   .pitch-box--away { left: auto; right: -2px; }
-  .pitch-empty { top: 48%; bottom: auto; width: 50%; }
-  .pitch-empty--away { left: 50%; }
   .player { left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); }
   .player-name { font-size: 13px; }
   .dot { width: 22px; height: 22px; }
@@ -386,6 +382,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 @media (min-width: 1200px) {
   .board { grid-template-columns: minmax(0, 1fr) 700px minmax(0, 1fr); gap: 32px; align-items: center; }
   .pitch { grid-area: 2 / 2; }
+  .pitch-note { grid-row: 3; }
   .order--home { grid-area: 2 / 1; }
   .order--away { grid-area: 2 / 3; }
   .order-do { font-size: 22px; }

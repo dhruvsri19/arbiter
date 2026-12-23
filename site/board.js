@@ -162,7 +162,9 @@ export function situationsFor(names, tactics) {
 const isDoubt = (player) => player.doubt || player.starts * 2 < player.of;
 
 function renderDot(player, side, name) {
-  return el("li", `player player--${side}`, el("span", "dot", isDoubt(player) ? "?" : null), el("span", "player-name", name),
+  const label = el("span", "player-name");
+  label.textContent = name;
+  return el("li", `player player--${side}`, el("span", "dot", isDoubt(player) ? "?" : null), label,
     spoken(`, started ${player.starts} of ${player.of}${player.doubt ? ", an injury doubt" : ""}`));
 }
 
@@ -193,8 +195,7 @@ export function renderBoard(names, teams, tactics) {
   const dots = [];
   teams.forEach((team, i) => {
     if (!team) {
-      pitch.append(el("p", `pitch-empty pitch-empty--${SIDES[i]}`, `No ${names[i]} line-up yet`));
-      return;
+      return; // said under the pitch, where no player can run into it
     }
     const list = el("ul", "eleven");
     list.setAttribute("aria-label", `${names[i]}, predicted eleven`);
@@ -206,6 +207,8 @@ export function renderBoard(names, teams, tactics) {
     });
     pitch.append(list);
   });
+  const missing = names.filter((_, i) => !teams[i]);
+  const note = missing.length ? el("p", "pitch-note", `No ${missing.join(" or ")} line-up yet`) : null;
   const orders = SIDES.map((side) => {
     const box = el("div", `order order--${side}`);
     box.setAttribute("aria-live", "polite");
@@ -267,7 +270,7 @@ export function renderBoard(names, teams, tactics) {
       dots[i].node.style.setProperty("--x", spot.x / LENGTH);
       dots[i].node.style.setProperty("--y", spot.y / WIDTH);
     });
-    pitch.dataset.focus = focusOf(current);
+    pitch.dataset.focus = missing.length ? "both" : focusOf(current); // one side alone has room for its names
     placeNames();
     orders.forEach((box, i) => box.replaceChildren(...renderOrder(names[i], current[i], tactics[i])));
   }
@@ -276,5 +279,5 @@ export function renderBoard(names, teams, tactics) {
   chips.setAttribute("role", "group");
   chips.setAttribute("aria-label", "Choose a moment in the match");
   choose(Math.min(1, situations.length - 1)); // the first moment of play says more than the line-ups
-  return el("div", "board", chips, pitch, ...orders);
+  return el("div", "board", chips, pitch, note, ...orders);
 }
