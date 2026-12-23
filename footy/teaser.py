@@ -149,7 +149,7 @@ def endings(theme, us, them, forecast):
         if fixable:
             yield f"The forecast gives {them.name} {them.win:.0%}, and fixing this is where a better chance would start."
     if abs(likely["home"] - likely["away"]) <= 1:
-        yield f"The likeliest score is {likely['home']}-{likely['away']}, close enough for one change from the bench to matter."
+        yield f"Our likely score is {likely['home']}-{likely['away']}, close enough for one change from the bench to matter."
     if theme == "late":
         yield "The last half-hour may say more about this match than the first hour."
     if theme == "early":

@@ -332,6 +332,12 @@ h4 + p { margin-top: 6px; }
 
 /* ---------------------------------------------------------------- Smaller screens */
 
+/* Twenty-two names do not fit here, so only the side being talked about keeps its own. */
+@media (max-width: 1100px) {
+  .pitch[data-focus="home"] .player--away .player-name, .pitch[data-focus="away"] .player--home .player-name { display: none; }
+  .pitch[data-focus="home"] .player--away .dot, .pitch[data-focus="away"] .player--home .dot { width: 13px; height: 13px; border-width: 1px; }
+}
+
 @media (max-width: 820px) {
   .top { padding: 0; }
   .top-inner { grid-template-columns: 1fr; }
@@ -358,8 +364,6 @@ h4 + p { margin-top: 6px; }
   .block { top: calc(var(--from, 0.2) * 100%); height: calc(var(--long, 0.3) * 100%); left: calc((1 - var(--wide, 0.6)) * 50%); width: calc(var(--wide, 0.6) * 100%); }
   .dot { width: 22px; height: 22px; }
   .player-name { top: 13px; font-size: 0.75rem; font-stretch: 76%; }
-  .pitch[data-focus="home"] .player--away .player-name, .pitch[data-focus="away"] .player--home .player-name { display: none; }
-  .pitch[data-focus="home"] .player--away .dot, .pitch[data-focus="away"] .player--home .dot { width: 13px; height: 13px; border-width: 1px; }
   .pitch-empty { width: 90%; left: 5%; right: auto; top: 25%; }
   .pitch-empty--away { top: 75%; }
   .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding: 4px var(--gutter); scrollbar-width: none; }

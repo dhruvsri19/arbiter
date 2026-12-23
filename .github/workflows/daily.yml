@@ -95,10 +95,6 @@ jobs:
           path: lineups.enc
           key: lineups-encrypted-${{ github.run_id }}
 
-      - name: Build lineup previews
-        continue-on-error: true
-        run: python -m footy.preview
-
       - name: Build predicted lineups
         continue-on-error: true
         run: python -m footy.lineups

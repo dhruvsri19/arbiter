@@ -1,9 +1,14 @@
-# Arbiter: football predictions
+# Arbiter: a game plan for both sides of every match
 
-Win, draw and loss chances for upcoming Premier League, La Liga and Champions
-League matches, from a Dixon-Coles goals model. Backtests compare it with the
-bookmakers, or with a simple baseline where there are no free odds, and a small
-website shows both.
+For every upcoming Premier League, La Liga and Champions League match: what went
+wrong in each team's last ten, what each side should do about it against this
+opponent, who should play and who is injured, next to the likely score and the
+chance of each result. Site: https://dhruvsri19.github.io/arbiter/
+
+The forecast is a Dixon-Coles goals model, compared in backtests with the
+bookmakers (or a simple baseline where there are no free odds). The tactics follow
+rules written in plain Python from measured numbers; turning them into advice is
+judgement, and the site says so. Everything runs on free data and costs nothing.
 
 ## Run it
 
@@ -11,9 +16,17 @@ Needs Python 3.10 or newer.
 
 ```sh
 python3 -m pip install -r requirements.txt
-python3 -m footy.build              # writes site/data/predictions.json
+python3 -m footy.build              # forecasts
+python3 -m footy.gameplan           # what went wrong lately, and tactics
+python3 -m footy.collect_lineups    # lineups and injuries; needs free keys, see below
+python3 -m footy.lineups            # who should play
+python3 -m footy.pack               # splits the data into one small file per page
 python3 -m http.server -d site      # then open http://localhost:8000
 ```
+
+Only `build` and `pack` are essential. Without the others the pages say what is missing.
+
+How each part works: `docs/gameplan.md`, `docs/lineups.md` and `docs/experiments.md`.
 
 Build options:
 
@@ -88,18 +101,23 @@ the ledger is read for scoring only and never written.
 
 ## Daily GitHub workflow
 
-`.github/workflows/daily.yml` runs the tests, builds `site/data/predictions.json`
-with `--record`, commits `ledger/predictions.csv` when new predictions are
-added, and deploys `site/` to GitHub Pages every day at 06:17 UTC. To turn it on:
+`.github/workflows/daily.yml` runs the tests, makes the forecasts, commits new
+ones to `ledger/predictions.csv`, downloads lineups and injuries, builds the
+plans and publishes `site/` to GitHub Pages every day at 06:17 UTC (11:47 IST).
+If lineups or plans fail, the forecasts are still published. If the forecasts
+fail, the site stays as it was. To turn it on:
 
 1. Create a GitHub repository and push this project.
 2. In **Settings > Pages > Source**, choose **GitHub Actions**.
 3. Open the **Actions** tab and run the **Daily predictions** workflow once by
    hand (`workflow_dispatch`) to publish right away.
 
-The example match report is not published this way: it needs the downloaded
-API-Football data, which stays on your computer. On the public site its page
-says the report has not been built yet, and the main page hides its link.
+It uses three secrets (**Settings > Secrets and variables > Actions**), all free:
+`FOOTBALL_DATA_KEY` (football-data.org: fixtures and the Champions League),
+`HIGHLIGHTLY_KEY` (Premier League and La Liga lineups) and `API_FOOTBALL_KEY`
+(Champions League lineups and injuries). A missing key only leaves that part out.
+Highlightly and API-Football each allow 100 requests a day, shared between this
+job and your computer, so don't also run the collector at home every day.
 
 ## How the backtest avoids using the future
 
@@ -197,25 +215,10 @@ Teams without free domestic results (such as Shakhtar and Slavia Prague) are
 judged on their European matches only, and the site says so. It needs the
 football-data.org key (see "Fixture dates"); without it, the site shows just the two leagues.
 
-## Previews of upcoming matches
+## Lineups and injuries
 
-```
-python3 -m footy.collect_lineups   # this season's lineups, within the free daily limits
-python3 -m footy.build             # score predictions
-python3 -m footy.gameplan          # what went wrong lately, and tactics for each fixture
-python3 -m footy.lineups           # a predicted lineup for each team
-python3 -m footy.preview           # season-long lineup and style numbers
-```
-
-Lineups come from [Highlightly](https://highlightly.net/)'s free plan (100
-requests a day; save the key as `HIGHLIGHTLY_KEY` in `~/.config/matchday/env`).
-`footy/highlightly.py` translates its answers so that past reports and previews
-share the same counting code. A fixture gets a preview once both teams have at
-least 3 downloaded matches. Chance quality (xG) comes from the results files, so it covers every match this
-season. Playing style (`footy/style.py`) comes from Highlightly's statistics and
-appears once 12 teams have at least 3 matches with them. Both are judged against
-the league average.
-
-The daily GitHub workflow does all three steps if the repository has a secret
-called `HIGHLIGHTLY_KEY` (**Settings > Secrets and variables > Actions**). Both
-places share the same 100 requests a day, so don't also run the collector at home.
+Lineups come from [Highlightly](https://highlightly.net/) and, for Champions
+League teams outside England and Spain, [API-Football](https://www.api-football.com/),
+which also has the injury lists. [TheSportsDB](https://www.thesportsdb.com/) says
+which match has which number. Save the keys in `~/.config/matchday/env`. Raw
+answers stay in `api_cache/`, which is never committed.
