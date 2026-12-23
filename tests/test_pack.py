@@ -20,7 +20,7 @@ def test_each_match_gets_its_own_file_and_old_ones_go(tmp_path):
     assert pack.main(["--data", str(tmp_path)]) == 0  # lineups.json is missing, which is fine
     assert [f.name for f in (tmp_path / "matches").iterdir()] == ["CL_Bodo-Glimt_Ath-Madrid.json"]
     match = json.loads((tmp_path / "matches" / "CL_Bodo-Glimt_Ath-Madrid.json").read_text())
-    assert match["plan"] == plan and match["lineup"] is None and match["fixture"]["score_map"] == [[1]]
+    assert match["plan"]["headline"] == "H" and match["fixture"]["away"] == "Atlético Madrid" and match["lineup"] is None and match["fixture"]["score_map"] == [[1]]
     entry = json.loads((tmp_path / "home.json").read_text())["leagues"][0]["fixtures"][0]
     assert entry["approaches"] == ["Sit in", None] and "score_map" not in entry
 
@@ -29,3 +29,8 @@ def test_without_predictions_nothing_is_touched(tmp_path):
     (tmp_path / "home.json").write_text("old")
     assert pack.main(["--data", str(tmp_path)]) == 1
     assert (tmp_path / "home.json").read_text() == "old"
+
+
+def test_names_are_written_out_in_sentences_but_not_in_ids():
+    text = pack.with_full_names({"id": "SP1_Espanol", "text": "Espanol's plan for Ath Madrid; Celta and Celtic."})
+    assert text == {"id": "SP1_Espanol", "text": "Espanyol's plan for Atlético Madrid; Celta Vigo and Celtic."}

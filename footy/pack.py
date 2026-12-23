@@ -11,11 +11,25 @@ Game plans and lineups are extras: without them the pages say what is missing.
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 from footy.build import DEFAULT_OUT, write_atomically
 from footy.preview import match_id
+
+# The results files shorten club names. The site shows the ones fans use.
+FULL_NAMES = {
+    "Alaves": "Alavés", "Ath Bilbao": "Athletic Club", "Ath Madrid": "Atlético Madrid", "Betis": "Real Betis",
+    "Celta": "Celta Vigo", "Espanol": "Espanyol", "La Coruna": "Deportivo La Coruña", "Malaga": "Málaga",
+    "Santander": "Racing Santander", "Sociedad": "Real Sociedad", "Vallecano": "Rayo Vallecano",
+    "Nott'm Forest": "Nottingham Forest", "Man United": "Man Utd", "Bodo/Glimt": "Bodø/Glimt",
+    "FK Shakhtar Donetsk": "Shakhtar Donetsk", "Fenerbahce": "Fenerbahçe", "Paris SG": "PSG", "Sabah FK": "Sabah",
+    "SK Slavia Praha": "Slavia Prague", "Sp Lisbon": "Sporting CP", "ŠK Slovan Bratislava": "Slovan Bratislava",
+    "Ein Frankfurt": "Eintracht Frankfurt", "M'gladbach": "Mönchengladbach", "Sp Braga": "Braga", "Milan": "AC Milan",
+}
+# Longest first, and only whole words, so "Celta" never matches inside another name.
+SHORT_NAME = re.compile(r"(?<!\w)(" + "|".join(sorted(map(re.escape, FULL_NAMES), key=len, reverse=True)) + r")(?!\w)")
 
 HOME_FIELDS = ("date", "time", "home", "away", "probs", "likely_score")
 
@@ -64,11 +78,22 @@ def pack(predictions, plans, lineups):
 def write(folder, home, matches):
     (folder / "matches").mkdir(exist_ok=True)
     for name, content in matches.items():
-        write_atomically(folder / "matches" / name, to_json(content))
-    write_atomically(folder / "home.json", to_json(home))  # after the pages it links to
+        write_atomically(folder / "matches" / name, to_json(with_full_names(content)))
+    write_atomically(folder / "home.json", to_json(with_full_names(home)))  # after the pages it links to
     for old in (folder / "matches").glob("*.json"):
         if old.name not in matches:
             old.unlink()  # a match that has been played
+
+
+def with_full_names(content):
+    """The same data with every club name written out, inside sentences too. Ids stay as they are."""
+    if isinstance(content, dict):
+        return {key: value if key == "id" else with_full_names(value) for key, value in content.items()}
+    if isinstance(content, list):
+        return [with_full_names(value) for value in content]
+    if isinstance(content, str):
+        return SHORT_NAME.sub(lambda match: FULL_NAMES[match[0]], content)
+    return content
 
 
 def to_json(content):
