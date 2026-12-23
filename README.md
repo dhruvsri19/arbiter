@@ -29,9 +29,12 @@ Only `build` and `pack` are essential. Without the others the pages say what is 
 The site is plain HTML, CSS and JavaScript modules in `site/`, without a build
 step: `home.js` and `match.js` draw the two pages, `board.js` the moving tactics
 board, `charts.js` the last ten, the score map and the side-by-side numbers,
-`tabs.js` the tabs on a phone, and `format.js` holds the logic without a page
-(dates, rounding, colours), which is what the tests cover. `DESIGN.md` explains
-the look.
+`tabs.js` the tabs on a phone, `picker.js` the choice of favourite teams
+(`favourites.js` remembers it in the visitor's browser), and `format.js` holds the
+logic without a page (dates, rounding, colours), which is what the tests cover.
+`return.js` brings a visitor back to the same place in the list, and `rescue.js`
+reloads a page once if one of its files got lost on the way.
+`DESIGN.md` explains the look.
 
 How each part works: `docs/gameplan.md`, `docs/lineups.md` and `docs/experiments.md`.
 

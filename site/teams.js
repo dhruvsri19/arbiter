@@ -19,6 +19,18 @@ export const TEAM_CRESTS = {
   Villarreal: "94.png", "Slovan Bratislava": "7509.png",
 };
 
+// Other names people type when they look for a team. "FC", "Utd" and the like need no entry (see favourites.js).
+export const TEAM_ALIASES = {
+  AEK: ["AEK Athens"], "Athletic Club": ["Athletic Bilbao"], "Atlético Madrid": ["Atleti"], Barcelona: ["Barça"],
+  "Bayern Munich": ["Bayern München"], Brighton: ["Brighton & Hove Albion"], "Club Brugge": ["Bruges"],
+  Coventry: ["Coventry City"], "Deportivo La Coruña": ["Depor"], Dortmund: ["Borussia Dortmund", "BVB"], Hull: ["Hull City"],
+  Inter: ["Inter Milan", "Internazionale"], Ipswich: ["Ipswich Town"], LASK: ["LASK Linz"], Leeds: ["Leeds United"], Lens: ["Racing Club de Lens"],
+  Lille: ["LOSC Lille"], "Man City": ["Manchester City"], "Man Utd": ["Manchester United"], Newcastle: ["Newcastle United"],
+  "Nottingham Forest": ["Nottm Forest", "Nott'm Forest"], PSG: ["Paris Saint-Germain", "Paris SG"], "Racing Santander": ["Racing de Santander"],
+  "RB Leipzig": ["Red Bull Leipzig"], "Sabah": ["Sabah Baku"], "Slavia Prague": ["Slavia Praha"], "Sporting CP": ["Sporting Lisbon"],
+  Tottenham: ["Spurs", "Tottenham Hotspur"], Viking: ["Viking Stavanger"],
+};
+
 // Shirt colours, [main, change], for the players on the board. The change goes
 // with the one at the same place in TEAM_FIELDS below.
 // An unlisted team plays in grey.

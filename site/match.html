@@ -16,6 +16,13 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="fonts/numerals.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="match.js">
+  <link rel="modulepreload" href="board.js">
+  <link rel="modulepreload" href="charts.js">
+  <link rel="modulepreload" href="dom.js">
+  <link rel="modulepreload" href="format.js">
+  <link rel="modulepreload" href="tabs.js">
+  <link rel="modulepreload" href="teams.js">
 </head>
 <body class="inside">
   <a class="skip" href="#app">Skip to the match</a>
@@ -26,10 +33,11 @@
     <button id="share" class="tool tool--share" type="button" hidden><svg aria-hidden="true" width="18" height="20" viewBox="0 0 18 20"><path d="M9 13V1.5M5 5l4-4 4 4M5 8.5H2v10h14v-10h-3"/></svg><span class="tool-word">Share</span></button>
   </header>
   <main id="app">
-    <p class="status">Loading the match…</p>
+    <p class="status">Loading the match… <a class="late" href="">Still nothing? Load the page again</a></p>
     <noscript><p class="status">This page needs JavaScript to show the match.</p></noscript>
   </main>
   <footer id="footer" class="footer"></footer>
+  <script src="rescue.js"></script>
   <script type="module" src="match.js"></script>
 </body>
 </html>
