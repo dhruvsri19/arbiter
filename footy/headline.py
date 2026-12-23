@@ -140,6 +140,8 @@ def pairs(us, them):
     """(kind, how striking, sentence) for headlines about both teams at once. Each states a fact."""
     ours, theirs, same = us.recent, them.recent, us.league == them.league
     recent, other = us.team["rows"][-RECENT:], them.team["rows"][-RECENT:]
+    # "in 5 of their last 10, and Slovan in 6" would read as 6 of 10 when we have fewer of their matches.
+    count = "" if theirs.played == ours.played else f" of their last {theirs.played}"
     attack, defence = best_at(us, "attack"), best_at(them, "defence", same)
     if attack and defence:
         yield "strength meets strength", 4.5, f"{attack}, but {defence}"
@@ -147,10 +149,10 @@ def pairs(us, them):
         yield "neither holds", 4, (f"{us.name} have held {ours.kept} of {ours.led} half-time leads lately, "
                                    f"and {them.name} only {theirs.kept} of {theirs.led}")
     if min(ours.blanks, theirs.blanks) >= 4:
-        yield "both blank", 4, f"{us.name} failed to score in {ours.blanks} of their last {ours.played}, and {them.name} in {theirs.blanks}"
+        yield "both blank", 4, f"{us.name} failed to score in {ours.blanks} of their last {ours.played}, and {them.name} in {theirs.blanks}{count}"
     if min(ours.behind, theirs.behind) >= 4:
         yield "both slow", 3.5, (f"{us.name} have been behind at half-time in {ours.behind} of their last {ours.played}, "
-                                 f"and {them.name} in {theirs.behind}")
+                                 f"and {them.name} in {theirs.behind}{count}")
     if us.is_("second_half_for", "strong") and them.is_("second_half_against", "weak"):
         yield "second half", 2.5, (f"{us.name} score {per_match(us, 'second_half_for')} a match after the break, "
                                    f"and {them.name} let in {per_match(them, 'second_half_against')}")
@@ -171,7 +173,7 @@ def pairs(us, them):
     # Always available, so that no match needs a headline without a fact.
     scored, let_in = sum(row["goals_for"] for row in recent), sum(row["goals_against"] for row in other)
     link = f"but {them.name} have let in only" if let_in <= theirs.played else f"and {them.name} have let in"
-    yield "goals", (scored + let_in) / 20 - 1, f"{us.name} have scored {scored:.0f} in their last {ours.played}, {link} {let_in:.0f}"
+    yield "goals", (scored + let_in) / 20 - 1, f"{us.name} have scored {scored:.0f} in their last {ours.played}, {link} {let_in:.0f}{count and count.replace(' of ', ' in ')}"
 
 
 def write_headline(home, away, used, teaser=""):
