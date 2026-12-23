@@ -73,7 +73,9 @@ nobody, and the list of the match before still counts.
 - **A list for the previous match** is often the newest there is. The text says
   so, and adds that the player may have recovered.
 - **Old lists.** After 10 days an injury is still shown, with its date, but no
-  longer keeps a player out: if we pick him, he is a `doubt`. If he also missed the last two squads he stays out
+  longer keeps a player out: if we pick him, he is a `doubt`. But he needs at
+  least two more starts than the fit player who would replace him; otherwise the
+  fit one plays and he is a close call. If he also missed the last two squads he stays out
   of the eleven and becomes a close call.
 - **Long-term injuries** (cruciate ligament, Achilles, broken bones, surgery)
   never end because a list is silent. The player has to be in a squad again.

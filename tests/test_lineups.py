@@ -211,6 +211,19 @@ def test_an_old_list_is_told_but_no_longer_decides():
     assert "may be fit" not in text["P103"]
 
 
+@pytest.mark.parametrize("starts_injured, picked", [(2, False), (3, True)])
+def test_with_old_injury_news_a_near_tie_goes_to_the_fit_player(starts_injured, picked):
+    # P111 is hurt after the last match. P115 started the matches P111 did not: 2 or 1 of 4.
+    games = [side(1, swaps={11: 15})] * (4 - starts_injured) + [side(1)] * starts_injured
+    src = source(*games)
+    entry = with_news(src, injury_list("2026-12-05", ("P111", "Leg Injury")), day="2027-01-02")
+    assert ("P111" in eleven(entry).values()) == picked
+    assert entry["news"][0]["status"] == ("doubt" if picked else "out")
+    if not picked:
+        assert "P115" in eleven(entry).values() and entry["absent"] == []
+        assert [(c["pick"], c["other"]) for c in entry["contests"]] == [("P115", "P111")]
+
+
 def test_a_match_that_is_still_to_come_is_not_told_in_the_past_tense():
     src = source(*[side(1, swaps={8: 14})] * 2, side(1), side(1, swaps={2: 13}, bench=[(12, "G")]))
     early = injury_list("2026-12-26", ("P102", "Knee Injury"), ("Onana", "Calf Injury"), ("P108", "Knock", True),
