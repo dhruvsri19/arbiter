@@ -9,6 +9,12 @@ import re
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from footy.pack import with_full_names
+
 # Said by anyone about the match as a whole.
 TIGHT = r"one goal could be worth a lot|decided by one goal|Chances should be few|expect a slow start|one goal (might|could) be enough|might settle it"
 LOOSE = r"unlikely to be the end of it|could open up|could be open whatever"
@@ -82,14 +88,57 @@ def misfits(team, formation):
     return [f"{team['name']} ({formation}): {pattern}" for pattern, bad in wrong.items() if bad and re.search(pattern, text.replace("behind the wing-backs", ""))]
 
 
+# Question checks: short pub-chat hook, no banned words, no invented scores.
+BANNED_QUESTION = re.compile(
+    r"\b(?:how\b.+\bcan win|deep dive|finally|ever|bet|bets|betting|odds|bookie|bookies|bookmaker|bookmakers|"
+    r"wager|stake|punter|punters|injury|injuries|injured|fit|fitness|sidelined|suspended|suspension|"
+    r"lineup|line-up|likely score|predict|predicted|prediction|forecast)\b",
+    re.I,
+)
+
+
+def question_problems(plan):
+    """Checks for the per-match question: present, short, ends in '?', no invented scores or banned words."""
+    question = plan.get("question")
+    if not isinstance(question, str) or not question.strip():
+        return ["missing question"]
+    found = []
+    if not question.endswith("?"):
+        found.append(f"question does not end in '?': {question!r}")
+    full = with_full_names(question)
+    if len(full) > 60:
+        found.append(f"question too long ({len(full)} chars): {full!r}")
+    if banned := BANNED_QUESTION.search(question):
+        found.append(f"question uses banned wording {banned.group()!r}: {question!r}")
+    real_scores = {
+        f"{row['goals_for']}-{row['goals_against']}"
+        for team in plan.get("teams", [])
+        for row in team.get("last_matches", [])
+        if row.get("goals_for") is not None and row.get("goals_against") is not None
+    }
+    for match in re.finditer(r"\b\d+[-–]\d+\b", question):
+        score = match.group().replace("–", "-")
+        if score not in real_scores:
+            found.append(f"question has score {match.group()!r} not in last ten matches: {question!r}")
+    return found
+
+
 def main(plans, lineups=None):
     shapes = {}
     if lineups:
         shapes = {entry["id"]: {team["side"]: team["formation"] for team in entry["teams"]} for entry in json.loads(Path(lineups).read_text())["lineups"]}
     plans = json.loads(Path(plans).read_text())["plans"]
     problems = 0
+    seen_questions = {}
     for plan in plans:
-        found = contradictions(plan) + against_the_forecast(plan)
+        found = contradictions(plan) + against_the_forecast(plan) + question_problems(plan)
+        question = plan.get("question")
+        if isinstance(question, str) and question.strip():
+            full = with_full_names(question)
+            if full in seen_questions:
+                found.append(f"duplicate question {full!r} (same as {seen_questions[full]})")
+            else:
+                seen_questions[full] = plan["id"]
         for team in plan["teams"]:
             if shapes.get(plan["id"], {}).get(team["side"]):
                 found += misfits(team, shapes[plan["id"]][team["side"]])

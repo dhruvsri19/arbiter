@@ -7,10 +7,13 @@ the most striking pair wins unless other matches already use it.
 from zlib import crc32
 
 from footy.approach import CLOSE_GAME, FAVOURITE, LEVEL, STARTS_FAST, gap, loses_leads
+from footy.pack import with_full_names
 from footy.postmortem import RECENT, has, points, result
 from footy.ratings import in_league, level
 
 LONGEST = 110
+PREFER_QUESTION = 45
+MAX_QUESTION = 60
 
 
 def nobody(rating, more, league, name, same_league):
@@ -47,7 +50,7 @@ def best_at(side, end, same_league=False):
 
 
 def troubles(them):
-    """(kind, theme, how striking, clause) for what has gone wrong lately."""
+    """(kind, theme, how striking, clause, score or None) for what has gone wrong lately."""
     recent, name = them.recent, them.name
     rows = them.team["rows"][-RECENT:]
     of = f"{recent.played}"
@@ -55,28 +58,29 @@ def troubles(them):
         if has(row, "half_for", "half_against") and row["half_for"] - row["half_against"] >= 2 and result(row) != "W":
             where = "at home to" if row["venue"] == "H" else "at"
             yield ("big lead lost", "late", 5,
-                   f"{name} let a {row['half_for']:.0f}-{row['half_against']:.0f} half-time lead slip {where} {row['opponent']}")
+                   f"{name} let a {row['half_for']:.0f}-{row['half_against']:.0f} half-time lead slip {where} {row['opponent']}", None)
         if row["goals_against"] - row["goals_for"] >= 4:
-            yield "heavy defeat", "defence", 4, f"{name} let in {row['goals_against']:.0f} against {row['opponent']}"
+            score = f"{row['goals_for']:.0f}-{row['goals_against']:.0f}"
+            yield "heavy defeat", "defence", 4, f"{name} let in {row['goals_against']:.0f} against {row['opponent']}", score
     if loses_leads(recent):
         won = f"only {recent.kept}" if recent.kept else "none"
-        yield "leads", "late", 3, f"{name} have led at half-time {'twice' if recent.led == 2 else f'{recent.led} times'} lately and won {won}"
+        yield "leads", "late", 3, f"{name} have led at half-time {'twice' if recent.led == 2 else f'{recent.led} times'} lately and won {won}", None
     twice = sum(has(row, "half_against") and row["goals_against"] - row["half_against"] >= 2 for row in rows)
     if twice >= 4:
-        yield "second halves", "late", twice / 2, f"{name} have let in two or more after the break in {twice} of their last {of}"
+        yield "second halves", "late", twice / 2, f"{name} have let in two or more after the break in {twice} of their last {of}", None
     if recent.behind >= 4:
-        yield "slow starts", "early", recent.behind / 2, f"{name} have trailed at half-time in {recent.behind} of their last {of}"
+        yield "slow starts", "early", recent.behind / 2, f"{name} have trailed at half-time in {recent.behind} of their last {of}", None
     if recent.open >= 5:
-        yield "open defence", "defence", recent.open / 2, f"{name} have given up a lot of chances in {recent.open} of their last {of}"
+        yield "open defence", "defence", recent.open / 2, f"{name} have given up a lot of chances in {recent.open} of their last {of}", None
     if recent.blanks >= 4:
-        yield "blanks", "scoring", recent.blanks / 2, f"{name} have failed to score in {recent.blanks} of their last {of}"
+        yield "blanks", "scoring", recent.blanks / 2, f"{name} have failed to score in {recent.blanks} of their last {of}", None
     if recent.unrewarded >= 3:
-        yield "better side", "finishing", recent.unrewarded / 1.5, f"{name} have been the better side {recent.unrewarded} times lately without winning"
+        yield "better side", "finishing", recent.unrewarded / 1.5, f"{name} have been the better side {recent.unrewarded} times lately without winning", None
     if len(rows) >= 5 and points(rows[-5:]) <= 3 and not any(result(row) == "W" for row in rows[-5:]):
-        yield "winless", "run", 3, f"{name} have no win in five"
+        yield "winless", "run", 3, f"{name} have no win in five", None
     for end, theme in (("defence", "defence"), ("attack", "scoring")):
         if worst_at(them, end):
-            yield f"worst {end}", theme, 3.5, worst_at(them, end)
+            yield f"worst {end}", theme, 3.5, worst_at(them, end), None
 
 
 def replies(theme, us, them):
@@ -176,24 +180,275 @@ def pairs(us, them):
     yield "goals", (scored + let_in) / 20 - 1, f"{us.name} have scored {scored:.0f} in their last {ours.played}, {link} {let_in:.0f}{count and count.replace(' of ', ' in ')}"
 
 
+def _them_fav(us, them):
+    return them.win - us.win >= FAVOURITE
+
+
+def _them_out(us, them):
+    return us.win - them.win >= FAVOURITE
+
+
+def _us_fav(us, them):
+    return us.win - them.win >= FAVOURITE
+
+
+def _us_strong_attack(us, them):
+    return us.attack == "strong"
+
+
+def _them_tight(us, them):
+    return them.defence == "strong"
+
+
+def _them_leaky(us, them):
+    return them.defence == "weak"
+
+
+# The hook on a match card, by the finding behind its headline. As in pairs() and
+# replies(), "them" is the side the finding is about; in pairs() it is the opponent.
+# A template with a condition is only used where it is fair, such as for a favourite.
+QUESTIONS = {
+    "big lead lost": [
+        "Is any lead safe with {them}?",
+        "Can {them} hold their nerve?",
+        "Will {them} close out a lead?",
+        "Have {them} learned to see it out?",
+        "Can {us} punish {them} late?",
+    ],
+    "heavy defeat": [
+        "Will {us} smell blood?",
+        "What does a {score} do to a team?",
+        "How do {them} bounce back?",
+        "Was that hammering just a blip?",
+        (_them_fav, "Have {them} got over that hammering?"),
+        (_us_strong_attack, "Can {them} handle {us}?"),
+    ],
+    "leads": [
+        "Can {them} hold a lead this time?",
+        "Do {them} fade after the break?",
+        "Can {them} finish the job?",
+        "Will {them} drop more points?",
+        (_them_fav, "Can {them} keep control?"),
+        (lambda us, them: not _us_fav(us, them), "Can {us} stay in it late?"),
+    ],
+    "second halves": [
+        "What happens to {them} after half-time?",
+        "Can {them} survive the second half?",
+        "Will {them} fold late on?",
+        "Can {them} hold out for ninety?",
+        (_us_strong_attack, "How late will {us} leave it?"),
+        (_them_fav, "Are {them} vulnerable late?"),
+    ],
+    "slow starts": [
+        "Can {them} survive the first half?",
+        (_them_fav, "Are {them} there for the taking?"),
+        "Will {them} start on time?",
+        "Another slow start for {them}?",
+        "Can {them} keep it level early?",
+        (_us_strong_attack, "Will {us} strike early?"),
+    ],
+    "open defence": [
+        "Can {them} keep the back door shut?",
+        "Will {them} tighten up?",
+        "How many chances will {them} allow?",
+        "Can {them} stop the bleeding?",
+        (_us_strong_attack, "Will {us} tear {them} open?"),
+        (_them_fav, "How long can {them} live dangerously?"),
+    ],
+    "blanks": [
+        "Where will {them} find a goal?",
+        "Can {them} find the net?",
+        "Will {them} draw another blank?",
+        "Have {them} forgotten how to score?",
+        (_them_fav, "Can {them} break through?"),
+        (_them_out, "Do {them} have a goal in them?"),
+    ],
+    "better side": [
+        "Will {them} get what they earn?",
+        "When does the luck turn for {them}?",
+        "Can {them} make it count this time?",
+        "How long can {them} stay unlucky?",
+        (_them_fav, "Will {them} take their chances?"),
+    ],
+    "winless": [
+        "Can {them} stop the slide?",
+        "Is this where {them} turn it round?",
+        "How long does this rut last?",
+        "Have {them} got a win in them?",
+        (_them_fav, "Are {them} wobbling?"),
+        (_them_out, "Can {them} ambush {us}?"),
+    ],
+    "worst defence": [
+        "Can {them} keep the back door shut?",
+        "Can {them} plug the gaps?",
+        "Can {them} hold {us} out?",
+        "Will {them} shut up shop?",
+        (_us_strong_attack, "How many do {us} want?"),
+        (_them_fav, "Can {them} outscore {us}?"),
+    ],
+    "worst attack": [
+        (_them_out, "Could {them} spring a shock?"),
+        "Where will {them} get a goal from?",
+        "Can {them} trouble {us}?",
+        "Will {them} nick one?",
+        "How do {them} score here?",
+        (_them_fav, "Have {them} got enough up front?"),
+    ],
+    "strength meets strength": [
+        "Can {them} stop {us}?",
+        "What gives first here?",
+        "Will {us} crack {them}?",
+        "Great attack or great defence?",
+        "Can {us} break the wall?",
+        "Can {them} hold {us}?",
+    ],
+    "neither holds": [
+        "Is half-time just the warm-up?",
+        "Will either side hold a lead?",
+        "Who throws it away first?",
+        "Can {us} or {them} see it out?",
+        "Late drama between {us} and {them}?",
+    ],
+    "both blank": [
+        "Who scores first, if anyone?",
+        "Can either side find a goal?",
+        "Will {us} or {them} break out?",
+        "Who scores: {us} or {them}?",
+        "One goal settles this?",
+    ],
+    "both slow": [
+        "Who wakes up first?",
+        "Will this only start after half-time?",
+        "Can {us} or {them} start fast?",
+        "Who starts: {us} or {them}?",
+        "Will {us} or {them} strike first?",
+    ],
+    "second half": [
+        "Will {us} wait for the second half?",
+        "Can {them} hold on after the break?",
+        "Will {us} run away late on?",
+        "Will {us} hurt {them} late?",
+        "Can {them} last the ninety?",
+    ],
+    "corners": [
+        "Could corners settle it?",
+        "Can {them} handle the corners?",
+        "Will {us} settle it from a corner?",
+        "How costly are corners for {them}?",
+    ],
+    "wall": [
+        "Can {us} break {them} down?",
+        "Will {us} get through {them}?",
+        "Do {us} have a key for {them}?",
+        "How do {us} unlock {them}?",
+        "Can {us} find a crack?",
+    ],
+    "streak": [
+        "Can {them} stop the streak?",
+        "Who stops {us} now?",
+        "Will {us} make it another?",
+        "Can {them} end the run?",
+        "Are {us} too hot to handle?",
+    ],
+    "long odds": [
+        "Can {them} cause an upset?",
+        "Is this as one-sided as it looks?",
+        "Will {us} cruise through this?",
+        "Can {them} stay in this?",
+        "Do {them} have a puncher's chance?",
+        (_us_strong_attack, "How many will {us} score?"),
+    ],
+    "clean sheets": [
+        "Who blinks first?",
+        "Can {them} score against {us}?",
+        "Another clean sheet for {us}?",
+        "Can {them} crack {us}?",
+        "Will {us} shut {them} out?",
+        "Do {them} have a way through?",
+    ],
+    "goals": [
+        (_us_strong_attack, "Who can stop {us} scoring?"),
+        "Will {us} break {them} down?",
+        "Who finds the net first?",
+        "Where do the goals come from?",
+        (_us_strong_attack, "How do {them} hold {us}?"),
+        "Can {us} unlock {them}?",
+        (_us_strong_attack, "Can {us} keep scoring here?"),
+        (_them_tight, "Can {us} breach {them}?"),
+        (_them_leaky, "Will this one open up?"),
+        (_us_fav, "Will {us} have too much?"),
+        (_them_fav, "Can {them} outgun {us}?"),
+    ],
+}
+
+GENERAL_QUESTIONS = [
+    "Who wants it more, {us} or {them}?",
+    "Can {us} see off {them}?",
+    "Can {us} edge out {them}?",
+    "Where do {us} hurt {them}?",
+    "Can {them} spoil it for {us}?",
+    "Will {us} or {them} blink?",
+    "{us} or {them}?",
+]
+
+
+def _question_candidates(entries, us, them, score):
+    options = []
+    for entry in entries:
+        condition, template = entry if isinstance(entry, tuple) else (None, entry)
+        if condition and not condition(us, them):
+            continue
+        if "{score}" in template and not score:
+            continue
+        options.append((template, template.format(us=us.name, them=them.name, score=score)))
+    return options
+
+
+def pick_question(kind, us, them, score, used):
+    """Choose a short question about the headline's finding. Each list has its best hook first."""
+    kind_options = _question_candidates(QUESTIONS[kind], us, them, score)
+    fitting = [option for option in kind_options if len(with_full_names(option[1])) <= MAX_QUESTION]
+    unused = [option for option in fitting if not used[("question_text", option[1])]]
+    if not unused:
+        general = _question_candidates(GENERAL_QUESTIONS, us, them, score)
+        gen_fitting = [option for option in general if len(with_full_names(option[1])) <= MAX_QUESTION]
+        unused = [option for option in gen_fitting if not used[("question_text", option[1])]]
+        pool = unused or fitting or gen_fitting or kind_options or general
+    else:
+        pool = unused
+
+    def cost(option):
+        template, text = option
+        return (
+            used[("question_text", text)],
+            used[("question_template", template)],
+            len(with_full_names(text)) > PREFER_QUESTION,
+        )
+
+    template, question = min(pool, key=cost)
+    used[("question_template", template)] += 1
+    used[("question_text", question)] += 1
+    return question
+
+
 def write_headline(home, away, used, teaser=""):
-    """The headline for one match. used counts the parts of earlier ones."""
+    """(headline, question) for one match. used counts the parts of earlier ones."""
     found = []
     for us, them in ((home, away), (away, home)):
-        for kind, theme, striking, clause in troubles(them):
+        for kind, theme, striking, clause, score in troubles(them):
             for reply, fit, answer in replies(theme, us, them):
-                found.append((striking + fit, [("kind", kind), ("reply", reply)], f"{clause}, {answer}."))
+                found.append((striking + fit, [("kind", kind), ("reply", reply)], f"{clause}, {answer}.", (kind, us, them, score)))
         for kind, striking, text in pairs(us, them):
-            found.append((striking, [("kind", kind), ("reply", kind)], f"{text}."))
-    for _, parts, text in found:  # each half of a headline is a fact of its own, not to be told twice
+            found.append((striking, [("kind", kind), ("reply", kind)], f"{text}.", (kind, us, them, None)))
+    for _, parts, text, _ in found:  # each half of a headline is a fact of its own, not to be told twice
         parts += [("sentence", half) for half in text.rstrip(".").split(", ")]
     fitting = [option for option in found if len(option[2]) <= LONGEST] or [min(found, key=lambda option: len(option[2]))]
 
     def cost(option):
-        striking, parts, text = option
+        striking, parts, text, _ = option
         repeats = sum({"sentence": 20, "kind": 0.4, "reply": 0.4}[part[0]] * used[("headline", *part)] for part in parts)
         return repeats - striking, crc32(text.encode())
 
-    _, parts, text = min(fitting, key=cost)
+    _, parts, text, meta = min(fitting, key=cost)
     used.update(("headline", *part) for part in parts)
-    return text[0].upper() + text[1:]
+    return text[0].upper() + text[1:], pick_question(*meta, used)

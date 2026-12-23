@@ -282,8 +282,9 @@ def make_gameplan(code, fixture, home, away, used, formations=None):
     for team in teams:
         team["plan"][0]["text"] += note
         team["tactics"]["approach"]["evidence"] += f".{note}" if note else ""
+    headline, question = write_headline(sides["home"], sides["away"], used)
     return {"id": match_id(code, fixture), "league": code, "date": fixture["date"], "home": home["name"], "away": away["name"],
-            "headline": write_headline(sides["home"], sides["away"], used), "teaser": write_teaser(sides["home"], sides["away"], fixture, used),
+            "headline": headline, "question": question, "teaser": write_teaser(sides["home"], sides["away"], used),
             "duels": make_duels(home, away), "teams": teams}, None
 
 

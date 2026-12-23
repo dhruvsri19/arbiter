@@ -112,11 +112,7 @@ jobs:
         run: python -m footy.pack
 
       - name: Stage site without sample data
-        run: |
-          rm -rf "$RUNNER_TEMP/site"
-          cp -R site "$RUNNER_TEMP/site"
-          rm -f "$RUNNER_TEMP/site/data/sample.json" "$RUNNER_TEMP/site/data/sample_report.json"
-          rm -f "$RUNNER_TEMP/site/data/gameplans.json" "$RUNNER_TEMP/site/data/lineups.json"  # already split
+        run: python -m footy.stage "$RUNNER_TEMP/site"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
