@@ -23,6 +23,8 @@ TEAM_NAMES = {
     "Athletic Club": "Ath Bilbao",
     "Atletico Madrid": "Ath Madrid",
     "Celta Vigo": "Celta",
+    "Celta de Vigo": "Celta",
+    "Sevilla FC": "Sevilla",
     "Deportivo Alaves": "Alaves",
     "Deportivo La Coruna": "La Coruna",
     "Espanyol": "Espanol",
