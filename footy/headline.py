@@ -324,10 +324,10 @@ QUESTIONS = {
         "Will {us} or {them} strike first?",
     ],
     "second half": [
-        "Will {us} wait for the second half?",
+        "Will {us} hurt {them} late?",
         "Can {them} hold on after the break?",
         "Will {us} run away late on?",
-        "Will {us} hurt {them} late?",
+        "Will {us} wait for the second half?",
         "Can {them} last the ninety?",
     ],
     "corners": [
@@ -370,7 +370,7 @@ QUESTIONS = {
         (_us_strong_attack, "Who can stop {us} scoring?"),
         "Will {us} break {them} down?",
         "Who finds the net first?",
-        "Where do the goals come from?",
+        "Which attack turns up?",
         (_us_strong_attack, "How do {them} hold {us}?"),
         "Can {us} unlock {them}?",
         (_us_strong_attack, "Can {us} keep scoring here?"),

@@ -85,7 +85,7 @@ export function renderScoreMap(fixture) {
   table.setAttribute("aria-label", `Chance of each score. ${fixture.home}'s goals run down, ${fixture.away}'s run across.`);
   return el("div", "score-chart",
     el("p", "score-axes", el("span", null, `${fixture.home} goals, down`), el("span", null, `${fixture.away} goals, across`)),
-    table, el("p", "quiet", "Brighter means likelier. Squares with only an outline are draws, and the white ring marks our pick."));
+    table, el("p", "quiet", "Brighter means likelier. Draws have a bright outline instead of a colour, and the outer ring marks our pick."));
 }
 
 // What a pair of duels measures: its name in the data, then how to say it for the attack and for the defence.

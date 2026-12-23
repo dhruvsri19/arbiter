@@ -242,8 +242,10 @@ function renderTeam(team, matchDate) {
       el("p", null, `${sure} of the eleven started ${of === 1 ? "the only match" : `all of the last ${of} matches`} we have, the latest on ${shortDay(team.matches[0].date)}.` +
         (team.confidence === "low" ? " That is too little to be sure of much." : ""))),
     ...team.advice.map((tip) => point(tip.title, tip.text, tip.evidence)),
-    team.contests.length ? el("div", "point", el("h4", null, "Close calls"), ...team.contests.map((call) =>
-      el("p", null, `${call.pick} (${plural(call.pick_starts, "start")}) ahead of ${call.other} (${call.other_starts})`))) : null,
+    team.contests.length ? el("div", "point", el("h4", null, "Close calls"), ...team.contests.map((call) => {
+      const out = (team.news ?? []).some((item) => item.name === call.other && item.status === "out");
+      return el("p", null, `${call.pick} (${plural(call.pick_starts, "start")}) ahead of ${call.other} (${call.other_starts}${out ? ", listed as out" : ""})`);
+    })) : null,
     missing.length ? el("div", "point", el("h4", null, "Probably missing"), ...missing.map((player) =>
       el("p", null, `${player.name}: ${player.reason.replace(/\d{4}-\d{2}-\d{2}/g, formatShortDate)}`))) : null,
   ];

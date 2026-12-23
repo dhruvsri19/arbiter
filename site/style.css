@@ -263,7 +263,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .score-cell--home { --cell: var(--home-bright); }
 .score-cell--away { --cell: var(--away-bright); }
 /* A draw belongs to nobody, so it has no filling: a grey one would look like a club in black or white. */
-.score-cell--draw { background: none; border: 1.5px solid color-mix(in srgb, #fff calc(var(--heat) * .6), var(--night)); }
+.score-cell--draw { background: none; border: 2px solid color-mix(in srgb, #fff calc(var(--heat) * .85), var(--night)); }
 .score-cell--pick { box-shadow: 0 0 0 2px var(--night), 0 0 0 4px #fff; }
 
 .side-by-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
