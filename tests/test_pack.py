@@ -15,7 +15,7 @@ def test_each_match_gets_its_own_file_and_old_ones_go(tmp_path):
     tmp_path.mkdir()
     (site / "E0_Old_Match.html").write_text("played")
     (tmp_path / "predictions.json").write_text(json.dumps(predictions()))
-    plan = {"id": "CL_Bodo/Glimt_Ath-Madrid", "headline": "H", "teaser": "T",
+    plan = {"id": "CL_Bodo/Glimt_Ath-Madrid", "question": "Can Bodo/Glimt hold Ath Madrid?", "headline": "H", "teaser": "T",
             "teams": [{"tactics": {"approach": {"name": "Sit in"}}}, {"tactics": None}]}
     (tmp_path / "gameplans.json").write_text(json.dumps({"plans": [plan]}))
     (tmp_path / "matches").mkdir()
@@ -23,13 +23,30 @@ def test_each_match_gets_its_own_file_and_old_ones_go(tmp_path):
     assert pack.main(["--data", str(tmp_path)]) == 0  # lineups.json is missing, which is fine
     assert [f.name for f in (tmp_path / "matches").iterdir()] == ["CL_Bodo-Glimt_Ath-Madrid.json"]
     match = json.loads((tmp_path / "matches" / "CL_Bodo-Glimt_Ath-Madrid.json").read_text())
-    assert match["plan"]["headline"] == "H" and match["fixture"]["away"] == "Atlético Madrid" and match["lineup"] is None and match["fixture"]["score_map"] == [[1]]
+    assert match["plan"]["headline"] == "H" and match["plan"]["teaser"] == "T"
+    assert match["fixture"]["away"] == "Atlético Madrid" and match["lineup"] is None
+    assert match["fixture"]["score_map"] == [[1]] and match["fixture"]["likely_score"] == {"home": 0, "away": 1, "prob": .1}
     page = (site / "CL_Bodo-Glimt_Ath-Madrid.html").read_text()
     assert not (site / "E0_Old_Match.html").exists()
-    assert 'data-match="CL_Bodo-Glimt_Ath-Madrid"' in page and "<title>Bodø/Glimt 0–1 Atlético Madrid? " in page
+    assert 'data-match="CL_Bodo-Glimt_Ath-Madrid"' in page
+    assert "<title>Bodø/Glimt v Atlético Madrid: Can Bodø/Glimt hold Atlético Madrid? · Arbiter</title>" in page
+    assert 'og:title" content="Bodø/Glimt v Atlético Madrid: Can Bodø/Glimt hold Atlético Madrid?"' in page
     assert 'og:description" content="T"' in page
     entry = json.loads((tmp_path / "home.json").read_text())["leagues"][0]["fixtures"][0]
-    assert entry["approaches"] == ["Sit in", None] and "score_map" not in entry
+    assert entry["question"] == "Can Bodø/Glimt hold Atlético Madrid?" and entry["headline"] == "H"
+    assert not {"likely_score", "approaches", "teaser", "score_map"} & set(entry)
+
+
+def test_match_page_without_plan_uses_fallback_title_and_description(tmp_path):
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    (data_dir / "predictions.json").write_text(json.dumps(predictions()))
+    assert pack.main(["--data", str(data_dir)]) == 0
+    page = (tmp_path / "CL_Bodo-Glimt_Ath-Madrid.html").read_text()
+    assert "<title>Bodø/Glimt v Atlético Madrid: chances, form and lineups · Arbiter</title>" in page
+    assert 'og:title" content="Bodø/Glimt v Atlético Madrid: chances, form and lineups"' in page
+    assert 'name="description" content="The chances, both line-ups and the last ten matches."' in page
+    assert 'og:description" content="The chances, both line-ups and the last ten matches."' in page
 
 
 def test_without_predictions_nothing_is_touched(tmp_path):

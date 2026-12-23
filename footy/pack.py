@@ -35,7 +35,7 @@ FULL_NAMES = {
 SHORT_NAME = re.compile(r"(?<!\w)(" + "|".join(sorted(map(re.escape, FULL_NAMES), key=len, reverse=True)) + r")(?!\w)")
 
 SITE = ROOT / "site"
-HOME_FIELDS = ("date", "time", "home", "away", "probs", "likely_score")
+HOME_FIELDS = ("date", "time", "home", "away", "probs")
 
 
 def file_name(match):
@@ -56,9 +56,8 @@ def read_extra(folder, name):
 def home_entry(identifier, fixture, plan):
     entry = {"id": identifier, **{field: fixture[field] for field in HOME_FIELDS}}
     if plan:
+        entry["question"] = plan["question"]
         entry["headline"] = plan["headline"]
-        entry["teaser"] = plan.get("teaser")
-        entry["approaches"] = [(team.get("tactics") or {}).get("approach", {}).get("name") for team in plan["teams"]]
     return entry
 
 
@@ -110,9 +109,10 @@ def with_full_names(content):
 def match_page(template, match, identifier):
     """match.html with this match's title and description for search and shared links."""
     fixture = match["fixture"]
-    score = fixture["likely_score"]
-    title = f"{fixture['home']} {score['home']}–{score['away']} {fixture['away']}? The game plan for both sides"
-    teaser = (match["plan"] or {}).get("teaser") or "The likely score, the chances and the last ten matches."
+    plan = match["plan"] or {}
+    tail = plan.get("question") or "chances, form and lineups"
+    title = f"{fixture['home']} v {fixture['away']}: {tail}"
+    teaser = plan.get("teaser") or "The chances, both line-ups and the last ten matches."
     page = template.replace('<html lang="en">', f'<html lang="en" data-match="{html.escape(identifier)}">')
     page = re.sub(r"<title>.*?</title>", lambda _: f"<title>{html.escape(title)} · Arbiter</title>", page)
     for name, value in (("name=\"description\"", teaser), ("property=\"og:title\"", title), ("property=\"og:description\"", teaser)):

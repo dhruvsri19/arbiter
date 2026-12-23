@@ -153,11 +153,10 @@ QUESTIONS = {  # by story, so that the question is about the same thing as the f
 }
 
 
-def endings(theme, us, them, forecast):
+def endings(theme, us, them):
     """What stays open, as statements."""
     fixable = theme in ("late", "early", "defence", "scoring")  # a habit, not a run of results
     best, worst = (us, them) if us.win >= them.win else (them, us)
-    likely = forecast["likely_score"]
     if best.win - worst.win < FAVOURITE and gap(us, them) > LEVEL:
         yield f"The forecast leans slightly to {best.name}, {best.percent} to {worst.percent}, so one good idea could decide it."
     elif gap(us, them) <= LEVEL:
@@ -171,8 +170,6 @@ def endings(theme, us, them, forecast):
         yield f"{us.name} are favourites at {us.percent}, which still leaves plenty of ways for this to go wrong."
         if fixable:
             yield f"The forecast gives {them.name} {them.percent}, and fixing this is where a better chance would start."
-    if abs(likely["home"] - likely["away"]) <= 1:
-        yield f"Our likely score is {likely['home']}-{likely['away']}, close enough for one change from the bench to matter."
     if theme == "late":
         yield "The last half-hour may say more about this match than the first hour."
     if theme == "early":
@@ -187,14 +184,14 @@ def whose_luck(them):
     return f"{them.whose} luck"
 
 
-def versions(sides, forecast):
+def versions(sides):
     """(how striking, parts used, text) for every way to tell this match."""
     for us, them in (sides, sides[::-1]):
         for kind, theme, striking, story in stories(them):
             if theme == "little" and them.win < us.win:
                 continue  # only a favourite can be praised for having few problems
             questions = [question.format(them=them.name, whose=them.whose) for question in QUESTIONS[kind]]
-            statements = list(endings(theme, us, them, forecast))
+            statements = list(endings(theme, us, them))
             for (number, answer), (last, ending) in product(enumerate(answers(theme, us, them)), enumerate(statements + questions)):
                 asks = last >= len(statements)
                 orders = {"story first": [story, answer, ending]}
@@ -212,9 +209,9 @@ def versions(sides, forecast):
 REPEAT_COST = {"sentence": 4, "kind": 0.25, "answer": 0.6, "ending": 0.35, "question": 0.16, "statement": 0.08}
 
 
-def write_teaser(home, away, forecast, used):
+def write_teaser(home, away, used):
     """The teaser for one match. home and away are Sides; used counts the parts of earlier teasers."""
-    fitting = [version for version in versions((home, away), forecast) if SHORTEST <= len(version[2]) <= LONGEST]
+    fitting = [version for version in versions((home, away)) if SHORTEST <= len(version[2]) <= LONGEST]
     if not fitting:
         return None
 
