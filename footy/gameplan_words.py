@@ -77,7 +77,7 @@ RULES = {
             "{us} are {our_rank} for {allowed}, but {them} are {their_rank} for {made}. A result probably depends on that defence holding up.",
             "{them} are {their_rank} for {made}. Few sides look better placed to cope than {us}, {our_rank} for {allowed}."]),
         ("strong", "weak"): (OURS, "Build on the defence", [
-            "{us} are {our_rank} for {allowed}, and {them} are {their_rank} for {made}. One goal could go a long way.",
+            "{us} are {our_rank} for {allowed}, and {them} are {their_rank} for {made}. That is a solid base to work from.",
             "{them} are {their_rank} for {made} and now meet a side that is {our_rank} for {allowed}. {us} can afford to be patient."]),
         ("strong", "middling"): (OURS, "Lean on the defence", [
             "{us} are {our_rank} for {allowed}, and {them} are about average for {made}.",
@@ -133,24 +133,13 @@ RULES = {
     },
 }
 
-# (attacking team's level, defending team's level) -> ways to open the match page.
-HEADLINES = {
-    ("strong", "weak"): ["The question is whether {dfn}, {dfn_rank} for {allowed}, can keep out {att}, {att_rank} for {made}.",
-                         "{att} are {att_rank} for {made} and {dfn} are {dfn_rank} for {allowed}, so this may be decided at the {dfn} end."],
-    ("strong", "strong"): ["It may come down to whether {att}, {att_rank} for {made}, can get through {dfn}, {dfn_rank} for {allowed}.",
-                           "Strength meets strength: {att} are {att_rank} for {made}, {dfn} {dfn_rank} for {allowed}."],
-    ("middling", "weak"): ["{possessive_dfn} defence looks like the soft spot: they are {dfn_rank} for {allowed}.",
-                           "Much depends on whether {att} can get at {dfn}, who are {dfn_rank} for {allowed}."],
-    ("weak", "weak"): ["{att} are {att_rank} for {made}, but {dfn} are {dfn_rank} for {allowed}, and one of those has to give.",
-                       "Which shows more: {possessive_att} attack, {att_rank} for {made}, or {possessive_dfn} defence, {dfn_rank} for {allowed}?"],
-    ("weak", "strong"): ["Goals may be hard to find for {att}, {att_rank} for {made}, against {dfn}, {dfn_rank} for {allowed}.",
-                         "{att} may not get many openings: they are {att_rank} for {made}, and {dfn} are {dfn_rank} for {allowed}."],
-    ("strong", "middling"): ["{possessive_att} attack is what stands out: they are {att_rank} for {made}.",
-                             "The question for {dfn} is how to slow down {att}, who are {att_rank} for {made}."],
-    ("middling", "strong"): ["{possessive_dfn} defence is what stands out: they are {dfn_rank} for {allowed}.",
-                             "{att} need a way through {dfn}, who are {dfn_rank} for {allowed}."],
-    ("weak", "middling"): ["{possessive_att} attack is the doubt: they are {att_rank} for {made}.",
-                           "Much depends on {att} finding more going forward, where they are {att_rank} for {made}."],
+# When the approach is to wait, a title may not say the opposite.
+CAREFUL = {
+    "Take a few more risks": ("Less to fear than usual", [
+        "{them} are {their_rank} for {made}, so {us} can hold their shape without sitting too deep.",
+        "{possessive_them} attack has not been one to fear: {their_rank} for {made}. There is no need to camp in front of goal."]),
+    "Trust the attack": ("The attack can hurt them", [
+        "{us} are {our_rank} for {made}, and {them} are only average for {allowed}. A few good attacks may be enough."]),
 }
 
 # What went wrong lately, tied to the point it matters for. A problem never

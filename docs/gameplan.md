@@ -16,6 +16,7 @@ teams need one request to football-data.org (see below).
 | `footy/gameplan_words.py` | The wording of the plan, kept away from the calculations |
 | `footy/approach.py` | The tactics card: an approach, then what to do in each phase |
 | `footy/teaser.py` | Two or three sentences per match for the front page |
+| `footy/headline.py` | One sentence per match, for under the flag |
 
 ## Which numbers may give advice
 
@@ -152,9 +153,20 @@ where. An underdog with a weak defence gets "Protect the box first"; a favourite
 weak attack gets "Pin them back". `choose_approach()` is the whole decision.
 
 **When the forecast and a rank disagree**, the forecast wins, because it is about this
-opponent. A weak attack expected to score 1.6 or more counts as average, as does a strong
+opponent. A weak attack expected to score 1.3 or more counts as average, as does a strong
 one expected to score 1.1 or fewer. At 2.2 or more it counts as strong, and at 0.9 or
 fewer as weak.
+
+**One story per match.** Each team has one classification (`Side` in `approach.py`), and
+the plan, tactics, teaser and headline all use it. Shots that disagree with it are
+not used in the plan. Statements about how many goals to expect share the same limits. So
+one team can't be told that a comeback is likely while the other hears that the opponent will
+hardly score. `tests/consistency.py` looks for such pairs over random teams
+and forecasts, and can check the real file.
+
+**Formations.** If `lineups.json` has a predicted formation, the wording fits it: "two
+banks of four" only with four at the back, wing-backs with three or five. Without
+one, no shape is named.
 
 **Phases.** Without the ball, with the ball, after half-time, if ahead and if behind are
 always there. Corners or the first half joins them if there is something to say. In each phase, the

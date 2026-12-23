@@ -11,11 +11,13 @@ from types import SimpleNamespace
 from typing import NamedTuple
 
 from footy.postmortem import A_LOT, CLEAR_GAP, FINISHING, RECENT, has, possessive, result, weak_evidence
-from footy.ratings import can_drive, level, name_league_once, pick, quality, show, standing
+from footy.ratings import can_drive, level, name_league_once, pick, quality, show, standing, whole_percents
 
 FAVOURITE = 0.10     # this much more likely to win than the opponent: a favourite
-FEW_GOALS, MANY_GOALS = 1.1, 1.6    # forecast goals that make a strong or weak rank doubtful
-HARDLY_ANY, PLENTY = 0.9, 2.2       # and that settle it, whatever the rank
+# Forecast goals for one team. Every sentence about how much a team will score
+# uses these, so that the two sides of a match can't be told opposite things.
+HARDLY_ANY, FEW_GOALS, USUAL, MANY_GOALS, PLENTY = 0.9, 1.1, 1.3, 1.6, 2.2
+CLOSE_GAME, OPEN_GAME = 2.8, 3.2     # forecast goals for both together
 OFTEN = 4            # times in the last ten, to call something frequent
 
 # rating -> how to state it as a fact, and the short form for the evidence
@@ -54,10 +56,15 @@ def summarise(rows, averages):
 class Side:
     """One team as the rules below see it."""
 
-    def __init__(self, team, chance_to_win, expected_goals, expected_against):
+    def __init__(self, team, chance_to_win, expected_goals, expected_against, percent=None, formation=None):
         self.name, self.whose = team["name"], possessive(team["name"])
         self.team, self.ratings, self.league = team, team["ratings"], team["competition"]
-        self.win, self.expected, self.expected_against = chance_to_win, expected_goals, expected_against
+        self.win, self.percent = chance_to_win, f"{round(chance_to_win * 100) if percent is None else percent}%"
+        # Rounded as shown, so that a sentence never disagrees with the number in it.
+        self.expected, self.expected_against = round(expected_goals, 1), round(expected_against, 1)
+        self.approach = None  # set once both teams are known
+        rows = [int(part) for part in (formation or "").split("-") if part.isdigit()]
+        self.back, self.front = (rows[0], rows[-1]) if len(rows) >= 3 else (None, None)
         self.recent = summarise(team["rows"], team["averages"])
         self.span = f"last {self.recent.played} {team['history']} matches"
         # Chances say more than goals, but the Champions League data has goals only.
@@ -103,7 +110,7 @@ class Side:
             return "weak"
         if self.expected >= PLENTY:
             return "strong"
-        doubtful = rank == "weak" and self.expected >= MANY_GOALS or rank == "strong" and self.expected <= FEW_GOALS
+        doubtful = rank == "weak" and self.expected >= USUAL or rank == "strong" and self.expected <= FEW_GOALS
         return "middling" if doubtful else rank
 
     @property
@@ -112,6 +119,30 @@ class Side:
         doubtful = (rank == "weak" and self.expected_against <= FEW_GOALS
                     or rank == "strong" and self.expected_against >= MANY_GOALS)
         return "middling" if doubtful else rank
+
+
+    @property
+    def goals(self):
+        """How much the forecast expects from them: "few", "some" or "many"."""
+        return "few" if self.expected < FEW_GOALS else "many" if self.expected >= MANY_GOALS else "some"
+
+    # Words that depend on the predicted formation. Without one, no shape is named.
+    @property
+    def wide(self):
+        return {4: "full-back", 3: "wing-back", 5: "wing-back"}.get(self.back, "wide defender")
+
+    @property
+    def block(self):
+        return {4: "Two banks of four", 3: "Wing-backs back to make a five, the midfield tight in front",
+                5: "Five across the back, the midfield tight in front"}.get(self.back, "Two close lines")
+
+    @property
+    def extra_forward(self):
+        return "a second striker" if self.front == 1 else "another forward"
+
+
+def total_goals(us, them):
+    return us.expected + them.expected
 
 
 def situation(us, them):
@@ -157,20 +188,24 @@ def choose_approach(us, them):
             return "Pin them back"
         if stronger_late(us, them):
             return "Wear them down"
-        return "Win the patient game" if us.attack == "weak" else "Take charge early"
-    if us.defence == "weak" and them.defence == "weak":
+        return "Win the patient game" if us.attack == "weak" and total_goals(us, them) < CLOSE_GAME else "Take charge early"
+    if us.defence == "weak" and them.defence == "weak" and total_goals(us, them) >= CLOSE_GAME:
         return "Outscore them"
     if us.defence == "weak" and them.attack != "weak":
-        return "Protect the box first"
+        return "Attack with cover behind" if us.attack == "strong" else "Protect the box first"
     if them.defence == "weak":
         return "Go at their defence"
-    if us.attack == "weak" and them.attack != "strong":
+    if us.attack == "weak" and them.attack != "strong" and total_goals(us, them) < CLOSE_GAME:
         return "Win the patient game"
     if stronger_late(us, them):
         return "Stay level, then push"
     if us.defence == "strong" and us.attack != "strong":
         return "Stand firm and pick your moments"
-    return "Win the patient game" if them.defence == "strong" else "Take charge early" if us.attack == "strong" else "Stay compact and break"
+    if them.defence == "strong" and total_goals(us, them) < CLOSE_GAME:
+        return "Win the patient game"
+    if us.attack == "strong":
+        return "Take charge early"
+    return "Attack with cover behind" if total_goals(us, them) >= OPEN_GAME else "Stay compact and break"
 
 
 # name -> (ways to explain it, which numbers it rests on: ours, theirs)
@@ -210,7 +245,7 @@ APPROACHES = {
     "Attack with cover behind": ([
         "{us} should go for it, but not with everyone. Keep enough players behind the ball that one mistake doesn't undo the good work.",
         "The match is there to be won, and the risk is at the other end. Attack with five or six and leave the rest in position.",
-        "Two jobs at once: use the better chances {us} should get, and never leave {them} an open pitch to run into."],
+        "Two jobs at once: make the most of the ball, and never leave {them} an open pitch to run into."],
         "defence", "attack"),
     "Pin them back": ([
         "{them} offer little going forward, so play the match in their half. Win the ball back early and start again.",
@@ -225,7 +260,7 @@ APPROACHES = {
     "Take charge early": ([
         "{us} should set the terms from the start: go forward with purpose and make {them} chase the match.",
         "There is no reason to wait and see. Start quickly, get the first goal, then choose the pace.",
-        "{us} have the better chance of winning, so act like it: take the ball, take the initiative, and don't let {them} feel comfortable.",
+        "{us} have enough to win this, so act like it: take the ball, take the initiative, and don't let {them} feel comfortable.",
         "The first half-hour is the time to make the difference felt. Keep it simple, keep it quick, and get shots in the box."],
         "attack", "defence"),
     "Outscore them": ([
@@ -247,22 +282,23 @@ APPROACHES = {
 }
 WAITING = {"Stay in it, then go late", "Stand firm and pick your moments", "Keep it close and use the corners", "Protect the box first",
            "Stay compact and break", "Stay level, then push", "Win the patient game"}
+STARTS_FAST = {"Take charge early", "Pin them back", "Go at their defence", "Outscore them", "Attack with cover behind"}
 
 
 def twists(us, them):
     """Sentences that are only true of this match-up. One of them goes into the approach."""
-    ours, theirs, total = us.recent, them.recent, us.expected + them.expected
+    ours, theirs, total = us.recent, them.recent, total_goals(us, them)
     if loses_leads(ours):
         yield f"{us.name} have led at half-time {ours.led} times lately and not won {some(ours.slipped, ours.led)}, so don't plan to sit on a lead."
     if ours.blanks >= OFTEN:
         yield f"{us.name} failed to score in {ours.blanks} of the {us.span}, so a first goal would change the feel of this one."
-    if theirs.blanks >= OFTEN:
+    if theirs.blanks >= OFTEN and them.goals == "few":
         yield f"{them.name} failed to score in {theirs.blanks} of their {them.span}, so a clean sheet is a fair target."
-    if theirs.open >= 5:
+    if theirs.open >= 5 and us.goals != "few":
         yield f"Chances should come at some point: {them.name} gave up plenty in {theirs.open} of their {them.span}."
     if ours.open >= 5:
         yield f"{us.name} gave up plenty of chances in {ours.open} of the {us.span}, and another match like that would undo any plan."
-    if theirs.shut_out >= OFTEN:
+    if theirs.shut_out >= OFTEN and total < CLOSE_GAME:
         yield f"{them.name} have kept {theirs.shut_out} clean sheets in their {them.span}, so one goal could be worth a lot."
     if theirs.unrewarded >= 3:
         yield (f"Don't be fooled by {them.whose} results: they were the better side without winning in {theirs.unrewarded} "
@@ -275,14 +311,16 @@ def twists(us, them):
     if ours.after_against >= 2 * max(ours.before_against, 1):
         yield (f"{ours.after_against} of the {ours.after_against + ours.before_against} goals {us.name} let in over the {us.span} "
                "came after half-time, so keep fresh legs for it.")
+    if us.win < them.win:
+        return  # what follows is about the match, so one side saying it is enough
     if total <= 2.3:
         yield f"The forecast adds up to only {total:.1f} goals, so the first one matters even more than usual."
-    elif total >= 3.2:
+    elif total >= OPEN_GAME:
         yield f"The forecast adds up to {total:.1f} goals, so one goal is unlikely to be the end of it."
 
 
 def describe_approach(us, them, forecast, mixed):
-    name, other = choose_approach(us, them), choose_approach(them, us)
+    name, other, total = choose_approach(us, them), choose_approach(them, us), total_goals(us, them)
     ways, ours, theirs = APPROACHES[name]
     text = us.choose(ways, them).format(us=us.name, them=them.name, our=us.whose, their=them.whose)
     special = list(twists(us, them))
@@ -290,13 +328,13 @@ def describe_approach(us, them, forecast, mixed):
         text += f" {us.choose(special, them, 'twist')}"
     if name in WAITING and other in WAITING:
         text += (f" {them.name} have reasons to wait too, so the first goal may change both plans."
-                 if name != other else " Both sides have the same reason to be careful, so expect a slow start.")
-    elif name not in WAITING and other not in WAITING:
+                 if name != other or total >= CLOSE_GAME else " Both sides have the same reason to be careful, so expect a slow start.")
+    elif name not in WAITING and other not in WAITING and total >= CLOSE_GAME:
         text += f" {them.name} have reasons to attack as well, so the match could open up."
     keys = {"attack": "attack_key", "defence": "defence_key"}
     pairs = [(side, getattr(side, keys[key]) if key in keys else key) for side, key in ((us, ours), (them, theirs))]
     parts = [side.show(key, mixed) for side, key in pairs if key in side.ratings]
-    chances = f"Forecast: {us.name} win {us.win:.0%}, draw {forecast['draw']:.0%}, {them.name} win {them.win:.0%}"
+    chances = f"Forecast: {us.name} win {us.percent}, draw {forecast['draw']}%, {them.name} win {them.percent}"
     return {"name": name, "text": text, "evidence": "; ".join([chances, *parts])}
 
 
@@ -338,6 +376,11 @@ def without_the_ball(us, them, careful):
                 f"{them.fact('shots_for')}, but only {them.ratings['xg_for']['value']:.1f} xG comes from them",
                 [(them, "shots_for"), (them, "xg_for")],
                 Board(28, 30, 50, 2))
+    if them.attack == "strong" and us.defence == "weak" and not careful:
+        return (["Attack, but be ready to run back: once the ball is lost, everyone except the front line gets behind it at once.",
+                 f"Never leave the back line alone. Someone sits in front of it in every attack, because {them.name} will punish an open middle."],
+                f"{them.fact(danger)}, and {us.fact(guard)}", [(them, danger), (us, guard)],
+                Board(28, 34, 52, 3))
     if them.attack == "strong" and us.defence == "weak":
         return ([f"Defend in two tight lines near your own box and accept less of the ball. Make {them.name} play in front of you.",
                  "Keep one midfielder sitting in front of the centre-backs all match, even when the ball is at the other end.",
@@ -356,8 +399,8 @@ def without_the_ball(us, them, careful):
                      f"When the ball is lost, the first job is to slow {them.name} down, not to win it straight back."],
                     them.fact(danger), [(them, danger)],
                 Board(38, 38, 60, 3))
-        return ([f"Two banks of four, no gaps between them, and patience. Let {them.name} have the ball where it can't hurt.",
-                 "Defend the width of the box and little else. The full-backs stay home until the ball is safe.",
+        return ([f"{us.block}, no gaps between them, and patience. Let {them.name} have the ball where it can't hurt.",
+                 "Defend the width of the box and little else. The " + us.wide + "s stay home until the ball is safe.",
                  f"Stay narrow and make {them.name} go round. Nobody leaves the line to chase the ball alone."],
                 them.fact(danger), [(them, danger)],
                 Board(24, 28, 45, 1))
@@ -378,8 +421,8 @@ def without_the_ball(us, them, careful):
                 them.fact(danger), [(them, danger)],
                 Board(46, 34, 65, 5))
     if us.defence == "weak":
-        return ([f"Bring the back line a few metres deeper and keep the full-backs home until {them.name} are pinned in.",
-                 "Cut out the self-inflicted chances: no risky passes across your own box, and a spare defender at all times.",
+        return ([f"Bring the back line a few metres deeper and keep the {us.wide}s home until {them.name} are pinned in.",
+                 "Cut out the self-inflicted chances: no risky passes across your own box, and always one more defender than they have forwards.",
                  "Defend with one more than you need. If that costs an attacker, accept it until the score says otherwise."],
                 us.fact(guard), [(us, guard)],
                 Board(28, 33, 52, 2))
@@ -429,7 +472,7 @@ def with_the_ball(us, them, careful):
                 f"{us.fact(ours)}, but {them.fact(theirs)}", [(us, ours), (them, theirs)],
                 Board(46, 42, 80, 5))
     if us.attack == "strong":
-        more = "Send the full-backs forward one at a time, never both." if us.defence == "weak" else "Let one full-back join every attack."
+        more = f"Send the {us.wide}s forward one at a time, never both." if us.defence == "weak" else f"Let one {us.wide} join every attack."
         return ([f"Get the forwards on the ball early and often. {more}",
                  f"Play forward at the first good chance to. {more}"],
                 us.fact(ours), [(us, ours)],
@@ -444,7 +487,7 @@ def with_the_ball(us, them, careful):
         if us.attack == "weak":
             return ([f"Commit one more player forward than usual. If {us.name} are cautious here, they may not get a better invitation.",
                      f"Ask the question more often: get the ball into the box early and see how {them.name} cope.",
-                     "Send a midfielder beyond the striker in every attack, so there are at least three to aim at."],
+                     "Send midfielders into the box in every attack, so there are at least three players to aim at."],
                     f"{them.fact(theirs)}. {us.fact(ours)}", [(them, theirs), (us, ours)],
                 Board(44, 44, 62, 6))
         return ([f"Take defenders on and make {them.name} turn. Any attack that ends in a shot from inside the box is a good one.",
@@ -460,17 +503,17 @@ def with_the_ball(us, them, careful):
                     f"{them.fact(theirs)}, and {us.fact(ours)}", [(them, theirs), (us, ours)],
                 Board(34, 48, 58, 4))
         return ([f"Get up the pitch quickly before {them.name} are set; once they are, keep it and start again.",
-                 "Look for the space behind the full-backs and play into it early. Slow attacks will suit the defence.",
+                 f"Look for the space behind the {them.wide}s and play into it early. Slow attacks will suit the defence.",
                  "Take the shot when a clear one comes: there may not be many."],
                 them.fact(theirs), [(them, theirs)],
                 Board(38, 48, 70, 4))
     if us.attack == "weak":
         if recent.blanks >= OFTEN:
-            return (["Put two up front, or push a midfielder right up beside the striker. The usual way has not been bringing goals.",
-                     "Change something in attack: a second striker, or a midfielder told to stay in the box."],
+            return ([f"Put {us.extra_forward} on, or push a midfielder right up into the front line. The usual way has not been bringing goals.",
+                     f"Change something in attack: {us.extra_forward}, or a midfielder told to stay in the box."],
                     f"{us.name} failed to score in {recent.blanks} of the {us.span}. {us.fact(ours)}", [(us, ours)],
                 Board(42, 46, 60, 5))
-        return (["Support the striker faster. Two midfielders should reach the box whenever the ball goes wide.",
+        return (["Get help to the front line faster. Two midfielders should reach the box whenever the ball goes wide.",
                  "Get higher up before losing it: play forward sooner and win throw-ins and corners there.",
                  "Give the front players more company, even at the cost of a pass or two in midfield."],
                 us.fact(ours), [(us, ours)],
@@ -525,7 +568,7 @@ def first_half(us, them, careful):
     if ours.behind >= OFTEN and not careful:
         return (["Go forward from the start, but keep an extra player back at every attack until the first half-hour is done.",
                  "Concentrate at the back in the opening spell. The plan is to attack, and an early goal against would spoil it.",
-                 "Attack with a safety net early on: full-backs take turns, and nobody loses the ball in front of his own box."],
+                 f"Attack with a safety net early on: {us.wide}s take turns, and nobody loses the ball in front of his own box."],
                 f"{us.name} were behind at half-time in {ours.behind} of the {us.span}", trailed,
                 Board(42, 42, 60, 4))
     if ours.behind >= OFTEN:
@@ -534,7 +577,7 @@ def first_half(us, them, careful):
                  "Start with the more careful of the two likely midfields and change it later if needed."],
                 f"{us.name} were behind at half-time in {ours.behind} of the {us.span}", trailed,
                 Board(26, 32, 50, 2))
-    if theirs.behind >= OFTEN and not careful:
+    if theirs.behind >= OFTEN and us.approach in STARTS_FAST:
         return ([f"Start fast. Put {them.name} under pressure in the first quarter of an hour, before they settle.",
                  f"Win the first ten minutes: get forward from kick-off and make {them.name} defend at once."],
                 f"{them.name} were behind at half-time in {theirs.behind} of their {them.span}",
@@ -546,7 +589,7 @@ def first_half(us, them, careful):
                  f"Take the speed out of the opening half-hour; that is when {them.name} need watching."],
                 them.fact("first_half_for"), [(them, "first_half_for")],
                 Board(28, 32, 52, 2))
-    if us.is_("first_half_for", "strong") and not careful:
+    if us.is_("first_half_for", "strong") and us.approach in STARTS_FAST:
         return (["Go for the early goal. Put the strongest front line out from the start instead of saving anyone.",
                  "Set the pace straight from kick-off, while everyone is fresh."],
                 us.fact("first_half_for"), [(us, "first_half_for")],
@@ -559,7 +602,7 @@ def after_half_time(us, them, careful):
     leaky, finish = us.is_("second_half_against", "weak"), them.is_("second_half_for", "strong")
     state = situation(us, them)
     if finish and leaky:
-        return (["Have two changes ready before the hour, in midfield and at full-back, and make them while it is still level.",
+        return (["Have two changes ready before the hour, in midfield and out wide, and make them while it is still level.",
                  "Plan for tired legs: fresh midfielders by minute 60, and a deeper line for the last twenty.",
                  "Slow the game down after the break. Every stoppage and every calm spell on the ball helps."],
                 f"{them.fact('second_half_for')}, and {us.fact('second_half_against')}",
@@ -578,7 +621,7 @@ def after_half_time(us, them, careful):
                 them.fact("second_half_against"), [(them, "second_half_against")],
                 Board(36, 42, 60, 4))
     if them.is_("second_half_against", "weak"):
-        return ([f"Add a second striker with half an hour left if it is level. {them.name} are worth testing then.",
+        return ([f"Add {us.extra_forward} with half an hour left if it is level. {them.name} are worth testing then.",
                  f"Keep attacking late, whatever the score. This is when {them.name} have been easiest to score against."
                  if theirs.after_against > theirs.before_against else
                  f"Don't settle after the break. {them.name} are still there to be scored against.",
@@ -658,6 +701,12 @@ def loses_leads(recent):
 
 def if_ahead(us, them, careful):
     ours, theirs = us.recent, them.recent
+    if loses_leads(ours) and careful:
+        return (["Keep the block where it is. Dropping deeper after scoring is the thing to avoid, so leave two players up for the break.",
+                 "Stay with the plan that earned the lead, and use the next clear break to go for a second goal.",
+                 f"Don't invite {them.name} any closer. Hold the same line as at 0-0 and keep two outlets up front."],
+                *leads(us, "the"),
+                Board(28, 42, 54, 2))
     if loses_leads(ours):
         return (["Go for the second goal. Don't drop off, and don't take a forward off to defend a one-goal lead.",
                  "Keep attacking and stay up the pitch. Sitting on it is the thing to avoid.",
@@ -684,7 +733,12 @@ def if_ahead(us, them, careful):
                 Board(28, 42, 54, 2))
     forecast = f"The forecast expects {us.expected:.1f} goals from {us.name} and {them.expected:.1f} from {them.name}"
     detail = f"Half-time leads in the {us.span}: {ours.led}. Won: {ours.kept}"
-    if them.expected >= 1.5:
+    if them.goals == "some":
+        return ([f"Stay in shape and stay awake: one chance is all {them.name} need. Keep two up front to give them something to worry about.",
+                 f"Keep the ball when you can and the distances short when you can't. {them.name} will get a chance or two, so the next goal matters.",
+                 f"Manage it, don't bury it. Slow the restarts, guard the middle, and take the second goal if {them.name} leave the door open."],
+                forecast, detail, Board(30, 40, 56, 2))
+    if them.goals == "many":
         return ([f"Stay switched on. Keep the block tight and one player high, because {them.name} should still get chances.",
                  f"Protect the middle first and the lead will look after itself; give {them.name} the flanks if they want them."],
                 forecast, detail, Board(28, 34, 48, 1))
@@ -704,27 +758,27 @@ def if_behind(us, them, careful):
                 Board(42, 40, 62, 4))
     if loses_leads(theirs):
         return ([f"Keep pushing. Get the ball into the box often and make {them.name} defend their lead.",
-                 f"Push a midfielder up beside the striker. A one-goal lead has not been comfortable for {them.name}.",
-                 f"Add a forward before the hour and keep {them.name} busy; there should be a way back."],
+                 f"Push a midfielder up into the front line. A one-goal lead has not been comfortable for {them.name}.",
+                 f"Add a forward before the hour and keep {them.name} busy at the back."],
                 *leads(them, "their"),
                 Board(50, 42, 68, 6))
     if ours.beaten >= 3:
-        return (["Change the shape at half-time, not after seventy minutes. Go to two strikers and accept the risk.",
+        return (["Change the shape at half-time, not after seventy minutes. Put " + us.extra_forward + " on and accept the risk.",
                  "Act early: two attacking changes by minute 55. Waiting for it to turn has not worked.",
-                 "Don't wait for the bench to save it late. Push the full-backs on at once and swap a midfielder for a forward at the break.",
-                 f"Give {them.name} a new problem straight after the goal: a second striker, and a midfielder pushed on behind the front two."],
+                 f"Don't wait for the bench to save it late. Push the {us.wide}s on at once and swap a midfielder for a forward at the break.",
+                 f"Give {them.name} a new problem straight after the goal: {us.extra_forward}, and a midfielder pushed on behind the front line."],
                 *deficits(us, "the"),
                 Board(48, 44, 66, 6))
     if theirs.led >= 3 and not theirs.slipped:
         return ([f"Go for it before the last quarter of an hour. {them.name} have closed these matches out, so don't let them get settled.",
-                 f"Raise the risk by the hour, with an extra forward and full-backs up. {them.name} have not let a half-time lead go lately."],
+                 f"Raise the risk by the hour, with an extra forward and the {us.wide}s up. {them.name} have not let a half-time lead go lately."],
                 *leads(them, "their"),
                 Board(50, 42, 72, 7))
-    hope = "likely enough" if us.expected >= 1.2 else "possible but not likely"
-    return (["Bring the first attacking change forward to the hour, and get a second player close to the striker.",
+    hope = {"many": "likely enough", "some": "possible", "few": "possible but not likely"}[us.goals]
+    return (["Bring the first attacking change forward to the hour, and get midfielders closer to the front line.",
              "Take a little more risk every ten minutes rather than all of it at the end.",
              f"Go back to what the plan was, only quicker: restart fast, play forward sooner, and don't let {them.name} catch their breath.",
-             "Push one full-back up for good and let the midfield cover him. That is an extra attacker without using a change.",
+             f"Push one {us.wide} up for good and let the midfield cover him. That is an extra attacker without using a change.",
              f"Win the ball higher up. {them.name} will be tempted to protect the lead, so move ten metres forward and stay there."],
             f"The forecast expects {us.expected:.1f} goals from {us.name}, so a way back is {hope}",
             f"Behind at half-time in the {us.span}: {ours.behind}. Drawn or won: {ours.rescued}", Board(42, 42, 64, 5))
@@ -765,17 +819,26 @@ def fit_boards(cards):
                 board["forward"] = min(board["forward"], max(3, beyond_halfway))
 
 
-def make_sides(home, away, forecast):
-    """Both teams with their part of the forecast. home and away are teams as gameplan.py builds them."""
-    goals = forecast["expected_goals"]
-    return {"home": Side(home, forecast["probs"]["home"], goals["home"], goals["away"]),
-            "away": Side(away, forecast["probs"]["away"], goals["away"], goals["home"])}
+def make_sides(home, away, forecast, formations=None):
+    """Both teams with their part of the forecast. home and away are teams as gameplan.py builds them.
+
+    formations: {"home": "4-3-3", ...} from the predicted lineups, where we have them.
+    """
+    goals, chances, formations = forecast["expected_goals"], forecast["probs"], formations or {}
+    first, _, last = whole_percents([chances[key] for key in ("home", "draw", "away")])
+    sides = {"home": Side(home, chances["home"], goals["home"], goals["away"], first, formations.get("home")),
+             "away": Side(away, chances["away"], goals["away"], goals["home"], last, formations.get("away"))}
+    for side, other in (("home", "away"), ("away", "home")):
+        sides[side].approach = choose_approach(sides[side], sides[other])
+    return sides
 
 
 def make_tactics(sides, forecast):
     """{"home": card, "away": card}, from make_sides."""
     mixed = sides["home"].league != sides["away"].league
-    cards = {side: tactics_card(sides[side], sides[other], forecast["probs"], mixed) for side, other in (("home", "away"), ("away", "home"))}
+    chances = forecast["probs"]
+    percents = dict(zip(("home", "draw", "away"), whole_percents([chances[key] for key in ("home", "draw", "away")])))
+    cards = {side: tactics_card(sides[side], sides[other], percents, mixed) for side, other in (("home", "away"), ("away", "home"))}
     fit_boards(cards)
     return cards
 
