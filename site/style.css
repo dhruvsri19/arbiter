@@ -211,6 +211,8 @@ html:has(.picker) { overflow: hidden; }
   .picker-head { grid-area: head; }
   .picker-note { grid-area: note; }
   .picker-field { grid-area: field; }
+  .picked li { flex: 0 1 auto; }
+  .picked-team { max-width: 100%; line-height: 18px; text-align: left; }
   .picked { grid-area: picked; flex-wrap: wrap; align-content: start; max-height: none; overflow: hidden auto; }
   .options { grid-area: options; }
   .picker > .button { grid-area: done; }
