@@ -1,6 +1,6 @@
-import { el, loadData, matchAddress, paintField, percentsOf, renderFace, renderFooter, renderHero, renderProblem } from "./dom.js";
+import { el, loadData, matchAddress, paintField, percentsOf, renderFace, renderHero, renderProblem } from "./dom.js";
 import { leagueToOpen, matchesOf, openingLabel, savedTeams, saveTeams, teamsByLeague } from "./favourites.js";
-import { compareBrier, formatDate, formatGeneratedAt, groupByDate, kickoffInIndia } from "./format.js";
+import { formatDate, groupByDate, kickoffInIndia } from "./format.js";
 import { askForTeams } from "./picker.js";
 import { goTo, keepData, keptData, placeNow, rememberPlace, returnToPlace } from "./return.js";
 
@@ -81,26 +81,6 @@ function renderDays(matches) {
   return days;
 }
 
-/** How good the forecasts are, on past matches they had not seen. */
-function renderAccuracy(league, generatedAt) {
-  const test = league.backtest;
-  const recorded = league.track_record;
-  const section = el("section", "accuracy", el("h2", null, "How far to trust the forecasts"));
-  if (test) {
-    const share = (metrics) => `${(metrics.accuracy * 100).toFixed(1)}%`;
-    section.append(el("p", null,
-      `Replayed over ${test.matches} past ${league.name} matches, using only what was known before each one, the likeliest result came true in ${share(test.model)} of them. ` +
-      (test.bookmaker
-        ? `The bookmakers managed ${share(test.bookmaker)}, and their chances were ${compareBrier(test.bookmaker.brier, test.model.brier)} ours overall.`
-        : `Always picking from how often each result happens gets ${share(test.baseline)}.`)));
-  }
-  section.append(el("p", null, recorded?.scored
-    ? `Of ${recorded.scored} forecasts written down before kickoff and since played, ${Math.round(recorded.model.accuracy * 100)}% had the right result.`
-    : "Every forecast is written down before kickoff and never edited. The first results will be counted here once they are played."),
-  el("p", null, formatGeneratedAt(generatedAt)));
-  return section;
-}
-
 function markOpenLeague() {
   document.querySelectorAll("#competitions a").forEach((tab) => {
     if (tab.dataset.code === app.dataset.league) {
@@ -126,8 +106,7 @@ function show(data, code) {
     el("div", "page", ...[
       renderYours(yours.slice(1)),
       ...(matches.length ? renderDays(rest)
-        : [el("p", "status", `No ${league.name} matches in the next two weeks. New ones appear here as soon as they are close.`)]),
-      renderAccuracy(league, data.generated_at)].filter(Boolean)));
+        : [el("p", "status", `No ${league.name} matches in the next two weeks. New ones appear here as soon as they are close.`)])].filter(Boolean)));
 }
 
 /** Let the visitor choose teams, then show them. A new visitor is only asked once, whatever the answer. */
@@ -149,7 +128,6 @@ async function chooseTeams(latest) {
 // ---------------------------------------------------------------- Start
 
 async function start() {
-  renderFooter(document.getElementById("footer"));
   let data = null;
   const update = () => show(data, location.hash.slice(1));
 

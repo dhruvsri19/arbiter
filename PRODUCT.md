@@ -22,7 +22,7 @@ Every prediction is recorded before kickoff in a public ledger that is never edi
 - Lineup previews exist only for some matches; Champions League has no bookmaker comparison.
 - Club crests are linked from football-data.org (the owner chose this on 2026-12-23), never copied into the repo. We have no licence for them; remove one if its club asks.
 - Data and other people's text are inserted as text only.
-- Required credits: football-data.co.uk, openfootball and "Football data provided by the Football-Data.org API".
+- Required credits: football-data.co.uk, openfootball and "Football data provided by the Football-Data.org API". They stand on `about.html`, which every page links to; the owner wants no small print on the other pages.
 
 ## Brand Commitments
 Name: Arbiter. Voice: plain and honest. "Unofficial. Not betting advice."
