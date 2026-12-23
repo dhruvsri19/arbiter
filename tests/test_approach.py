@@ -151,6 +151,11 @@ def test_the_checks_do_find_contradictions(plans):
                                              "One goal is unlikely to be the end of it.")
     first["tactics"]["approach"]["name"], first["plan"][0]["title"] = "Protect the box first", "Take a few more risks"
     assert len(contradictions(plan)) == 3
+    first["tactics"]["instructions"][0]["do"] = f"Leave only two or three back and crowd {second['name']} high up the pitch."
+    first["tactics"]["instructions"][-1]["do"] = f"Keep two midfielders back, because {second['name']} can still score."
+    second["tactics"]["approach"]["text"], first["plan"][0]["title"] = "", ""
+    found = str(contradictions(plan))
+    assert "can still score" in found and "Leave only two or three back" in found
     first["tactics"]["instructions"][0]["do"] = "Two banks of four."
     assert "banks of four" in str(misfits(first, "5-3-2")) and "banks of four" not in str(misfits(first, "4-4-2"))
 
@@ -165,3 +170,18 @@ def test_percentages_match_the_website():
     assert ratings.whole_percents([0.4241, 0.2133, 0.3626]) == [43, 21, 36]
     assert ratings.whole_percents([1, 1, 1]) == [34, 33, 33]
     assert sum(ratings.whole_percents([0.3072, 0.2577, 0.4351])) == 100
+
+
+def test_headlines_state_a_fact_and_never_repeat_one(plans):
+    headlines = [plan["headline"] for plan in plans if plan["home"] < plan["away"]]  # each pair of teams once
+    assert len(set(headlines)) == len(headlines)
+    assert all(re.search(r"\d|nobody|only (one|two)|no win|none|twice", text, re.I) for text in headlines)
+
+
+def test_a_weak_defence_is_not_called_a_small_gain(plans):
+    for plan in plans:
+        for team in plan["teams"]:
+            for point in team["plan"]:
+                if point["title"] == "Look for small gains":
+                    rank, of = map(int, re.search(r"; .*?\((\d+)\w\w of (\d+)", point["evidence"]).groups())
+                    assert of / 3 < rank <= 2 * of / 3

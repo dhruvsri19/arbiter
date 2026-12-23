@@ -175,6 +175,15 @@ def make_plan(us, them):
                 if us["outlook"]["careful"]:
                     title, wordings = CAREFUL.get(title if isinstance(title, str) else "", (title, wordings))
                 best[slot] = make_point(us, them, name, attacking, basis, title, pick(wordings, *seed, name), score)
+    slot = ("chances", True)
+    if slot not in best and them["outlook"]["defence"] == "weak":
+        # Our own attack is hard to place here, but their weak defence is worth telling anyway.
+        weak = [choice for choice in candidates(us, them, True, strict=False)
+                if MEETINGS[choice[1]].family == "chances" and level(choice[3]) == "weak"]
+        if weak:
+            score, name, *_ = max(weak, key=lambda choice: choice[0])
+            best[slot] = make_point(us, them, name, True, THEIRS, "Their defence is the way in",
+                                    "{them} are {their_rank} for {allowed}. That is a real weakness, and the first thing to aim at.", score)
     points = sorted(best.values(), key=lambda point: -point["score"])[:MAX_POINTS]
     return sorted(points + fallback_points(us, them, points), key=lambda point: -point["score"])
 
@@ -183,7 +192,9 @@ def fallback_points(us, them, points):
     """Fill up to two points when neither side stands out, without pretending that one does."""
     extra, taken = [], {point["slot"] for point in points}
     ways = [  # (are we attacking?, which numbers will do, how to choose, basis, title, wording)
-        (True, lambda ours, theirs: level(theirs) != "strong", lambda ours, theirs: -quality(theirs), THEIRS, "Look for small gains",
+        (True, lambda ours, theirs: level(theirs) == "weak", lambda ours, theirs: -quality(theirs), THEIRS, "Go for the weak spot",
+         "{them} are {their_rank} for {allowed}, which gives {us} something clear to work on."),
+        (True, lambda ours, theirs: level(theirs) == "middling", lambda ours, theirs: -quality(theirs), THEIRS, "Look for small gains",
          "A smaller opening, but still one to try: {them} are {their_rank} for {allowed}."),
         (False, lambda ours, theirs: True, lambda ours, theirs: quality(theirs), PROBLEM, "Keep an eye on their attack",
          "One number to watch in {possessive_them} attack is {made}, where they are {their_rank}."),

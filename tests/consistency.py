@@ -15,12 +15,14 @@ LOOSE = r"unlikely to be the end of it|could open up|could be open whatever"
 # Said about one team, whose name is filled in.
 HARMLESS = [r"{x} are not expected to score many", r"{x} offer little going forward", r"With {xs} attack this quiet",
             r"{x} failed to score in .{{0,60}} so a clean sheet is a fair target", r"{xs} attack has not been one to fear",
-            r"from {x}, so a way back is possible but not likely", r"{x} can be crowded high up the pitch"]
-DANGEROUS = [r"{x} should still get chances", r"from {x}, so a way back is likely enough", r"harder test than usual: {x} are"]
+            r"from {x}, so a way back is possible but not likely", r"{x} can be crowded high up the pitch",
+            r"crowd {x} high up the pitch"]
+DANGEROUS = [r"{x} should still get chances", r"from {x}, so a way back is likely enough", r"harder test than usual: {x} are",
+             r"because {x} can still score", r"open the door to {x}", r"that is when {x} need watching"]
 # Within one team's own card and plan.
 CAUTIOUS_PLANS = {"Protect the box first", "Stay compact and break", "Stand firm and pick your moments", "Win the patient game",
                   "Stay in it, then go late", "Stay level, then push", "Keep it close and use the corners"}
-BOLD = r"Play at a high tempo|bold with the ball|Take a few more risks|Trust the attack|Commit one more player|Start fast|Win the first ten minutes|Go early and go often|Go for the early goal|hold a high line"
+BOLD = r"Leave only two or three back|Step up and squeeze|Win it back within a few seconds|Play at a high tempo|bold with the ball|Take a few more risks|Trust the attack|Commit one more player|Start fast|Win the first ten minutes|Go early and go often|Go for the early goal|hold a high line"
 TIMID = r"Get eight players behind the ball|Defend in two tight lines|Play the first twenty minutes safely|Nothing clever in the opening spell"
 
 
@@ -66,7 +68,7 @@ def against_the_forecast(plan):
         praised = re.search(rf"{re.escape(name)} (come into this as|are( still)?) (the )?(favourites|likelier winners)|yet they are still favourites to beat {re.escape(other)}", words)
         if praised and chance[name] <= chance[other]:
             found.append(f"{praised.group()!r}, but the forecast is {chance}")
-    if re.search("so close that|hardly separate", words) and abs(first - second) > 11:
+    if re.search("about as likely|hardly separate", words) and abs(first - second) > 4:
         found.append(f"called close, but the forecast is {chance}")
     return found
 
