@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -109,7 +110,7 @@ test("kickoffs are shown in Indian time, on the right day", () => {
   assert.deepEqual(kickoffInIndia("CL", "2027-01-19", null), { date: "2027-01-19", time: null });
 });
 
-test("white text reads on every club's field colours, plain or brightened", () => {
+test("white text reads on every club's field colours, and their bright form shows on the page", () => {
   for (const [name, colours] of Object.entries(TEAM_FIELDS)) {
     for (const colour of colours) {
       assert.ok(contrast(colour, "#ffffff") >= 4.5, `${name} ${colour}`);
@@ -131,20 +132,33 @@ test("the away field changes when both are alike, even if one is darker", () => 
   assert.deepEqual(fieldColours(["#c4121d"], ["#c8141e", "#cf1523"]), ["#c4121d", "#4a505c"]);
 });
 
-test("no two clubs meet in the same field colour", () => {
-  for (const [home, fields] of Object.entries(TEAM_FIELDS)) {
-    for (const [away, others] of Object.entries(TEAM_FIELDS)) {
-      if (home !== away) {
-        const [a, b] = fieldColours(fields, others);
-        assert.notEqual(a, b, `${home} v ${away}`);
+const clubOf = (name) => ({ kits: TEAM_COLOURS[name], fields: TEAM_FIELDS[name] });
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const apart = (a, b) => Math.hypot(...rgb(a).map((value, i) => value - rgb(b)[i]));
+
+test("a colour means the same club everywhere, for every pair of clubs in every league", () => {
+  for (const home of Object.keys(TEAM_FIELDS)) { // all pairs, so also every pair within a league and every European one
+    for (const away of Object.keys(TEAM_FIELDS)) {
+      if (home === away) {
+        continue;
       }
+      const { kits, fields } = matchColours(clubOf(home), clubOf(away));
+      for (const [what, a, b] of [["shirts", ...kits], ["away shirt on home field", kits[1], fields[0]], ["home shirt on away field", kits[0], fields[1]]]) {
+        assert.ok(apart(a, b) >= 50, `${home} v ${away}: ${what} ${a} ${b}`);
+        assert.ok(what === "shirts" || apart(brighten(a), brighten(b)) >= 50, `${home} v ${away}: ${what} in bright light ${a} ${b}`);
+      }
+      assert.ok(apart(...fields.map(brighten)) > 45, `${home} v ${away}: fields ${fields}`);
     }
   }
 });
 
+test("a draw on the score map has no filling, so no club's colour can look like it", async () => {
+  const css = await readFile(new URL("../site/style.css", import.meta.url), "utf8");
+  assert.match(css, /\.score-cell--draw \{ background: none; border: /);
+});
+
 test("shirt and field change together", () => {
-  const club = (name) => ({ kits: TEAM_COLOURS[name], fields: TEAM_FIELDS[name] });
-  const { kits, fields } = matchColours(club("Aston Villa"), club("Liverpool")); // the reds clash only as shirts
+  const { kits, fields } = matchColours(clubOf("Aston Villa"), clubOf("Liverpool")); // the reds clash only as shirts
   assert.deepEqual([kits[1], fields[1]], [TEAM_COLOURS.Liverpool[1], TEAM_FIELDS.Liverpool[1]]);
 });
 

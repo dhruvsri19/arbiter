@@ -89,8 +89,8 @@ const TRIES = 30;
 
 /**
  * Where to print each name so that no two overlap: below its dot if possible,
- * else above, else slid sideways. Works on [{x, y, width}] in pixels, x and y
- * being the dot's middle, and returns [{up, slide, stuck}] in the same order,
+ * else above, slid sideways, or beside it. Works on [{x, y, width}] in pixels, x and y
+ * being the dot's middle, and returns [{up, beside, slide, stuck}] in the same order,
  * stuck being true for a name that found no free room.
  * others are dots without a name; wide and high are the size of the pitch.
  */
@@ -98,22 +98,24 @@ export function placeLabels(labels, { below = 13, above = -28, height = 15, othe
   const across = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
   const down = (a, b) => Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
   const overlap = (a, b) => across(a, b) * down(a, b);
-  const boxFor = ({ x, y, width }, { up, slide }) => {
-    const top = y + (up ? above : below);
+  const boxFor = ({ x, y, width }, { up, beside, slide }) => {
+    const top = y + (beside ? -height / 2 : up ? above : below);
     return { left: x + slide - width / 2, right: x + slide + width / 2, top, bottom: top + height };
   };
   const dots = [...labels, ...others].map(({ x, y }) => ({ left: x - DOT, right: x + DOT, top: y - DOT, bottom: y + DOT }));
   const outside = (box) => box.left < 0 || box.right > wide || box.top < 0 || box.bottom > high;
   const options = SLIDES.flatMap((slide) => [{ up: false, slide }, { up: true, slide }]);
+  const besides = ({ width }) => [1, -1].map((way) => ({ beside: true, slide: way * (DOT + 2 + width / 2) }));
 
-  /** Place the names one after another. Returns their places and those that found no free room. */
+  /** Place the names one after another. Returns their places, those that touch another name, and those that lie on a dot. */
   function attempt(order) {
     const taken = [];
     const places = [];
     const stuck = [];
+    const onDot = [];
     for (const i of order) {
       let best = null;
-      for (const option of options) {
+      for (const option of [...options, ...besides(labels[i])]) {
         const box = boxFor(labels[i], option);
         const clash = taken.reduce((sum, other) => sum + overlap(box, other), 0) + (outside(box) ? 1000 : 0);
         // Two names must not touch. Covering part of a dot is only a pity.
@@ -126,20 +128,27 @@ export function placeLabels(labels, { below = 13, above = -28, height = 15, othe
       places[i] = best.option;
       if (best.clash) {
         stuck.push(i);
+      } else if (best.cost) {
+        onDot.push(i);
       }
     }
-    return { places, stuck };
+    return { places, stuck, onDot };
   }
 
-  // Where the first names go limits the rest. So whoever found no room goes first in the next round.
+  // Where the first names go limits the rest. So whoever found no good room goes first in the next round.
   let order = labels.map((_, i) => i);
-  let best = attempt(order);
-  for (let round = 0; round < TRIES && best.stuck.length; round += 1) {
+  let best = null;
+  for (let round = 0; round < TRIES; round += 1) {
     const result = attempt(order);
-    if (result.stuck.length < best.stuck.length) {
-      best = result;
+    const badness = result.stuck.length * 100 + result.onDot.length;
+    if (!best || badness < best.badness) {
+      best = { ...result, badness };
     }
-    order = [...result.stuck, ...order.filter((i) => !result.stuck.includes(i))];
+    if (!badness) {
+      break;
+    }
+    const first = [...result.stuck, ...result.onDot];
+    order = [...first, ...order.filter((i) => !first.includes(i))];
   }
   return best.places.map((place, i) => ({ ...place, stuck: best.stuck.includes(i) }));
 }
@@ -248,8 +257,9 @@ export function renderBoard(names, teams, tactics) {
         break;
       }
     }
-    places.forEach(({ up, slide }, i) => {
-      labels[i].dot.node.classList.toggle("player--up", up);
+    places.forEach(({ up, beside, slide }, i) => {
+      labels[i].dot.node.classList.toggle("player--up", Boolean(up));
+      labels[i].dot.node.classList.toggle("player--beside", Boolean(beside));
       labels[i].dot.name.style.setProperty("--slide", `${slide}px`);
     });
   }

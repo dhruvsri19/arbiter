@@ -12,7 +12,9 @@ are the two clubs', meeting behind their crests. There is no light version.
   text always has a contrast of 4.5:1 (tested). A club in white, yellow or black
   gets its dark second colour, a deeper shade or charcoal. When two clubs look
   alike the away side changes, on the board, the field, the bars and the score map
-  together (`matchColours`).
+  together, so that a colour means the same club on the whole page
+  (`matchColours`, tested for every pair). On the score map a draw is an outline
+  without filling, so it is never taken for a club in black or white.
 - **Type**: the device's own font on Apple, Inter elsewhere (self-hosted). Large
   numbers are Sofia Sans Extra Condensed 800, cut down to digits and `% – : .`.
   Both have an open licence, kept in `site/fonts/`.
