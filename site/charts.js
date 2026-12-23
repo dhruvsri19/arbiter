@@ -1,6 +1,6 @@
-// The two charts on a match page: the last ten matches, and the map of scores.
-import { el } from "./dom.js";
-import { formatShortDate } from "./format.js";
+// The three charts on a match page: the last ten, the map of scores, and the two teams side by side.
+import { el, spoken } from "./dom.js";
+import { formatShortDate, ordinal } from "./format.js";
 
 const RESULTS = { W: "Won", D: "Drew", L: "Lost" };
 const known = (value) => value !== null && value !== undefined;
@@ -13,35 +13,30 @@ export function firstToShow(matches) {
   return index === -1 ? 0 : index;
 }
 
+const scoreOf = (match) => `${match.goals_for}–${match.goals_against}`;
+const against = (match) => `${match.venue === "H" ? "at home to" : "away to"} ${match.opponent}, ${shortDay(match.date)}`;
+/** Whether the sentence about a match already gives both xG numbers. */
+const tellsXg = ({ why, xg_for, xg_against }) => Boolean(why?.includes(oneDecimal(xg_for)) && why.includes(oneDecimal(xg_against)));
+const hasXg = (match) => known(match.xg_for) && known(match.xg_against);
+
 function renderStory(match) {
   return [
-    el("p", "story-title", el("strong", null, match.verdict ?? RESULTS[match.result])),
-    el("p", "story-match", `${RESULTS[match.result]} ${match.goals_for}–${match.goals_against} ${match.venue === "H" ? "at home to" : "away to"} ${match.opponent}, ${shortDay(match.date)}`),
+    el("p", "story-title", match.verdict ?? RESULTS[match.result]),
+    el("p", "quiet", `${scoreOf(match)} ${against(match)}`),
     match.why ? el("p", null, match.why) : null,
+    hasXg(match) && !tellsXg(match) ? el("p", "quiet", `Chances worth ${oneDecimal(match.xg_for)} xG for, ${oneDecimal(match.xg_against)} against`) : null,
   ].filter(Boolean);
 }
 
-/**
- * Ten columns, oldest on the left. Up: what the team's chances were worth (xG),
- * down: the opponent's. Without xG the bars show goals. Choosing one tells its story.
- */
+/** The last ten as tiles, latest first: white for a win, grey for a draw, dark for a defeat. Choosing one tells its story. */
 export function renderLastTen(name, matches) {
-  const hasXg = matches.every((match) => known(match.xg_for) && known(match.xg_against));
-  const size = (match, side) => (hasXg ? match[`xg_${side}`] : match[`goals_${side}`]);
-  const scale = Math.max(3, ...matches.flatMap((match) => [size(match, "for"), size(match, "against")]));
   const story = el("div", "story");
   story.setAttribute("aria-live", "polite");
   const buttons = matches.map((match, index) => {
-    const bar = (side) => {
-      const node = el("span", `bar bar--${side}`);
-      node.style.setProperty("--size", size(match, side) / scale);
-      return node;
-    };
-    const button = el("button", `ten-match ten-match--${match.result}`, bar("for"),
-      el("span", "ten-score", `${match.goals_for}–${match.goals_against}`), bar("against"));
+    const button = el("button", `result result--${match.result}`,
+      el("span", "num", scoreOf(match)), el("span", "result-letter", match.result));
     button.type = "button";
-    button.setAttribute("aria-label", `${RESULTS[match.result]} ${match.goals_for}–${match.goals_against} ${match.venue === "H" ? "v" : "at"} ${match.opponent}, ${shortDay(match.date)}` +
-      (hasXg ? `. Chances worth ${oneDecimal(match.xg_for)} to ${oneDecimal(match.xg_against)}` : ""));
+    button.setAttribute("aria-label", `${RESULTS[match.result]} ${scoreOf(match)} ${against(match)}`);
     button.addEventListener("click", () => choose(index));
     return button;
   });
@@ -50,36 +45,96 @@ export function renderLastTen(name, matches) {
     story.replaceChildren(...renderStory(matches[index]));
   }
   choose(firstToShow(matches));
-  const columns = el("div", "ten", ...[...buttons].reverse());
-  columns.setAttribute("role", "group");
-  columns.setAttribute("aria-label", `${name}, last ${matches.length} matches, oldest first`);
-  return [columns, el("p", "ten-key", hasXg ? "Up: what their chances were worth in expected goals. Down: the opponent's." : "Up: goals scored. Down: goals let in."), story];
+  const tiles = el("div", "results", ...buttons);
+  tiles.setAttribute("role", "group");
+  tiles.setAttribute("aria-label", `${name}, last ${matches.length} matches, latest first`);
+  return [tiles, story];
 }
 
-/** Every score up to 5–5, darker where it is likelier, in the winner's colour. */
+const WORTH_PRINTING = 0.015; // smaller chances stay blank, so that the shape can be seen
+
+/** Every score up to 4–4, or 5–5 if five goals are likely enough to print. Brighter is likelier. */
 export function renderScoreMap(fixture) {
   const { score_map: map, likely_score: likely } = fixture;
   if (!map) {
     return null;
   }
+  const last = map.length - 1;
+  const needsAll = likely.home === last || likely.away === last
+    || map.some((row, home) => row.some((chance, away) => (home === last || away === last) && chance >= WORTH_PRINTING));
+  const goals = map.map((_, count) => count).slice(0, needsAll ? map.length : last);
   const top = Math.max(...map.flat());
   const heading = (text, scope) => {
     const node = el("th", null, text);
     node.scope = scope;
     return node;
   };
-  const table = el("table", "scores",
-    el("caption", null, `Chance of each score. ${fixture.home}'s goals run down, ${fixture.away}'s run across.`),
-    el("thead", null, el("tr", null, el("td"), ...map[0].map((_, goals) => heading(goals, "col")))),
-    el("tbody", null, ...map.map((row, home) => el("tr", null, heading(home, "row"), ...row.map((chance, away) => {
-      const winner = home > away ? "home" : home < away ? "away" : "draw";
-      const percent = chance * 100;
-      const cell = el("td", `score-cell score-cell--${winner}`, el("span", null, percent < 0.5 ? "·" : `${Math.round(percent)}%`));
-      cell.style.setProperty("--heat", chance / top);
-      if (home === likely.home && away === likely.away) {
-        cell.classList.add("score-cell--pick");
-      }
-      return cell;
-    })))));
-  return table;
+  const cell = (home, away) => {
+    const chance = map[home][away];
+    const winner = home > away ? "home" : home < away ? "away" : "draw";
+    const box = el("span", `score-cell score-cell--${winner}`, chance >= WORTH_PRINTING ? `${Math.round(chance * 100)}%` : spoken("under 2%"));
+    if (home === likely.home && away === likely.away) {
+      box.classList.add("score-cell--pick");
+    }
+    box.style.setProperty("--heat", `${Math.round(14 + (78 * chance) / top)}%`);
+    return el("td", null, box);
+  };
+  const table = el("table", "score-map",
+    el("thead", null, el("tr", null, el("td"), ...goals.map((count) => heading(count, "col")))),
+    el("tbody", null, ...goals.map((home) => el("tr", null, heading(home, "row"), ...goals.map((away) => cell(home, away))))));
+  table.setAttribute("aria-label", `Chance of each score. ${fixture.home}'s goals run down, ${fixture.away}'s run across.`);
+  return el("div", "score-chart",
+    el("p", "score-axes", el("span", null, `${fixture.home} goals, down`), el("span", null, `${fixture.away} goals, across`)),
+    table, el("p", "quiet", "Brighter means likelier. Draws have a bright outline instead of a colour, and the outer ring marks our pick."));
 }
+
+// What a pair of duels measures: its name in the data, then how to say it for the attack and for the defence.
+const PAIRS = [
+  ["xg", ["Chances created", "xG a match"], ["Chances allowed", "xG a match, fewer is better"]],
+  ["target", ["Shots on target", "a match"], ["Shots on target allowed", "a match, fewer is better"]],
+  ["corners", ["Corners won", "a match"], ["Corners allowed", "a match, fewer is better"]],
+  ["goals", ["Goals scored", "a match"], ["Goals let in", "a match, fewer is better"]],
+  ["second_half", ["Goals after half-time", "a match"], ["Let in after half-time", "a match, fewer is better"]],
+];
+
+/**
+ * Turns the duels (one side's attack against the other's defence) into rows that
+ * set the same number of both teams next to each other: [{ name, unit, home, away, fewer }].
+ */
+export function sideBySide(duels) {
+  const byKey = Object.fromEntries(duels.map((duel) => [duel.key, duel]));
+  const rows = [];
+  for (const [measure, attack, defence] of PAIRS) {
+    const [home, away] = [byKey[`home_${measure}`], byKey[`away_${measure}`]];
+    if (home && away) {
+      rows.push({ name: attack[0], unit: attack[1], home: home.home, away: away.away, fewer: false },
+        { name: defence[0], unit: defence[1], home: away.home, away: home.away, fewer: true });
+    }
+  }
+  if (byKey.shot_share) {
+    const { home, away } = byKey.shot_share;
+    rows.push({ name: "Share of all shots", unit: "in their matches", home, away, fewer: false, share: true });
+  }
+  return rows;
+}
+
+/** One row: both numbers with their league rank, and a bar split in the same proportion. The better number is brighter. */
+function renderRow(row) {
+  const print = ({ value }) => (!known(value) ? "–" : row.share ? `${Math.round(value * 100)}%` : oneDecimal(value));
+  const [home, away] = [print(row.home), print(row.away)];
+  const both = known(row.home.value) && known(row.away.value);
+  const homeBetter = both && (row.home.value > row.away.value) !== row.fewer;
+  const dimmed = (better) => (both && home !== away && !better ? " num--dim" : "");
+  const side = (text, { rank, of }, better) => el("div", "versus-side", el("span", `num${dimmed(better)}`, text),
+    known(rank) ? el("span", "quiet", ordinal(rank), spoken(` of ${of} in their league`)) : null);
+  const total = both ? row.home.value + row.away.value : 0;
+  const bar = el("div", "versus-bar", el("span"), el("span"));
+  bar.setAttribute("aria-hidden", "true");
+  bar.style.setProperty("--home-part", `${total ? (row.home.value / total) * 100 : 50}%`);
+  return el("li", "versus",
+    side(home, row.home, homeBetter),
+    el("p", "versus-name", el("strong", null, row.name), el("span", "quiet", row.unit)),
+    side(away, row.away, !homeBetter), bar);
+}
+
+export const renderSideBySide = (duels) => el("ul", "side-by-side", ...sideBySide(duels).map(renderRow));

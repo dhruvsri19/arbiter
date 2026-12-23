@@ -1,71 +1,61 @@
-import { el, loadData, matchAddress, renderFlag, renderFooter, renderProblem } from "./dom.js";
+import { el, loadData, matchAddress, paintField, percentsOf, renderFace, renderFooter, renderHero, renderProblem } from "./dom.js";
 import { compareBrier, formatDate, formatGeneratedAt, groupByDate, kickoffInIndia } from "./format.js";
 
 const app = document.getElementById("app");
 const DAYS_SHOWN = 3; // later match days are one tap away, so the page stays short
+const NO_PLAN = "The forecast and both teams' recent matches. No game plan for this one yet.";
 
-/** The side less likely to win: the one whose plan is the more interesting read. */
-const underdog = ({ home, away, probs }) => (probs.home <= probs.away ? home : away);
-
-const invitation = (fixture) => `How ${underdog(fixture)} can win this`;
-
-/** One match: when, the flag, the likely score, both approaches and a way in. */
-function renderMatch(fixture) {
-  const { home, away } = fixture.likely_score;
-  const plans = [fixture.home, fixture.away].map((name, i) => (fixture.approaches?.[i]
-    ? el("div", "card-plan", el("dt", null, name), el("dd", null, fixture.approaches[i])) : null)).filter(Boolean);
-  const link = el("a", "card-go", fixture.approaches ? invitation(fixture) : "See the forecast");
-  link.href = matchAddress(fixture.id);
-  link.setAttribute("aria-label", `${link.textContent}: ${fixture.home} v ${fixture.away}`);
-  return el("li", "card",
-    el("div", "card-head", el("p", null, fixture.kickoff.time ? `${fixture.kickoff.time} IST` : "Time to come"),
-      el("p", "card-score", el("span", "card-score-label", "Likely score"), el("strong", null, `${home}–${away}`))),
-    renderFlag(fixture),
-    el("div", "card-body",
-      el("p", "card-teaser", fixture.teaser ?? fixture.headline ?? "Too few matches to build a game plan from yet, so this one has the forecast only."),
-      plans.length ? el("dl", "card-plans", ...plans) : null,
-      link));
+/** The question a match asks, and the fact behind it. Some matches have only the fact, or neither. */
+function renderQuestion(fixture, heading) {
+  return el("div", "ask",
+    fixture.question ? el(heading, "question", fixture.question) : null,
+    el("p", "headline", fixture.headline ?? NO_PLAN));
 }
 
-function renderDays(league) {
+/** One match, as one link: when, the chances, and why to look inside. */
+function renderCard(fixture) {
+  const percents = percentsOf(fixture);
+  const { time } = fixture.kickoff;
+  const when = el("span", "when", el("span", time ? "when-time" : "when-time when-time--unknown", time ?? "Time to come"),
+    time ? el("span", "when-date", "IST") : null);
+  const card = el("a", "card", renderFace(fixture, percents, when), renderQuestion(fixture, "h3"), el("span", "card-go"));
+  card.href = matchAddress(fixture.id);
+  return el("li", null, paintField(card, fixture, percents));
+}
+
+/** The closest of the next ten matches that have a game plan. */
+function closestCall(league) {
+  const gap = ({ probs }) => Math.abs(probs.home - probs.away);
+  const next = league.fixtures.filter((fixture) => fixture.headline).slice(0, 10);
+  return next.length ? next.reduce((best, other) => (gap(other) < gap(best) ? other : best)) : null;
+}
+
+function renderFeature(league, fixture) {
+  const go = el("a", "button", "Step inside the match");
+  go.href = matchAddress(fixture.id);
+  go.setAttribute("aria-label", `Step inside the match: ${fixture.home} v ${fixture.away}`);
+  return renderHero(fixture, kickoffInIndia(league.code, fixture.date, fixture.time), "The closest call coming up",
+    renderQuestion(fixture, "h2"), go);
+}
+
+function renderDays(league, feature) {
   if (!league.fixtures.length) {
     return [el("p", "status", `No ${league.name} matches in the next two weeks. New ones appear here as soon as they are close.`)];
   }
-  const matches = league.fixtures.map((fixture) => {
+  const matches = league.fixtures.filter((fixture) => fixture !== feature).map((fixture) => {
     const kickoff = kickoffInIndia(league.code, fixture.date, fixture.time);
     return { ...fixture, kickoff, date: kickoff.date };
   });
   matches.sort((a, b) => `${a.date} ${a.kickoff.time ?? "~"}`.localeCompare(`${b.date} ${b.kickoff.time ?? "~"}`));
   const days = groupByDate(matches).map(({ date, fixtures }) => el("section", "day",
-    el("h2", "day-title", formatDate(date).replace(/ \d{4}$/, "")),
-    el("ul", "cards", ...fixtures.map(renderMatch))));
+    el("h2", null, formatDate(date).replace(/ \d{4}$/, "")),
+    el("ul", "cards", ...fixtures.map(renderCard))));
   const later = days.splice(DAYS_SHOWN);
   if (later.length) {
     const count = later.reduce((sum, day) => sum + day.querySelectorAll(".card").length, 0);
-    days.push(el("details", "later", el("summary", null, `Show ${count} later ${count === 1 ? "match" : "matches"}`), ...later));
+    days.push(el("details", "later", el("summary", "button button--quiet", `Show ${count} later ${count === 1 ? "match" : "matches"}`), ...later));
   }
   return days;
-}
-
-/** The closest of the next ten matches, shown large. */
-function renderFeature(league) {
-  const gap = ({ probs }) => Math.abs(probs.home - probs.away);
-  const next = league.fixtures.filter((fixture) => fixture.approaches).slice(0, 10);
-  if (!next.length) {
-    return null;
-  }
-  const fixture = next.reduce((best, other) => (gap(other) < gap(best) ? other : best));
-  const { home, away } = fixture.likely_score;
-  const kickoff = kickoffInIndia(league.code, fixture.date, fixture.time);
-  const card = el("a", "feature",
-    renderFlag(fixture, { large: true }),
-    el("div", "feature-side",
-      el("p", "feature-when", `The closest call coming up. ${formatDate(kickoff.date).replace(/ \d{4}$/, "")}${kickoff.time ? `, ${kickoff.time} IST` : ""}`),
-      el("p", "score", el("span", "visually-hidden", "Likely score "), `${home}–${away}`),
-      el("p", "feature-headline", fixture.teaser ?? fixture.headline),
-      el("p", "feature-go", invitation(fixture))));
-  card.href = matchAddress(fixture.id);
-  return card;
 }
 
 /** How good the forecasts are, on past matches they had not seen. */
@@ -81,8 +71,6 @@ function renderAccuracy(league) {
         ? `The bookmakers managed ${share(test.bookmaker)}, and their chances were ${compareBrier(test.bookmaker.brier, test.model.brier)} ours overall.`
         : `Always picking from how often each result happens gets ${share(test.baseline)}.`)));
   }
-  section.append(el("p", null,
-    "An exact score is a long shot: even the likeliest one usually has about a one in ten chance. Read the score as the shape of the match, not a promise."));
   section.append(el("p", null, recorded?.scored
     ? `Of ${recorded.scored} forecasts written down before kickoff and since played, ${Math.round(recorded.model.accuracy * 100)}% had the right result.`
     : "Every forecast is written down before kickoff and never edited. The first results will be counted here once they are played."));
@@ -98,14 +86,11 @@ function show(data, code) {
       tab.removeAttribute("aria-current");
     }
   });
+  const feature = closestCall(league);
   app.replaceChildren(
-    el("div", "intro",
-      el("h1", null, "A game plan for both sides of every match"),
-      el("p", null, "What went wrong in the last ten, what to do about it against this opponent, and who should play. The taller a stripe, the likelier that result."),
-      el("p", "updated", formatGeneratedAt(data.generated_at))),
-    ...[renderFeature(league)].filter(Boolean),
-    ...renderDays(league),
-    renderAccuracy(league));
+    el("h1", "visually-hidden", `Upcoming ${league.name} matches`),
+    ...(feature ? [renderFeature(league, feature)] : []),
+    el("div", "page", ...renderDays(league, feature), renderAccuracy(league)));
 }
 
 async function start() {
@@ -115,6 +100,7 @@ async function start() {
     if (!data) {
       throw new Error("home.json is missing");
     }
+    document.getElementById("updated").textContent = formatGeneratedAt(data.generated_at);
     document.getElementById("competitions").append(...data.leagues.map((league) => {
       const tab = el("a", null, league.name);
       tab.href = `#${league.code}`;

@@ -1,20 +1,39 @@
 # Design
 
-The match is the picture. Every match is a flag of three stripes, home win, draw
-and away win, in the clubs' own colours. The height of a stripe is the chance of
-that result, so nothing in the picture is decoration. Only the smallest chances,
-under about 13%, are drawn a little taller so that they can be read.
+A match at night. The page is near-black (`#0b0c0f`), and the only colours on it
+are the two clubs', meeting behind their crests. There is no light version.
 
-- **Colour** belongs to the clubs. The page itself is black on white, or white on
-  near-black. `kitColours` in `site/format.js` changes the away colour when two
-  clubs look alike, and `inkOn` picks black or white text by contrast.
-- **Type** is Archivo only (open licence, self-hosted). Heavy and narrow for
-  names and scores, normal width for reading.
-- **The board** is the centre of a match page: both elevens on one pitch, moving
-  when a moment is chosen. The places are our suggestion and the page says so.
-- **Charts** answer one question each: what decided the last ten, and which
-  scores are likely. Colour is never the only signal.
-- **Motion** only where something changes: the board's players and the flag
-  settling to its forecast. Off when the visitor asks for reduced motion.
-- Crests are the clubs' official ones, linked from football-data.org.
+- **The field** is the background of a match: home colour from the left, away
+  colour from the right, and a dark band where the chance of a draw sits. The
+  likelier side holds more of the picture, so it is also the forecast. The chances
+  are always written on it too. See `fieldGradient` in `site/format.js`.
+- **Club colours** are in `site/teams.js`: shirts for the players on the board
+  (`TEAM_COLOURS`) and darker ones for the field (`TEAM_FIELDS`), on which white
+  text always has a contrast of 4.5:1 (tested). A club in white, yellow or black
+  gets its dark second colour, a deeper shade or charcoal. When two clubs look
+  alike the away side changes, on the board, the field, the bars and the score map
+  together, so that a colour means the same club on the whole page
+  (`matchColours`, tested for every pair). On the score map a draw is an outline
+  without filling, so it is never taken for a club in black or white.
+- **Type**: the device's own font on Apple, Inter elsewhere (self-hosted). Large
+  numbers are Sofia Sans Extra Condensed 800, cut down to digits and `% – : .`.
+  Both have an open licence, kept in `site/fonts/`.
+- **Few boxes.** Space and size separate things. No borders around content, tags
+  or decorative icons. Filled rounded shapes are for things to press, for the
+  score tiles and for a player's status.
+- **A question first.** Cards and pages open with a question and the fact behind
+  it. The predicted score has its own section inside the match page, and appears
+  nowhere before it.
+- **Crests** are the clubs' official ones on a white disc, linked from
+  football-data.org. Without one the disc shows the club's first letter.
+- **The board**: both elevens on one striped pitch, upright on a phone. A phone
+  names the side in focus and shows the other as small dots. Names never overlap
+  (`placeLabels`). The places are our suggestion, and the page says so.
+- **Phone and desktop** use the same elements. Under 900 px the parts of a match
+  are tabs, with the open one in the address; above that they follow one another
+  (`site/tabs.js`).
+- **Quiet text**: numbers that support a sentence are in small grey print or one
+  tap away. Weak evidence and old injury lists say so where they are shown.
+- **Motion** only where something changes: players glide between moments, a card
+  lifts a little. Off when the visitor asks for reduced motion.
 - All times are IST.

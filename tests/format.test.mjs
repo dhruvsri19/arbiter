@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
-  actualResultChance,
+  brighten,
   compareBrier,
+  contrast,
+  enDash,
+  fieldColours,
+  fieldGradient,
   formatDate,
   formatGeneratedAt,
   formatShortDate,
@@ -11,9 +16,12 @@ import {
   inkOn,
   kickoffInIndia,
   kitColours,
+  matchColours,
+  NIGHT,
   ordinal,
   roundPercents,
 } from "../site/format.js";
+import { TEAM_COLOURS, TEAM_CRESTS, TEAM_FIELDS } from "../site/teams.js";
 
 test("roundPercents sums to 100 using largest remainder", () => {
   assert.deepEqual(roundPercents([0.5312, 0.2454, 0.2234]), [53, 25, 22]);
@@ -79,15 +87,6 @@ test("formatGeneratedAt formats timestamps in UTC and handles empty or invalid i
   assert.equal(formatGeneratedAt("not-a-date"), "");
 });
 
-test("actualResultChance extracts probability for H, D, or A", () => {
-  const probs = { home: 0.44, draw: 0.27, away: 0.29 };
-  assert.equal(actualResultChance({ probs, result: "H" }), 0.44);
-  assert.equal(actualResultChance({ probs, result: "D" }), 0.27);
-  assert.equal(actualResultChance({ probs, result: "A" }), 0.29);
-  assert.equal(actualResultChance({ probs, result: "X" }), null);
-  assert.equal(actualResultChance(null), null);
-});
-
 test("ordinal handles the teens", () => {
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
 });
@@ -109,4 +108,70 @@ test("kickoffs are shown in Indian time, on the right day", () => {
   assert.deepEqual(kickoffInIndia("SP1", "2027-01-02", "14:00"), { date: "2027-01-02", time: "18:30" });
   assert.deepEqual(kickoffInIndia("E0", "2027-04-10", "15:00"), { date: "2027-04-10", time: "19:30" }); // summer time
   assert.deepEqual(kickoffInIndia("CL", "2027-01-19", null), { date: "2027-01-19", time: null });
+});
+
+test("white text reads on every club's field colours, and their bright form shows on the page", () => {
+  for (const [name, colours] of Object.entries(TEAM_FIELDS)) {
+    for (const colour of colours) {
+      assert.ok(contrast(colour, "#ffffff") >= 4.5, `${name} ${colour}`);
+      assert.ok(contrast(brighten(colour), "#ffffff") >= 4.5, `${name} ${colour} brightened`);
+      assert.ok(contrast(brighten(colour), NIGHT) >= 4, `${name} ${colour} against the page`);
+    }
+  }
+});
+
+test("every club has a crest or a colour in both tables", () => {
+  for (const name of [...Object.keys(TEAM_CRESTS), ...Object.keys(TEAM_COLOURS)]) {
+    assert.ok(TEAM_FIELDS[name] && TEAM_COLOURS[name], name);
+  }
+});
+
+test("the away field changes when both are alike, even if one is darker", () => {
+  assert.deepEqual(fieldColours(["#c4121d", "#34373e"], ["#8f0e17", "#34373e"]), ["#c4121d", "#34373e"]);
+  assert.deepEqual(fieldColours(["#1c2a5e"], ["#c8141e", "#34373e"]), ["#1c2a5e", "#c8141e"]);
+  assert.deepEqual(fieldColours(["#c4121d"], ["#c8141e", "#cf1523"]), ["#c4121d", "#4a505c"]);
+});
+
+const clubOf = (name) => ({ kits: TEAM_COLOURS[name], fields: TEAM_FIELDS[name] });
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const apart = (a, b) => Math.hypot(...rgb(a).map((value, i) => value - rgb(b)[i]));
+
+test("a colour means the same club everywhere, for every pair of clubs in every league", () => {
+  for (const home of Object.keys(TEAM_FIELDS)) { // all pairs, so also every pair within a league and every European one
+    for (const away of Object.keys(TEAM_FIELDS)) {
+      if (home === away) {
+        continue;
+      }
+      const { kits, fields } = matchColours(clubOf(home), clubOf(away));
+      for (const [what, a, b] of [["shirts", ...kits], ["away shirt on home field", kits[1], fields[0]], ["home shirt on away field", kits[0], fields[1]]]) {
+        assert.ok(apart(a, b) >= 50, `${home} v ${away}: ${what} ${a} ${b}`);
+        assert.ok(what === "shirts" || apart(brighten(a), brighten(b)) >= 50, `${home} v ${away}: ${what} in bright light ${a} ${b}`);
+      }
+      assert.ok(apart(...fields.map(brighten)) > 45, `${home} v ${away}: fields ${fields}`);
+    }
+  }
+});
+
+test("a draw on the score map has no filling, so no club's colour can look like it", async () => {
+  const css = await readFile(new URL("../site/style.css", import.meta.url), "utf8");
+  assert.match(css, /\.score-cell--draw \{ background: none; border: /);
+});
+
+test("shirt and field change together", () => {
+  const { kits, fields } = matchColours(clubOf("Aston Villa"), clubOf("Liverpool")); // the reds clash only as shirts
+  assert.deepEqual([kits[1], fields[1]], [TEAM_COLOURS.Liverpool[1], TEAM_FIELDS.Liverpool[1]]);
+});
+
+test("the dark band sits where the draw is, and never runs backwards", () => {
+  assert.equal(fieldGradient(["#111111", "#222222"], [40, 30, 30]),
+    `linear-gradient(90deg, #111111 20%, ${NIGHT} 52%, ${NIGHT} 58%, #222222 90%)`);
+  for (const percents of [[88, 8, 4], [3, 10, 87], [40, 30, 30], [96, 3, 1]]) {
+    const stops = [...fieldGradient(["#111111", "#222222"], percents).matchAll(/([\d.]+)%/g)].map((found) => Number(found[1]));
+    assert.deepEqual(stops, [...stops].sort((a, b) => a - b), String(percents));
+  }
+});
+
+test("scores are written with an en dash, words keep their hyphen", () => {
+  assert.equal(enDash("What does a 0-6 do after half-time?"), "What does a 0–6 do after half-time?");
+  assert.equal(enDash("4-2-3-1"), "4–2–3–1");
 });
