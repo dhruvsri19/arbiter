@@ -18,7 +18,7 @@ Every prediction is recorded before kickoff in a public ledger that is never edi
 ## Capabilities and Constraints
 - Static site (plain HTML, CSS and JavaScript modules, no framework or build step) on GitHub Pages, updated once a day.
 - All running costs stay zero.
-- The page shares no predicted score in titles, descriptions or link previews, and avoids the phrases "How X can win" and "deep dive".
+- The page shares no predicted score in titles, descriptions or link previews. A match is introduced by a question, not by a promise to explain how a team wins.
 - Lineup previews exist only for some matches; Champions League has no bookmaker comparison.
 - Club crests are linked from football-data.org (the owner chose this on 2026-12-23), never copied into the repo. We have no licence for them; remove one if its club asks.
 - Data and other people's text are inserted as text only.

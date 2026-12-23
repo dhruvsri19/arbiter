@@ -1,7 +1,7 @@
 import { renderBoard, shortNames } from "./board.js";
 import { renderLastTen, renderScoreMap, renderSideBySide } from "./charts.js";
 import { crest, dressIn, el, loadData, renderFooter, renderHero, renderProblem, spoken } from "./dom.js";
-import { formatDate, formatShortDate, kickoffInIndia } from "./format.js";
+import { enDash, formatDate, formatShortDate, kickoffInIndia } from "./format.js";
 import { arrange } from "./tabs.js";
 
 const app = document.getElementById("app");
@@ -238,7 +238,7 @@ function renderTeam(team, matchDate) {
   const sure = team.players.filter((player) => player.starts === player.of).length;
   return [
     renderNews(team, matchDate),
-    el("div", "point", el("h4", null, "Our eleven"), el("p", "num shape", team.formation.replaceAll("-", "–")),
+    el("div", "point", el("h4", null, "Our eleven"), el("p", "num shape", team.formation),
       el("p", null, `${sure} of the eleven started ${of === 1 ? "the only match" : `all of the last ${of} matches`} we have, the latest on ${shortDay(team.matches[0].date)}.` +
         (team.confidence === "low" ? " That is too little to be sure of much." : ""))),
     ...team.advice.map((tip) => point(tip.title, tip.text, tip.evidence)),
@@ -263,7 +263,7 @@ function renderMatchPage(league, fixture, plan, lineup) {
   document.getElementById("back").href = `index.html#${league.code}`;
   document.getElementById("back").setAttribute("aria-label", `All matches, ${league.name}`);
   document.getElementById("league").textContent = league.name;
-  setUpShare(`${title}: ${plan?.question ?? "the game plan for both sides"}`);
+  setUpShare(enDash(`${title}: ${plan?.question ?? "the game plan for both sides"}`));
   const teams = SIDES.map((side) => lineup?.teams.find((team) => team?.side === side && team.players?.length === 11) ?? null);
   const panels = [
     renderPlan(names, teams, plan),

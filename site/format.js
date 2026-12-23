@@ -130,6 +130,9 @@ export function compareBrier(modelBrier, otherBrier) {
   return "equal to";
 }
 
+/** Scores get an en dash wherever they appear: "a 0-6" -> "a 0–6". */
+export const enDash = (text) => text.replace(/(\d)-(?=\d)/g, "$1–");
+
 /** 1 -> "1st", 2 -> "2nd", 11 -> "11th". */
 export function ordinal(n) {
   const teen = n % 100 >= 11 && n % 100 <= 13;

@@ -1,14 +1,18 @@
-import { brighten, fieldGradient, formatDate, inkOn, matchColours, roundPercents, UNKNOWN_CLUB } from "./format.js";
+import { brighten, enDash, fieldGradient, formatDate, inkOn, matchColours, roundPercents, UNKNOWN_CLUB } from "./format.js";
 import { CREST_BASE, TEAM_COLOURS, TEAM_CRESTS, TEAM_FIELDS } from "./teams.js";
 
 const HYPHENATED = /([\p{L}\d]+(?:[-–][\p{L}\d]+)+)/u;
 
 /** A sentence in pieces, so that no line can end in the middle of "2–1" or "one-sided". */
 function unbroken(part) {
-  if (typeof part !== "string" || !part.includes(" ")) {
+  if (typeof part !== "string") {
     return [part];
   }
-  return part.split(HYPHENATED).map((piece) => (HYPHENATED.test(piece) ? el("span", "unbroken", piece) : piece));
+  const text = enDash(part);
+  if (!text.includes(" ")) {
+    return [text];
+  }
+  return text.split(HYPHENATED).map((piece) => (HYPHENATED.test(piece) ? el("span", "unbroken", piece) : piece));
 }
 
 /** A new element. Text goes in as text, never as HTML. */

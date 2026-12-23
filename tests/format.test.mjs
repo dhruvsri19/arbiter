@@ -5,6 +5,7 @@ import {
   brighten,
   compareBrier,
   contrast,
+  enDash,
   fieldColours,
   fieldGradient,
   formatDate,
@@ -154,4 +155,9 @@ test("the dark band sits where the draw is, and never runs backwards", () => {
     const stops = [...fieldGradient(["#111111", "#222222"], percents).matchAll(/([\d.]+)%/g)].map((found) => Number(found[1]));
     assert.deepEqual(stops, [...stops].sort((a, b) => a - b), String(percents));
   }
+});
+
+test("scores are written with an en dash, words keep their hyphen", () => {
+  assert.equal(enDash("What does a 0-6 do after half-time?"), "What does a 0–6 do after half-time?");
+  assert.equal(enDash("4-2-3-1"), "4–2–3–1");
 });
