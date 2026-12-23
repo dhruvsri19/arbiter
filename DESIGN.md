@@ -2,7 +2,8 @@
 
 The match is the picture. Every match is a flag of three stripes, home win, draw
 and away win, in the clubs' own colours. The height of a stripe is the chance of
-that result, so nothing in the picture is decoration.
+that result, so nothing in the picture is decoration. Only the smallest chances,
+under about 13%, are drawn a little taller so that they can be read.
 
 - **Colour** belongs to the clubs. The page itself is black on white, or white on
   near-black. `kitColours` in `site/format.js` changes the away colour when two
