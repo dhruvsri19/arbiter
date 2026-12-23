@@ -52,7 +52,7 @@ export function arrange(page, panels, tabOrder) {
 
   function open(id) {
     if (id !== current()) {
-      history.pushState({ opened: openedTabs() + 1 }, "", `#${id}`); // unlike setting location.hash, this does not scroll
+      history.pushState({ ...history.state, opened: openedTabs() + 1 }, "", `#${id}`); // unlike setting location.hash, this does not scroll
       show();
     }
   }

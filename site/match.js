@@ -264,17 +264,16 @@ function setUpBack(league) {
   const back = document.getElementById("back");
   back.href = `index.html#${league.code}`;
   back.setAttribute("aria-label", `All matches, ${league.name}`);
-  const folder = new URL(".", location.href).href;
-  const fromList = [folder, `${folder}index.html`].includes(document.referrer.split(/[?#]/)[0]);
+  if (!history.state) { // just arrived: only now is it certain that the step behind us is where we came from
+    const folder = new URL(".", location.href).href;
+    const cameFrom = document.referrer.split(/[?#]/)[0];
+    history.replaceState({ opened: 0, list: history.length > 1 && [folder, `${folder}index.html`].includes(cameFrom) }, "");
+  }
   back.addEventListener("click", (event) => {
-    const steps = openedTabs() + 1;
-    if (!fromList || history.length <= steps || event.metaKey || event.ctrlKey || event.shiftKey) {
-      return;
+    if (history.state?.list && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+      event.preventDefault();
+      history.go(-1 - openedTabs());
     }
-    event.preventDefault();
-    history.go(-steps);
-    const link = setTimeout(() => location.assign(back.href), 700); // there was nothing behind us after all
-    addEventListener("pagehide", () => clearTimeout(link), { once: true });
   });
 }
 
