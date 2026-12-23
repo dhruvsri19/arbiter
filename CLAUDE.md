@@ -12,4 +12,9 @@
 - Pin a dependency when the code relies on one major version (mcp 2 removed FastMCP).
 - When changing `site/format.js`, run the JS tests: one missing constant breaks every page.
 - The Gemini worker can only read inside its own worktree: copy plans and mock-ups there first.
-- On the site, green means the likeliest result or a win, and a missing number shows as unknown, never 0.
+- On the site, colour belongs to the clubs, a missing number shows as unknown, never 0, and all times are IST. See DESIGN.md.
+- An injury list fetched days before a match is partial: a missing name never means the player is fit.
+- A fact in a sentence is a claim. New wording with numbers needs an independent recalculation before it is published, and `python3 tests/consistency.py site/data/gameplans.json` must find 0 contradictions.
+- Pages read only what `footy/pack.py` writes. After changing any data step, run `python3 -m footy.pack`.
+- Order of the data steps: build, collect_lineups, lineups, gameplan, pack. The free lineup limits (100 a day each) reset at 05:30 IST.
+- Run test commands with `set -o pipefail`: `| tail` hides a failure.
