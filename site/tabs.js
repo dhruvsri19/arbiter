@@ -5,6 +5,9 @@ import { el } from "./dom.js";
 
 const WIDE = matchMedia("(min-width: 900px)"); // the same width as in style.css
 
+/** How many steps in the browser's history are tabs opened on this page. */
+export const openedTabs = () => history.state?.opened ?? 0;
+
 /**
  * Puts the panels into the page in reading order. tabOrder lists their ids in
  * the order of the tabs. The open tab is in the address, as in "#last-ten".
@@ -49,7 +52,7 @@ export function arrange(page, panels, tabOrder) {
 
   function open(id) {
     if (id !== current()) {
-      history.pushState(null, "", `#${id}`); // unlike setting location.hash, this does not scroll
+      history.pushState({ opened: openedTabs() + 1 }, "", `#${id}`); // unlike setting location.hash, this does not scroll
       show();
     }
   }

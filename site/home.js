@@ -100,16 +100,21 @@ function renderAccuracy(league, generatedAt) {
   return section;
 }
 
-function show(data, code) {
-  const names = savedTeams() ?? [];
-  const league = data.leagues.find((entry) => entry.code === code) ?? leagueToOpen(data.leagues, names);
+function markOpenLeague() {
   document.querySelectorAll("#competitions a").forEach((tab) => {
-    if (tab.dataset.code === league.code) {
+    if (tab.dataset.code === app.dataset.league) {
       tab.setAttribute("aria-current", "page");
     } else {
       tab.removeAttribute("aria-current");
     }
   });
+}
+
+function show(data, code) {
+  const names = savedTeams() ?? [];
+  const league = data.leagues.find((entry) => entry.code === code) ?? leagueToOpen(data.leagues, names);
+  app.dataset.league = league.code;
+  markOpenLeague();
   const matches = inOrder(league);
   const yours = matchesOf(names, matches);
   const first = yours[0] ?? closestCall(matches);
@@ -124,31 +129,83 @@ function show(data, code) {
       renderAccuracy(league, data.generated_at)].filter(Boolean)));
 }
 
-/** Let the visitor choose teams, then show them. Closing it the first time also counts as an answer. */
+/** Let the visitor choose teams, then show them. A new visitor is only asked once, whatever the answer. */
 async function chooseTeams(data) {
-  const before = savedTeams();
-  const names = await askForTeams(teamsByLeague(data.leagues), before ?? []);
+  const names = await askForTeams(teamsByLeague(data.leagues), savedTeams());
   if (names) {
     saveTeams(names);
     // Go where their teams play, if that is not the league on the screen.
-    const open = document.querySelector("#competitions [aria-current]").dataset.code;
-    const here = data.leagues.find(({ code }) => code === open);
+    const here = data.leagues.find(({ code }) => code === app.dataset.league);
     const target = leagueToOpen([here, ...data.leagues], names).code;
     show(data, target);
     history.replaceState(null, "", `#${target}`);
     scrollTo(0, 0);
-  } else if (!before) {
-    saveTeams([]);
   }
   document.getElementById("teams").focus({ preventScroll: true });
 }
 
+// ---------------------------------------------------------------- Coming back from a match
+
+const KEPT = "arbiter.home";
+const VERSION = import.meta.url; // a published copy of this file has its version in its address
+
+/** The data from earlier in this visit, so that the page can be drawn at once. */
+function keptData() {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEPT));
+    return kept?.version === VERSION ? kept.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepData(data) {
+  try {
+    sessionStorage.setItem(KEPT, JSON.stringify({ version: VERSION, data }));
+  } catch {
+    // Without storage the page waits for the network, as on the first visit.
+  }
+}
+
+const folds = () => [...app.querySelectorAll("details")];
+
+const placeNow = () => ({ y: scrollY, open: folds().map((fold) => fold.open) });
+
+function goTo(place) {
+  folds().forEach((fold, i) => { fold.open = place.open[i] === true; });
+  scrollTo(0, place.y);
+}
+
+/** On the way into a match, note the place on this page in its step of the history. */
+function rememberPlace(event) {
+  if (event.target.closest("a[href]")) {
+    history.replaceState(placeNow(), "");
+  }
+}
+
+function returnToPlace() {
+  if (history.state?.open) {
+    goTo(history.state);
+    history.replaceState(null, ""); // used up: a reload later on is not a return
+  }
+}
+
+// ---------------------------------------------------------------- Start
+
 async function start() {
   renderFooter(document.getElementById("footer"));
-  try {
-    const data = await loadData("home");
-    if (!data) {
-      throw new Error("home.json is missing");
+  let data = null;
+  const update = () => show(data, location.hash.slice(1));
+
+  /** Draw the page, and bring the parts around it to life the first time. */
+  function begin(loaded) {
+    const again = data !== null;
+    const place = placeNow();
+    data = loaded;
+    update();
+    if (again) {
+      goTo(place); // newer forecasts must not move the reader
+      return;
     }
     document.getElementById("competitions").append(...data.leagues.map((league) => {
       const tab = el("a", null, league.name);
@@ -156,17 +213,38 @@ async function start() {
       tab.dataset.code = league.code;
       return tab;
     }));
-    const update = () => show(data, location.hash.slice(1));
+    markOpenLeague();
     addEventListener("hashchange", () => {
       update();
       scrollTo(0, 0);
     });
-    update();
+    app.addEventListener("click", rememberPlace);
     const teams = document.getElementById("teams");
     teams.hidden = false;
     teams.addEventListener("click", () => chooseTeams(data));
+    returnToPlace();
     if (!savedTeams()) {
       chooseTeams(data); // a new visitor
+    }
+  }
+
+  try {
+    const kept = keptData();
+    if (kept) {
+      begin(kept);
+    }
+    const fresh = await loadData("home").catch((error) => {
+      if (!kept) {
+        throw error;
+      }
+      return kept; // offline: what we have is still good
+    });
+    if (!fresh) {
+      throw new Error("home.json is missing");
+    }
+    if (fresh.generated_at !== kept?.generated_at) {
+      begin(fresh);
+      keepData(fresh);
     }
   } catch (error) {
     console.error(error);

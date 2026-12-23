@@ -2,7 +2,7 @@ import { renderBoard, shortNames } from "./board.js";
 import { renderLastTen, renderScoreMap, renderSideBySide } from "./charts.js";
 import { crest, dressIn, el, loadData, renderFooter, renderHero, renderProblem, spoken } from "./dom.js";
 import { enDash, formatDate, formatShortDate, kickoffInIndia } from "./format.js";
-import { arrange } from "./tabs.js";
+import { arrange, openedTabs } from "./tabs.js";
 
 const app = document.getElementById("app");
 const SIDES = ["home", "away"];
@@ -256,14 +256,35 @@ const renderTeamNews = (names, teams, matchDate) => panel("team-news", "Team new
 
 // ---------------------------------------------------------------- Putting it together
 
+/**
+ * "All matches" goes back to the list the visitor came from, which the browser
+ * still has as it was left. Without one behind us it is a normal link.
+ */
+function setUpBack(league) {
+  const back = document.getElementById("back");
+  back.href = `index.html#${league.code}`;
+  back.setAttribute("aria-label", `All matches, ${league.name}`);
+  const folder = new URL(".", location.href).href;
+  const fromList = [folder, `${folder}index.html`].includes(document.referrer.split(/[?#]/)[0]);
+  back.addEventListener("click", (event) => {
+    const steps = openedTabs() + 1;
+    if (!fromList || history.length <= steps || event.metaKey || event.ctrlKey || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    history.go(-steps);
+    const link = setTimeout(() => location.assign(back.href), 700); // there was nothing behind us after all
+    addEventListener("pagehide", () => clearTimeout(link), { once: true });
+  });
+}
+
 function renderMatchPage(league, fixture, plan, lineup) {
   const names = [fixture.home, fixture.away];
   const title = names.join(" v ");
   if (!document.documentElement.dataset.match) { // a match's own page already has its title (see footy/pack.py)
     document.title = `${title} · Arbiter`;
   }
-  document.getElementById("back").href = `index.html#${league.code}`;
-  document.getElementById("back").setAttribute("aria-label", `All matches, ${league.name}`);
+  setUpBack(league);
   document.getElementById("league").textContent = league.name;
   setUpShare(enDash(`${title}: ${plan?.question ?? "the game plan for both sides"}`));
   const teams = SIDES.map((side) => lineup?.teams.find((team) => team?.side === side && team.players?.length === 11) ?? null);

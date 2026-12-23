@@ -1,42 +1,54 @@
 // A visitor's favourite teams: remembering them, finding a team by typing, and
 // picking which matches a league opens with. The names never leave the browser.
+import { kickoffInIndia } from "./format.js";
 import { TEAM_ALIASES } from "./teams.js";
 
 const KEY = "arbiter.teams";
 const OVER = 3 * 60 * 60 * 1000; // three hours after kickoff a match is surely finished
 
-let thisVisit = null; // used when the browser does not allow saving
+let notSaved = null; // the choice, when the browser refused to keep it: it holds until the page is closed
 
 /** The saved names, or null if this visitor has never been asked. */
 export function savedTeams() {
+  if (notSaved) {
+    return notSaved;
+  }
   try {
     const names = JSON.parse(localStorage.getItem(KEY));
-    return Array.isArray(names) ? names.filter((name) => typeof name === "string") : thisVisit;
+    return Array.isArray(names) ? names.filter((name) => typeof name === "string") : null;
   } catch {
-    return thisVisit;
+    return null;
   }
 }
 
 export function saveTeams(names) {
-  thisVisit = names;
   try {
     localStorage.setItem(KEY, JSON.stringify(names));
+    notSaved = null;
   } catch {
-    // Saving is switched off or full: the choice still holds until the page is closed.
+    notSaved = names;
   }
 }
 
-/** "Atlético Madrid" -> "atletico madrid", so that nobody has to type an accent. */
-const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
-  .replaceAll("ø", "o").replace(/[^\p{L}\d]+/gu, " ").trim();
+/** "Atlético Madrid" -> ["atletico", "madrid"], so that nobody has to type an accent. */
+const words = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+  .replaceAll("ø", "o").replaceAll("'", "").replace(/\butd\b/g, "united").match(/[\p{L}\d]+/gu) ?? [];
 
-/** Does a word of the team's name, or of another name for it, start with what was typed? */
+// Parts of official names that say nothing about which club is meant.
+const FILLERS = new Set(["fc", "cf", "afc", "ac", "as", "sc", "ssc", "rc", "rcd", "ud", "cd", "sd", "vfb", "de", "and"]);
+
+/** Does every typed word start a word of the team's name, or of another name for it? */
 export function matchesSearch(name, typed) {
-  const start = plain(typed);
-  if (!start) {
+  const all = words(typed);
+  if (!all.length) {
     return !typed.trim(); // nothing typed fits every team, only signs fit none
   }
-  return [name, ...(TEAM_ALIASES[name] ?? [])].some((other) => ` ${plain(other)}`.includes(` ${start}`));
+  const telling = all.filter((word) => !FILLERS.has(word));
+  const wanted = telling.length ? telling : all; // "as" alone is the start of Aston Villa
+  return [name, ...(TEAM_ALIASES[name] ?? [])].some((other) => {
+    const own = words(other);
+    return wanted.every((word) => own.some((part) => part.startsWith(word)));
+  });
 }
 
 /** Every team once, under the first competition it plays in: [{ title, teams }]. */
@@ -52,16 +64,18 @@ export function teamsByLeague(leagues) {
 
 const playsFor = (names) => ({ home, away }) => names.includes(home) || names.includes(away);
 
-/** The league to open with: the first in which a favourite plays, else simply the first. */
-export function leagueToOpen(leagues, names) {
-  return leagues.find((league) => league.fixtures.some(playsFor(names))) ?? leagues[0];
+/** Can a match with this kickoff, in Indian time, still be watched? */
+const toCome = ({ date, time }, now) => now < Date.parse(`${date}T${time ?? "23:59"}:00+05:30`) + OVER;
+
+/** The league to open with: the first in which a favourite has a match to come, else simply the first. */
+export function leagueToOpen(leagues, names, now = Date.now()) {
+  return leagues.find(({ code, fixtures }) => fixtures.filter(playsFor(names))
+    .some(({ date, time }) => toCome(kickoffInIndia(code, date, time), now))) ?? leagues[0];
 }
 
 /** The favourites' matches still to come. matches are in order, with their kickoff in Indian time. */
-export function matchesOf(names, matches, now = Date.now()) {
-  return matches.filter(playsFor(names)).filter(({ kickoff }) =>
-    now < Date.parse(`${kickoff.date}T${kickoff.time ?? "23:59"}:00+05:30`) + OVER);
-}
+export const matchesOf = (names, matches, now = Date.now()) =>
+  matches.filter(playsFor(names)).filter(({ kickoff }) => toCome(kickoff, now));
 
 /** What to write above the first match. */
 export function openingLabel({ home, away }, names) {

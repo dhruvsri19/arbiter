@@ -16,6 +16,13 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="fonts/numerals.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="match.js">
+  <link rel="modulepreload" href="board.js">
+  <link rel="modulepreload" href="charts.js">
+  <link rel="modulepreload" href="dom.js">
+  <link rel="modulepreload" href="format.js">
+  <link rel="modulepreload" href="tabs.js">
+  <link rel="modulepreload" href="teams.js">
 </head>
 <body class="inside">
   <a class="skip" href="#app">Skip to the match</a>
@@ -30,6 +37,7 @@
     <noscript><p class="status">This page needs JavaScript to show the match.</p></noscript>
   </main>
   <footer id="footer" class="footer"></footer>
+  <script src="rescue.js"></script>
   <script type="module" src="match.js"></script>
 </body>
 </html>

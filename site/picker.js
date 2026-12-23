@@ -10,10 +10,11 @@ function button(className, ...content) {
 
 /**
  * Ask for the favourite teams. groups comes from teamsByLeague, chosen holds the
- * present names. Resolves to the new names, or to null if the dialog was closed.
+ * present names, or null for a new visitor. Resolves to the new names, or to null
+ * if someone who had already chosen closed the dialog: then nothing changes.
  */
 export function askForTeams(groups, chosen) {
-  const names = new Set(chosen);
+  const names = new Set(chosen ?? []);
   const boxes = new Map(); // team name -> its checkbox
 
   const title = el("h2", null, "Choose your favourite teams");
@@ -24,9 +25,9 @@ export function askForTeams(groups, chosen) {
   const done = button("button");
 
   const search = el("input", "picker-search");
-  Object.assign(search, { id: "picker-search", type: "text", autocomplete: "off", spellcheck: false, placeholder: "Search for a team" });
+  Object.assign(search, { id: "picker-search", type: "text", autocomplete: "off", spellcheck: false, placeholder: "Search teams" });
   search.setAttribute("aria-controls", "picker-list");
-  const label = el("label", "visually-hidden", "Search for a team");
+  const label = el("label", "visually-hidden", "Search teams");
   label.htmlFor = search.id;
   const arrow = button("picker-arrow", spoken("Show all teams"));
   arrow.setAttribute("aria-controls", "picker-list");
@@ -135,11 +136,12 @@ export function askForTeams(groups, chosen) {
       dialog.remove();
       resolve(answer);
     };
+    const leave = () => finish(chosen ? null : [...names]);
     done.addEventListener("click", () => finish([...names]));
-    close.addEventListener("click", () => finish(null));
+    close.addEventListener("click", leave);
     dialog.addEventListener("cancel", (event) => { // the Escape key, or going back on some phones
       event.preventDefault();
-      finish(null);
+      leave();
     });
   });
 }
