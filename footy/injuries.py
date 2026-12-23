@@ -387,7 +387,7 @@ def tell(item, name, regular, day, squads_seen, starts, picked, rival):
         text += (f" This match is {gap} days later, so he may be fit by then." if ahead
                  else f" That was {gap} days before this match, so he may be fit again.")
         if picked:
-            text += f" We pick him because he started {starts} of the last {squads_seen} matches we have, but it is a doubt."
+            text += f" We pick him because he started {starts} of the last {squads_seen} matches we have, but he is a doubt."
         elif known:
             text += " He is not in our eleven for now."
         return text

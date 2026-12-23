@@ -205,7 +205,7 @@ def test_an_old_list_is_told_but_no_longer_decides():
     text = {n["name"]: n["text"] for n in entry["news"]}
     assert text["P102"] == ("P102, a regular before his knee injury, was out on 4 December. That was 29 days before "
                             "this match, so he may be fit again. We pick him because he started 3 of the last 4 "
-                            "matches we have, but it is a doubt.")
+                            "matches we have, but he is a doubt.")
     assert {n["name"]: n["status"] for n in entry["news"]} == {"P102": "doubt", "P103": "out"}
     assert [p["name"] for p in entry["players"] if p.get("doubt")] == ["P102"]
     assert "may be fit" not in text["P103"]

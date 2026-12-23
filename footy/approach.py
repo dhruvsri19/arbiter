@@ -14,6 +14,7 @@ from footy.postmortem import A_LOT, CLEAR_GAP, FINISHING, RECENT, has, possessiv
 from footy.ratings import can_drive, level, name_league_once, pick, quality, show, standing, whole_percents
 
 FAVOURITE = 0.10     # this much more likely to win than the opponent: a favourite
+LEVEL = 4            # percentage points between the two chances of winning, to call them equal
 # Forecast goals for one team. Every sentence about how much a team will score
 # uses these, so that the two sides of a match can't be told opposite things.
 HARDLY_ANY, FEW_GOALS, USUAL, MANY_GOALS, PLENTY = 0.9, 1.1, 1.3, 1.6, 2.2
@@ -141,13 +142,18 @@ class Side:
         return "a second striker" if self.front == 1 else "another forward"
 
 
+def gap(us, them):
+    """Percentage points between the two chances of winning, as shown. Up to LEVEL they count as equal."""
+    return abs(int(us.percent[:-1]) - int(them.percent[:-1]))
+
+
 def total_goals(us, them):
     return us.expected + them.expected
 
 
 def situation(us, them):
-    gap = us.win - them.win
-    return "favourite" if gap >= FAVOURITE else "underdog" if gap <= -FAVOURITE else "even"
+    lead = us.win - them.win
+    return "favourite" if lead >= FAVOURITE else "underdog" if lead <= -FAVOURITE else "even"
 
 
 def stronger_late(us, them):
@@ -410,14 +416,14 @@ def without_the_ball(us, them, careful):
                      "Keep it simple at the back: clear first, build later. This attack needs help to score, so don't provide any."],
                     f"{them.fact(danger)}. {us.fact(guard)}", [(them, danger), (us, guard)],
                 Board(40, 32, 55, 3))
-        if state == "underdog":
+        if careful or state == "underdog":
             return ([f"There is no need to camp on the edge of the box. Hold the line higher and keep {them.name} further out.",
                      "Defend from halfway, stay close together, and don't give away cheap free-kicks near goal."],
                     them.fact(danger), [(them, danger)],
                 Board(42, 33, 58, 3))
         return ([f"Step up and squeeze. Hold the back line near halfway and try to win the ball in {their_half(them)}.",
-                 f"Leave only two or three back. {them.name} can be crowded high up the pitch without much risk.",
-                 "Win it back within a few seconds or get into shape: with this opponent the risk of trying is small."],
+                 f"Leave only two or three back and crowd {them.name} high up the pitch.",
+                 "Win it back within a few seconds of losing it. If that fails, get into shape and go again."],
                 them.fact(danger), [(them, danger)],
                 Board(46, 34, 65, 5))
     if us.defence == "weak":
@@ -584,7 +590,7 @@ def first_half(us, them, careful):
                 f"Behind at half-time: {theirs.behind} of {theirs.halves} matches. Goals before half-time: {theirs.before_for} scored, "
                 f"{theirs.before_against} conceded",
                 Board(50, 40, 68, 6))
-    if them.is_("first_half_for", "strong"):
+    if them.is_("first_half_for", "strong") and them.attack != "weak" and them.goals != "few":
         return ([f"Weather the start. Slow every restart down and don't give {them.name} an early goal to sit on.",
                  f"Take the speed out of the opening half-hour; that is when {them.name} need watching."],
                 them.fact("first_half_for"), [(them, "first_half_for")],
@@ -628,6 +634,14 @@ def after_half_time(us, them, careful):
                  "Use the bench to add pace, not to protect what you have."],
                 them.fact("second_half_against"), [(them, "second_half_against")],
                 Board(44, 44, 66, 5))
+    if finish and (them.attack == "weak" or them.goals == "few"):
+        ways = ([f"Stay as organised after the break as before it. This is when {them.name} have done well.",
+                 f"Keep the shape for the whole second half. {them.name} have been a better side in it than their chances today suggest."]
+                if careful else
+                [f"Keep the pressure on after the break, with one midfielder holding behind it. This is when {them.name} have done well.",
+                 f"Don't let the level drop after the break, which is when {them.name} have done well. Keep going for the next goal."])
+        return (ways, them.fact("second_half_for"), [(them, "second_half_for")],
+                Board(36, 34, 58, 3) if careful else Board(42, 36, 62, 4))
     if finish and state == "favourite":
         return ([f"Don't ease off after the break. Keep two midfielders behind the ball at all times, because {them.name} can still score.",
                  f"Bring on a fresh holding midfielder around the hour, so that going for more doesn't open the door to {them.name}."],

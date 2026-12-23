@@ -6,7 +6,7 @@ the most striking pair wins unless other matches already use it.
 """
 from zlib import crc32
 
-from footy.approach import CLOSE_GAME, FAVOURITE, STARTS_FAST, loses_leads
+from footy.approach import CLOSE_GAME, FAVOURITE, LEVEL, STARTS_FAST, gap, loses_leads
 from footy.postmortem import RECENT, has, points, result
 from footy.ratings import in_league, level
 
@@ -123,43 +123,55 @@ def replies(theme, us, them):
         if us.win - them.win >= 0.3 and us.attack != "weak":
             yield "wrong side", 0.5, f"and {name} are a hard side to put that right against"
     if not favourite and not outsider:
-        yield "level", 0.5, f"and the forecast can hardly separate them from {name}"
-        yield "as likely", 0.5, f"and {name} are about as likely to win as they are"
+        if gap(us, them) <= LEVEL:
+            yield "level", 0.5, f"and the forecast can hardly separate them from {name}"
+            yield "as likely", 0.5, f"and {name} are about as likely to win as they are"
+        elif us.win > them.win:
+            yield "slightly ahead", 0.5, f"and {name} are slight favourites"
+        else:
+            yield "slightly behind", 0.5, f"but they are still slight favourites against {name}"
+
+
+def per_match(side, key):
+    return f"{side.ratings[key]['exact']:.1f}"
 
 
 def pairs(us, them):
-    """Headlines that need no trouble: the two best or worst parts of the teams meeting."""
-    same = us.league == them.league
-    if loses_leads(us.recent) and loses_leads(them.recent):
-        yield "neither holds", 4, f"Neither {us.name} nor {them.name} have been good at holding a half-time lead"
-    if min(us.recent.blanks, them.recent.blanks) >= 4:
-        yield "both blank", 4, f"Goals have been hard to find for {us.name} and {them.name} alike"
-    if min(us.recent.behind, them.recent.behind) >= 4:
-        yield "both slow", 3.5, f"{us.name} and {them.name} both keep going in behind at half-time, so somebody has to start better"
-    if us.is_("second_half_for", "strong") and them.is_("second_half_against", "weak"):
-        yield "second half", 2.5, f"The second half could suit {us.name}: they score plenty in it, and {them.name} let plenty in"
-    if us.is_("corners_for", "strong") and them.is_("corners_against", "weak"):
-        yield "corners", 2, f"Corners may matter here: {us.name} win a lot of them, and {them.name} give a lot away"
-    streak = 0
-    for row in reversed(us.team["rows"]):
-        if result(row) != "W":
-            break
-        streak += 1
-    if streak >= 3:
-        yield "streak", 2.5, f"{us.name} have won {streak} in a row, and {them.name} have to be the ones to stop them"
+    """(kind, how striking, sentence) for headlines about both teams at once. Each states a fact."""
+    ours, theirs, same = us.recent, them.recent, us.league == them.league
+    recent, other = us.team["rows"][-RECENT:], them.team["rows"][-RECENT:]
     attack, defence = best_at(us, "attack"), best_at(them, "defence", same)
     if attack and defence:
         yield "strength meets strength", 4.5, f"{attack}, but {defence}"
-    if us.attack == "weak" and them.defence == "strong" and level(them.ratings[them.defence_key]) == "strong":
-        yield "wall", 1.5, f"{us.name} have struggled for chances, and now they meet one of the harder defences to open up"
-    if attack and us.win - them.win >= 0.5:
-        yield "long odds", 3, f"{attack}, and {them.name} have to find a way to live with that"
+    if loses_leads(ours) and loses_leads(theirs):
+        yield "neither holds", 4, (f"{us.name} have held {ours.kept} of {ours.led} half-time leads lately, "
+                                   f"and {them.name} only {theirs.kept} of {theirs.led}")
+    if min(ours.blanks, theirs.blanks) >= 4:
+        yield "both blank", 4, f"{us.name} failed to score in {ours.blanks} of their last {ours.played}, and {them.name} in {theirs.blanks}"
+    if min(ours.behind, theirs.behind) >= 4:
+        yield "both slow", 3.5, (f"{us.name} have been behind at half-time in {ours.behind} of their last {ours.played}, "
+                                 f"and {them.name} in {theirs.behind}")
+    if us.is_("second_half_for", "strong") and them.is_("second_half_against", "weak"):
+        yield "second half", 2.5, (f"{us.name} score {per_match(us, 'second_half_for')} a match after the break, "
+                                   f"and {them.name} let in {per_match(them, 'second_half_against')}")
+    if us.is_("corners_for", "strong") and them.is_("corners_against", "weak"):
+        yield "corners", 2, (f"{us.name} win {per_match(us, 'corners_for')} corners a match and {them.name} concede "
+                             f"{per_match(them, 'corners_against')}, so set pieces could matter")
+    if us.attack == "weak" and them.defence == "strong" and {"xg_for"} <= set(us.ratings) and {"xg_against"} <= set(them.ratings):
+        yield "wall", 1.5, (f"{us.name} create {per_match(us, 'xg_for')} xG a match, and {them.name} allow only "
+                            f"{per_match(them, 'xg_against')}")
+    streak = next((i for i, row in enumerate(reversed(us.team["rows"])) if result(row) != "W"), len(us.team["rows"]))
+    if streak >= 3:
+        yield "streak", 2.5, f"{us.name} have won {streak} in a row, and {them.name} have to be the ones to stop them"
     if us.win - them.win >= 0.5:
-        yield "outsider", 1, f"{them.name} need their best night of the season, and {us.name} need to avoid a bad one"
-    if abs(us.win - them.win) < FAVOURITE:
-        yield "level", 0, f"{us.name} and {them.name} are so close that one good idea could decide it"
-    if us.win - them.win >= FAVOURITE:
-        yield "plain", -2, f"{us.name} should have the edge, but {them.name} have enough about them to make it awkward"
+        wins = sum(result(row) == "W" for row in recent)
+        yield "long odds", 3, f"{them.name} have {'an' if them.percent in ('8%', '11%', '18%') else 'a'} {them.percent} chance on paper, and {us.name} have won {wins} of their last {ours.played}"
+    if ours.shut_out >= 4 and them.goals != "many":
+        yield "clean sheets", 1.5, f"{us.name} have kept {ours.shut_out} clean sheets in their last {ours.played}, so {them.name} may have to wait"
+    # Always available, so that no match needs a headline without a fact.
+    scored, let_in = sum(row["goals_for"] for row in recent), sum(row["goals_against"] for row in other)
+    link = f"but {them.name} have let in only" if let_in <= theirs.played else f"and {them.name} have let in"
+    yield "goals", (scored + let_in) / 20 - 1, f"{us.name} have scored {scored:.0f} in their last {ours.played}, {link} {let_in:.0f}"
 
 
 def write_headline(home, away, used, teaser=""):
@@ -168,14 +180,16 @@ def write_headline(home, away, used, teaser=""):
     for us, them in ((home, away), (away, home)):
         for kind, theme, striking, clause in troubles(them):
             for reply, fit, answer in replies(theme, us, them):
-                found.append((striking + fit, [("sentence", clause), ("kind", kind), ("reply", reply)], f"{clause}, {answer}."))
+                found.append((striking + fit, [("kind", kind), ("reply", reply)], f"{clause}, {answer}."))
         for kind, striking, text in pairs(us, them):
             found.append((striking, [("kind", kind), ("reply", kind)], f"{text}."))
+    for _, parts, text in found:  # each half of a headline is a fact of its own, not to be told twice
+        parts += [("sentence", half) for half in text.rstrip(".").split(", ")]
     fitting = [option for option in found if len(option[2]) <= LONGEST] or [min(found, key=lambda option: len(option[2]))]
 
     def cost(option):
         striking, parts, text = option
-        repeats = sum({"sentence": 4, "kind": 0.4, "reply": 0.4}[part[0]] * used[("headline", *part)] for part in parts)
+        repeats = sum({"sentence": 20, "kind": 0.4, "reply": 0.4}[part[0]] * used[("headline", *part)] for part in parts)
         return repeats - striking, crc32(text.encode())
 
     _, parts, text = min(fitting, key=cost)

@@ -8,7 +8,7 @@ by many other matches on the page.
 from itertools import product
 from zlib import crc32
 
-from footy.approach import CLOSE_GAME, FAVOURITE, STARTS_FAST, WAITING, loses_leads, some, total_goals
+from footy.approach import CLOSE_GAME, FAVOURITE, LEVEL, STARTS_FAST, WAITING, gap, loses_leads, some, total_goals
 from footy.postmortem import RECENT, count_goals, day, has, result
 from footy.ratings import name_league_once
 
@@ -158,7 +158,9 @@ def endings(theme, us, them, forecast):
     fixable = theme in ("late", "early", "defence", "scoring")  # a habit, not a run of results
     best, worst = (us, them) if us.win >= them.win else (them, us)
     likely = forecast["likely_score"]
-    if best.win - worst.win < 0.1:
+    if best.win - worst.win < FAVOURITE and gap(us, them) > LEVEL:
+        yield f"The forecast leans slightly to {best.name}, {best.percent} to {worst.percent}, so one good idea could decide it."
+    elif gap(us, them) <= LEVEL:
         yield f"The forecast can hardly separate them, {best.percent} to {worst.percent}, so one good idea could decide it."
     elif best is them:
         if fixable:
