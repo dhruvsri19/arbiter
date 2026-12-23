@@ -121,8 +121,8 @@ def injury_list(day, *rows, competition="E0", complete=True):
         for name, reason, *doubt in rows]}
 
 
-def with_news(src, *lists, day="2026-12-14", competition="E0"):
-    return lineups.suggest(src, "Us", "home", day, True, lists, competition)
+def with_news(src, *lists, day="2026-12-14", competition="E0", today="2026-12-13"):
+    return lineups.suggest(src, "Us", "home", day, True, lists, competition, today)
 
 
 def test_a_player_listed_out_is_not_picked_and_the_news_says_which_match():
@@ -204,8 +204,30 @@ def test_an_old_list_is_told_but_no_longer_decides():
     assert "P102" in eleven(entry).values() and "P103" not in eleven(entry).values()
     text = {n["name"]: n["text"] for n in entry["news"]}
     assert text["P102"] == ("P102, a regular before his knee injury, was out on 4 December. That was 29 days before "
-                            "this match, so he may be fit again. We pick him for now.")
+                            "this match, so he may be fit again. We pick him because he started 3 of the last 4 "
+                            "matches we have, but it is a doubt.")
+    assert {n["name"]: n["status"] for n in entry["news"]} == {"P102": "doubt", "P103": "out"}
+    assert [p["name"] for p in entry["players"] if p.get("doubt")] == ["P102"]
     assert "may be fit" not in text["P103"]
+
+
+def test_a_match_that_is_still_to_come_is_not_told_in_the_past_tense():
+    src = source(*[side(1, swaps={8: 14})] * 2, side(1), side(1, swaps={2: 13}, bench=[(12, "G")]))
+    early = injury_list("2026-12-26", ("P102", "Knee Injury"), ("Onana", "Calf Injury"), ("P108", "Knock", True),
+                        ("P106", "Yellow Cards"), ("P107", "Red Card"), complete=False)
+
+    def texts(day):
+        return {n["name"]: n["text"] for n in with_news(src, early, day=day, today="2026-12-23")["news"]}
+    next_one = texts("2026-12-30")
+    assert next_one["P102"] == "P102, a regular before his knee injury, is listed as out for the 26 December match."
+    assert next_one["Onana"].startswith("Onana is listed as out for the 26 December match with a calf injury.")
+    assert next_one["P108"].startswith("P108 is a doubt for the 26 December match with a knock.")
+    assert next_one["P106"].startswith("P106 is listed as missing for the 26 December match (yellow cards), "
+                                       "but that is for one match only.")
+    assert next_one["P107"].startswith("P107 is suspended for the 26 December match (red card).")
+    assert "This match is 24 days later, so he may be fit by then." in texts("2027-01-19")["P102"]
+    for text in [*next_one.values(), *texts("2027-01-19").values()]:
+        assert "recovered since" not in text and " on 26 December" not in text
 
 
 def test_news_is_short_and_leaves_out_returning_strangers():
@@ -287,7 +309,7 @@ def test_a_match_with_its_teams_the_wrong_way_round_is_left_out(capsys):
 def predictions():
     def league(code, name, *fixtures):
         return {"code": code, "name": name, "fixtures": [{"date": d, "home": h, "away": a} for d, h, a in fixtures]}
-    return {"leagues": [league("E0", "Premier League", ("2026-12-26", "Us", "Them"), ("2026-12-29", "Them", "Typo")),
+    return {"generated_at": "2026-12-23T06:00:00Z", "leagues": [league("E0", "Premier League", ("2026-12-26", "Us", "Them"), ("2026-12-29", "Them", "Typo")),
                         league("CL", "Champions League", ("2027-01-19", "Us", "Abroad"))]}
 
 

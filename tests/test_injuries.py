@@ -65,7 +65,7 @@ def news(rows, squads=(), day="2026-12-26", listed_day="2026-12-21", competition
     entry = {"day": listed_day, "competition": "E0", "complete": True, "rows": [
         {"id": n, "name": f"P{n}", "doubt": False, "reason": reason} for n, reason in rows]}
     return {item.player: item.status for item in injuries.read_news(
-        [entry], list(squads), {1: "P1", 2: "P2"}, True, day, competition)}
+        [entry], list(squads), {1: "P1", 2: "P2"}, True, day, competition, day)}
 
 
 def test_some_reasons_end_with_the_match_they_were_given_for():
@@ -89,7 +89,7 @@ def after(rows, later, complete=True):
     entries = [{"day": day, "competition": "E0", "complete": done, "rows": [
         {"id": name, "name": name, "doubt": False, "reason": reason} for name, reason in names.items()]}
         for day, names, done in (("2026-12-19", rows, True), ("2026-12-26", later, complete))]
-    return {item.name: item.status for item in injuries.read_news(entries, [], {}, True, "2026-12-26", "E0")}
+    return {item.name: item.status for item in injuries.read_news(entries, [], {}, True, "2026-12-26", "E0", "2026-12-25")}
 
 
 def test_only_a_complete_and_believable_list_clears_players():
