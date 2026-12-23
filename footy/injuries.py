@@ -7,19 +7,23 @@ footy/collect_lineups.py downloads the lists into api_cache/injuries/:
     <match id>_<day>.json        asked on that day, before the match
     day_<match day>_<day>.json   every match of a day in one answer
 
-An empty list means "not published", never "everybody is fit".
+An empty list means "not published", never "everybody is fit". A list asked for
+days before a match is early: it holds the long-term cases and little else, so
+a name that is missing from it says nothing either.
 """
 import json
 import re
 import sys
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 FOLDER = "injuries"
 FINAL = "9999-12-31"  # sorts after every real day
 DAYS_AHEAD = 5
-KEEP_DAYS = 21  # older news says nothing about the next match
+KEEP_DAYS = 35  # older lists are not read
+OLD_DAYS = 10  # after this many days an injury is still news, but no reason to leave a player out
+MAX_RETURNS = 3  # if one list clears more players of a team than this, it is not finished
 
 # Letters that are not a plain letter plus an accent, so unicodedata keeps them.
 SPECIAL_LETTERS = str.maketrans({"ø": "o", "đ": "d", "ð": "d", "ł": "l", "ı": "i", "ß": "ss", "æ": "ae", "œ": "oe"})
@@ -30,7 +34,7 @@ REGULAR_SHARE, REGULAR_STARTS = 0.75, 3  # a clear regular starts this often whe
 SUSPENSIONS = ("red card", "yellow", "suspen")
 ONE_MATCH_ONLY = ("yellow", "loan", "coach", "rest", "national")  # reasons that end with the match they were given for
 NOT_FITNESS = (*SUSPENSIONS, *ONE_MATCH_ONLY, "personal", "inactive", "transfer")
-LONG_TERM = ("acl", "cruciate", "achilles", "broken", "fracture")  # nobody is back from these in days
+LONG_TERM = ("acl", "cruciate", "achilles", "broken", "fracture", "surgery")  # nobody is back from these in days
 
 
 # ---------------------------------------------------------------- What to download
@@ -111,8 +115,13 @@ def side_of(row_team, match):
     return None if home == away else match["home"] if home > away else match["away"]
 
 
+def is_complete(asked, match_day):
+    """Clubs report until the day before the match, so an earlier list is only a start."""
+    return asked >= f"{date.fromisoformat(match_day) - timedelta(days=1)}"
+
+
 def team_lists(schedule, lists):
-    """{team: [{"day", "competition", "rows"}]}, oldest match first.
+    """{team: [{"day", "competition", "complete", "rows"}]}, oldest match first.
 
     A team without a single row is left out: for all we know, its part of the
     list has not been published.
@@ -128,7 +137,8 @@ def team_lists(schedule, lists):
             # Two rows for one player: keep the last.
             rows = list({row["id"] or row["name"]: row for row in by_team[team]}.values())
             result.setdefault(team, []).append(
-                {"day": match["day"], "competition": match["competition"], "rows": rows})
+                {"day": match["day"], "competition": match["competition"], "rows": rows,
+                 "complete": is_complete(lists[match["id"]]["asked"], match["day"])})
     return result
 
 
@@ -176,6 +186,7 @@ class Item:
     as_of: str          # the day of the match he was listed for, or missed
     still: bool = False  # also on the list before
     evidence: str = ""  # for "back": what makes us think so
+    old: bool = False   # the list is too old to leave a player out for
 
 
 @dataclass(frozen=True)
@@ -193,6 +204,10 @@ def mentions(reason, keys):
     return any(key in reason.lower() for key in keys)
 
 
+def is_long_term(reason):
+    return mentions(reason, LONG_TERM) and "nose" not in reason.lower()  # a mask is enough for that
+
+
 def spoken(day):
     """'2026-12-21' -> '21 December'."""
     day = date.fromisoformat(day)
@@ -205,53 +220,65 @@ def is_clear_regular(player, squads):
     return starts >= REGULAR_STARTS and starts >= REGULAR_SHARE * listed
 
 
-def listed_items(newest, before, squads, find, day, competition):
-    """What the newest list says about each player on it."""
-    items = []
-    coming = newest["day"] == day
-    for row in newest["rows"]:
-        player, reason = find(row), row["reason"]
-        if mentions(reason, SUSPENSIONS) and newest["competition"] != competition:
-            continue  # a ban counts in its own competition
-        status, evidence = "doubt" if row["doubt"] else "out", ""
-        since = [s for s in squads if s.day >= newest["day"] and player in s]
-        if since and since[-1].day == newest["day"]:
-            continue  # he was listed, but he made it: the lineup is the better source
-        if since:
-            if player in since[-1].starters:
-                continue  # already back in the team
-            status, evidence = "back", f"was back on the bench on {spoken(since[-1].day)}"
-        elif not coming and mentions(reason, ONE_MATCH_ONLY):
-            status, evidence = "back", "that reason applied to that match only"
-        elif not coming and mentions(reason, SUSPENSIONS):
-            status = "doubt"  # a red card can cost one match or several
-        still = any(other["id"] == row["id"] for entry in before for other in entry["rows"])
-        items.append(Item(player, row["name"], status, reason, newest["day"], still, evidence))
-    return items
+def played_since(player, squads, day):
+    """True once he was in the squad for that match after all, or started a later one."""
+    return any(player in s.starters or (s.day == day and player in s) for s in squads if s.day >= day)
 
 
-def returned_items(entries, squads, find):
-    """Players on an earlier list who are not on the newest one."""
-    if not entries:
-        return []
-    newest, seen, items = entries[-1], {row["id"] for row in entries[-1]["rows"]}, []
-    for entry in reversed(entries[:-1]):
-        for row in entry["rows"]:
-            if row["id"] in seen or mentions(row["reason"], (*ONE_MATCH_ONLY, *SUSPENSIONS)):
-                continue
-            seen.add(row["id"])
-            player = find(row)
-            if any(player in s.starters or (player in s and s.day == entry["day"])
-                   for s in squads if s.day >= entry["day"]):
-                continue  # already back in the team, or never missed that match
-            items.append(Item(player, row["name"], "back", row["reason"], entry["day"], evidence=(
-                f"is not on the list for the match on {spoken(newest['day'])}")))
-    return items
+def merge_lists(entries, squads, find):
+    """(who is still listed, who was taken off), each a list of rows with "day" and "still".
+
+    Every list adds names. Only a complete one takes names off: an early list
+    leaves out most players, and so did one that seems to clear half a team.
+    """
+    current, cleared = {}, {}
+    for entry in entries:
+        rows = {row["id"] or row["name"]: row for row in entry["rows"]}
+        gone = {key: row for key, row in current.items() if key not in rows
+                and not played_since(find(row), squads, row["day"])}
+        # Bans run out, and long-term injuries only end when he is seen in a squad.
+        healed = {key: row for key, row in gone.items()
+                  if not mentions(row["reason"], NOT_FITNESS) and not is_long_term(row["reason"])}
+        if entry["complete"] and len(healed) <= MAX_RETURNS:
+            cleared |= {key: {**row, "cleared": entry["day"]} for key, row in healed.items()}
+            current = {key: row for key, row in current.items()
+                       if key not in gone or is_long_term(row["reason"])}
+        for key, row in rows.items():
+            before = current.get(key)
+            # The first diagnosis is often the exact one: an ACL injury later becomes "Jumpers Knee".
+            keep = before and is_long_term(before["reason"])
+            current[key] = {**row, "reason": before["reason"] if keep else row["reason"],
+                            "day": entry["day"], "competition": entry["competition"], "still": before is not None}
+            cleared.pop(key, None)
+    return list(current.values()), list(cleared.values())
+
+
+def listed_item(row, player, squads, day, competition):
+    """What a player's place on a list means for a match on this day, or None if nothing."""
+    reason, is_ban = row["reason"], mentions(row["reason"], SUSPENSIONS)
+    if is_ban and row["competition"] != competition:
+        return None  # a ban counts in its own competition
+    if played_since(player, squads, row["day"]):
+        return None  # the lineup is the better source
+    coming = row["day"] == day
+    old = (date.fromisoformat(day) - date.fromisoformat(row["day"])).days > OLD_DAYS
+    status, evidence = "doubt" if row["doubt"] else "out", ""
+    since = [s for s in squads if s.day > row["day"] and player in s]
+    if since:
+        status, evidence = "back", f"was back on the bench on {spoken(since[-1].day)}"
+    elif not coming and mentions(reason, ONE_MATCH_ONLY):
+        status, evidence = "back", "that was for one match only"
+    elif not coming and is_ban:
+        status = "doubt"  # a red card can cost one match or several
+    if old and (status == "doubt" or mentions(reason, NOT_FITNESS)):
+        return None  # doubts and bans do not last this long
+    return Item(player, row["name"], status, reason, row["day"], row["still"], evidence,
+                old and not is_long_term(reason))
 
 
 def bench_items(entries, squads, names):
     """Players who missed two or more matches and have since been seen again."""
-    items = []
+    items, off_the_list = [], []
     for player, name in names.items():
         where = [player in s for s in squads]
         starts = [player in s.starters for s in squads]
@@ -261,79 +288,102 @@ def bench_items(entries, squads, names):
         missed = [n for n in range(last_start + 1, len(squads)) if not where[n]]
         if len(missed) < 2:
             continue
+        item = Item(player, name, "back", "", squads[missed[-1]].day)
         if where[-1]:
-            evidence = f"was back on the bench on {spoken(squads[-1].day)}"
-        elif entries and entries[-1]["day"] > squads[-1].day:
-            evidence = f"is not on the list for the match on {spoken(entries[-1]['day'])}"
-        else:
-            continue
-        items.append(Item(player, name, "back", "", squads[missed[-1]].day, evidence=evidence))
-    return items
+            items.append(replace(item, evidence=f"was back on the bench on {spoken(squads[-1].day)}"))
+        elif entries and entries[-1]["complete"] and entries[-1]["day"] > squads[-1].day:
+            off_the_list.append(replace(
+                item, evidence=f"is not on the list for the match on {spoken(entries[-1]['day'])}"))
+    return items + (off_the_list if len(off_the_list) <= MAX_RETURNS else [])
 
 
 def read_news(entries, squads, names, same_ids, day, competition):
     """[Item] for a match on this day. entries: the team's lists, from lists_before().
 
-    Each player appears once: the newest list wins, then older lists, then the lineups.
+    Each player appears once: the lists come first, then what the squads show.
     """
     def find(row):
         return find_player(row, names, same_ids)
 
-    items = listed_items(entries[-1], entries[:-1], squads, find, day, competition) if entries else []
-    items += returned_items(entries, squads, find)
-    known = {item.player for item in items} | {find(row) for entry in entries[-1:] for row in entry["rows"]}
-    return items + [item for item in bench_items(entries, squads, names) if item.player not in known]
+    current, cleared = merge_lists(entries, squads, find)
+    items = [listed_item(row, find(row), squads, day, competition) for row in current]
+    for row in cleared:
+        if not played_since(find(row), squads, row["day"]):
+            items.append(Item(find(row), row["name"], "back", row["reason"], row["day"], evidence=(
+                f"is not on the list for the match on {spoken(row['cleared'])}")))
+    on_a_list = {find(row) for row in current + cleared}
+    return ([item for item in items if item]
+            + [item for item in bench_items(entries, squads, names) if item.player not in on_a_list])
 
 
 # ---------------------------------------------------------------- Putting it into words
 
 def injury_of(reason):
-    """'Knee Injury - ACL' -> 'knee injury (ACL)', or '' if it is not an injury."""
-    if "injury" not in reason.lower():
+    """'Knee Injury - ACL' -> 'knee injury (ACL)', or '' if the reason is not about fitness."""
+    if not reason or mentions(reason, NOT_FITNESS):
         return ""
+    if reason.lower() == "jumpers knee":
+        return "knee problem"  # the source also uses this label for torn ligaments
     main, _, detail = reason.partition(" - ")
-    return main.lower() + (f" ({detail})" if detail else "")
+    return main.lower().replace("achilles", "Achilles") + (f" ({detail})" if detail else "")
 
 
 def because(reason):
     injury = injury_of(reason)
+    if injury == "surgery":
+        return " after surgery"
+    if injury == "illness" or injury.endswith("problems"):
+        return f" with {injury}"
     if injury:
-        return f" with {'an' if injury[0] in 'aeiou' else 'a'} {injury}"
+        return f" with {'an' if injury[0] in 'aeiouA' else 'a'} {injury}"
     return f" ({reason.lower()})" if reason else ""
 
 
-def tell(item, name, regular, coming, squads_seen, picked, rival):
+def tell(item, name, regular, day, squads_seen, picked, rival):
     """The news as a fan would like to read it.
 
-    coming: the list is for this very match. squads_seen: how many past squads we
-    have. picked: he is in our eleven. rival: who loses his place, or keeps it.
+    day: when the match is. squads_seen: how many past squads we have. picked: he
+    is in our eleven. rival: who loses his place, or keeps it.
     """
-    day, injury = spoken(item.as_of), injury_of(item.reason)
+    listed, injury = spoken(item.as_of), injury_of(item.reason)
+    coming, known = item.as_of == day, item.player not in (None, UNSURE)
     if item.status == "back":
-        missed = (f"was listed as missing{because(item.reason)} for the match on {day}" if item.reason
-                  else f"was not in the squad on {day}")
-        text = f"{name} {missed}, but {item.evidence}."
+        text = (f"{name} missed the match on {listed}{because(item.reason)}" if item.reason
+                else f"{name} was not in the squad on {listed}") + f", but {item.evidence}."
         if picked:
-            return text + f" As a regular he could come straight back in{f', for {rival}' if rival else ''}, and we pick him."
+            return text + (f" He is a regular, so we put him straight back in for {rival}." if rival
+                           else " He is a regular, so we pick him.")
         if rival:
             return text + f" He could come back in for {rival}, but we wait until he has played again."
         return text + " He could be available again."
-    if regular and injury:
-        text = f"{name}, a regular before his {injury},"
+    is_ban = mentions(item.reason, SUSPENSIONS)
+    regular_note = regular and injury
+    subject = f"{name}, a regular before his {injury}," if regular_note else name
+    detail = "" if regular_note else because(item.reason)
+    if is_ban:
+        text = f"{name} {'is' if coming else 'was'} suspended {'for this match' if coming else f'on {listed}'}{detail}."
+        if not coming:
+            text += " The length of the ban is not known."
+    elif item.status == "out":
+        text = (f"{subject} {'is' if coming else 'was'} {'still ' if item.still else ''}out "
+                f"{'for this match' if coming else f'on {listed}'}{detail}.")
     else:
-        text = f"{name}"
-    detail = "" if regular and injury else because(item.reason)
-    if item.status == "out":
-        verb = "is" if coming else "was"
-        text += f" {verb} {'still ' if item.still else ''}out{detail} {'for this match' if coming else f'on {day}'}."
-        if not coming and not mentions(item.reason, LONG_TERM):
-            text += " He may have recovered since."
-    else:
-        text += f" {'is' if coming else 'was'} a doubt{detail} for {'this match' if coming else f'the match on {day}'}."
-        text += (" We still pick him, because he is a clear first choice when fit." if picked
-                 else " We leave him out until there is better news." if item.player not in (None, UNSURE) else "")
+        text = f"{subject} {'is' if coming else 'was'} a doubt for {'this match' if coming else f'the match on {listed}'}{detail}."
     if item.player is UNSURE:
-        text += " His name fits more than one player or only partly fits one, so our eleven does not take this into account."
-    elif item.player is None and squads_seen:
+        return text + " We could not match his name to a player in our lineups, so our eleven ignores this."
+    if item.old:
+        gap = (date.fromisoformat(day) - date.fromisoformat(item.as_of)).days
+        text += f" That was {gap} days before this match, so he may be fit again."
+        if known:
+            text += " We pick him for now." if picked else " He is not in our eleven for now."
+        return text
+    if item.status == "doubt":
+        if picked:
+            text += " We still pick him, because he is a clear first choice when " + ("free." if is_ban else "fit.")
+        elif known:
+            text += " We leave him out until there is better news."
+    elif not coming and not is_ban and not is_long_term(item.reason):
+        text += " He may have recovered since."
+    if not known and squads_seen > 1:
         text += f" He was in none of the last {squads_seen} squads we have."
     return text
