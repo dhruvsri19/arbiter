@@ -64,8 +64,8 @@ nobody, and the list of the match before still counts.
 
 | Status | Meaning | In the eleven? |
 |---|---|---|
-| `out` | listed as missing and not cleared since | no, unless the list is old |
-| `doubt` | listed as questionable, or sent off with a ban of unknown length | only a clear regular, marked `"doubt": true` |
+| `out` | listed as missing and not cleared since | never |
+| `doubt` | listed as questionable, sent off with a ban of unknown length, or picked in spite of old injury news | only a clear regular or a player with old news, marked `"doubt": true` |
 | `back` | on an earlier list but not on a newer complete one, or seen again after two or more missed squads | only a clear regular; others who have started are a close call |
 
 - **Clear regular**: started 3 or more matches, and at least 75% of those he was
@@ -73,7 +73,7 @@ nobody, and the list of the match before still counts.
 - **A list for the previous match** is often the newest there is. The text says
   so, and adds that the player may have recovered.
 - **Old lists.** After 10 days an injury is still shown, with its date, but no
-  longer keeps a player out. If he also missed the last two squads he stays out
+  longer keeps a player out: if we pick him, he is a `doubt`. If he also missed the last two squads he stays out
   of the eleven and becomes a close call.
 - **Long-term injuries** (cruciate ligament, Achilles, broken bones, surgery)
   never end because a list is silent. The player has to be in a squad again.

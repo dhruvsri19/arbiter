@@ -187,6 +187,7 @@ class Item:
     still: bool = False  # also on the list before
     evidence: str = ""  # for "back": what makes us think so
     old: bool = False   # the list is too old to leave a player out for
+    upcoming: bool = False  # the match he is listed for has not been played yet
 
 
 @dataclass(frozen=True)
@@ -267,7 +268,7 @@ def listed_item(row, player, squads, day, competition):
     if since:
         status, evidence = "back", f"was back on the bench on {spoken(since[-1].day)}"
     elif not coming and mentions(reason, ONE_MATCH_ONLY):
-        status, evidence = "back", "that was for one match only"
+        status, evidence = "back", "that is for one match only"
     elif not coming and is_ban:
         status = "doubt"  # a red card can cost one match or several
     if old and (status == "doubt" or mentions(reason, NOT_FITNESS)):
@@ -297,7 +298,7 @@ def bench_items(entries, squads, names):
     return items + (off_the_list if len(off_the_list) <= MAX_RETURNS else [])
 
 
-def read_news(entries, squads, names, same_ids, day, competition):
+def read_news(entries, squads, names, same_ids, day, competition, today):
     """[Item] for a match on this day. entries: the team's lists, from lists_before().
 
     Each player appears once: the lists come first, then what the squads show.
@@ -312,8 +313,9 @@ def read_news(entries, squads, names, same_ids, day, competition):
             items.append(Item(find(row), row["name"], "back", row["reason"], row["day"], evidence=(
                 f"is not on the list for the match on {spoken(row['cleared'])}")))
     on_a_list = {find(row) for row in current + cleared}
-    return ([item for item in items if item]
-            + [item for item in bench_items(entries, squads, names) if item.player not in on_a_list])
+    items = ([item for item in items if item]
+             + [item for item in bench_items(entries, squads, names) if item.player not in on_a_list])
+    return [replace(item, upcoming=item.as_of >= today) for item in items]
 
 
 # ---------------------------------------------------------------- Putting it into words
@@ -339,50 +341,62 @@ def because(reason):
     return f" ({reason.lower()})" if reason else ""
 
 
-def tell(item, name, regular, day, squads_seen, picked, rival):
+def tell(item, name, regular, day, squads_seen, starts, picked, rival):
     """The news as a fan would like to read it.
 
-    day: when the match is. squads_seen: how many past squads we have. picked: he
-    is in our eleven. rival: who loses his place, or keeps it.
+    day: when the match is. squads_seen: how many past squads we have. starts: how
+    many of those he started. picked: he is in our eleven. rival: who loses his
+    place, or keeps it.
     """
     listed, injury = spoken(item.as_of), injury_of(item.reason)
-    coming, known = item.as_of == day, item.player not in (None, UNSURE)
+    known, is_ban = item.player not in (None, UNSURE), mentions(item.reason, SUSPENSIONS)
+    this_match = item.as_of == day
+    ahead = this_match or item.upcoming  # not played yet, so no past tense
+    match = "this match" if this_match else f"the {listed} match" if ahead else f"the match on {listed}"
     if item.status == "back":
-        text = (f"{name} missed the match on {listed}{because(item.reason)}" if item.reason
-                else f"{name} was not in the squad on {listed}") + f", but {item.evidence}."
+        missed = (f"is listed as missing for {match}{because(item.reason)}" if ahead
+                  else f"missed {match}{because(item.reason)}" if item.reason else f"was not in the squad on {listed}")
+        text = f"{name} {missed}, but {item.evidence}."
         if picked:
             return text + (f" He is a regular, so we put him straight back in for {rival}." if rival
                            else " He is a regular, so we pick him.")
         if rival:
             return text + f" He could come back in for {rival}, but we wait until he has played again."
         return text + " He could be available again."
-    is_ban = mentions(item.reason, SUSPENSIONS)
-    regular_note = regular and injury
+
+    regular_note = regular and injury and not is_ban
     subject = f"{name}, a regular before his {injury}," if regular_note else name
     detail = "" if regular_note else because(item.reason)
+    # Old news about a player we pick is a doubt to us, but the list said "out".
+    said_out = item.status == "out" or item.old
     if is_ban:
-        text = f"{name} {'is' if coming else 'was'} suspended {'for this match' if coming else f'on {listed}'}{detail}."
-        if not coming:
+        text = f"{name} is suspended for {match}{detail}." if ahead else f"{name} was suspended on {listed}{detail}."
+        if not this_match:
             text += " The length of the ban is not known."
-    elif item.status == "out":
-        text = (f"{subject} {'is' if coming else 'was'} {'still ' if item.still else ''}out "
-                f"{'for this match' if coming else f'on {listed}'}{detail}.")
+    elif not said_out:
+        text = f"{subject} {'is' if ahead else 'was'} a doubt for {match}{detail}."
+    elif ahead:
+        state = "still out" if item.still else "out" if this_match else "listed as out"
+        text = f"{subject} is {state} for {match}{detail}."
     else:
-        text = f"{subject} {'is' if coming else 'was'} a doubt for {'this match' if coming else f'the match on {listed}'}{detail}."
+        text = f"{subject} was {'still ' if item.still else ''}out on {listed}{detail}."
     if item.player is UNSURE:
         return text + " We could not match his name to a player in our lineups, so our eleven ignores this."
     if item.old:
         gap = (date.fromisoformat(day) - date.fromisoformat(item.as_of)).days
-        text += f" That was {gap} days before this match, so he may be fit again."
-        if known:
-            text += " We pick him for now." if picked else " He is not in our eleven for now."
+        text += (f" This match is {gap} days later, so he may be fit by then." if ahead
+                 else f" That was {gap} days before this match, so he may be fit again.")
+        if picked:
+            text += f" We pick him because he started {starts} of the last {squads_seen} matches we have, but it is a doubt."
+        elif known:
+            text += " He is not in our eleven for now."
         return text
     if item.status == "doubt":
         if picked:
             text += " We still pick him, because he is a clear first choice when " + ("free." if is_ban else "fit.")
         elif known:
             text += " We leave him out until there is better news."
-    elif not coming and not is_ban and not is_long_term(item.reason):
+    elif not ahead and not is_ban and not is_long_term(item.reason):
         text += " He may have recovered since."
     if not known and squads_seen > 1:
         text += f" He was in none of the last {squads_seen} squads we have."

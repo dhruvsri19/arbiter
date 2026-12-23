@@ -21,7 +21,7 @@ import statistics
 import sys
 import zlib
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -577,13 +577,16 @@ def write_news(items, games, team, day, picked, pick_without, starts, names):
             "name": name, "status": item.status, "reason": item.reason or "no reason published", "as_of": item.as_of,
             "starts": None if player is injuries.UNSURE else started, "of": len(games),
             "text": injuries.tell(item, name, known and injuries.is_clear_regular(player, squads), day,
-                                  len(games), known and player in chosen, rival)})
+                                  len(games), started, known and player in chosen, rival)})
     order = {"out": 0, "doubt": 1, "back": 2}
     return sorted(entries, key=lambda e: (-(e["starts"] or 0), order[e["status"]], e["name"]))[:MAX_NEWS]
 
 
-def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0"):
+def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0", today=None):
     """One team's entry in lineups.json, or a sentence saying why there is none.
+
+    today: the day we build, so that we don't write about coming matches as if
+    they had been played. Left out, it is the day of the match.
 
     team_list: the team's injury lists, see injuries.team_lists().
     ban_applies: this is the team's next match in the competition its lineups
@@ -600,7 +603,8 @@ def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0"
     names = {player: name for player, name in tactics.names_of(matches).items()
              if any(player in squad(game, team) for game in games)}
     lists = injuries.lists_before(team_list, day)
-    items = injuries.read_news(lists, squads_of(games, team), names, source.name == "API-Football", day, competition)
+    items = injuries.read_news(lists, squads_of(games, team), names, source.name == "API-Football", day, competition,
+                               today or day)
     listed_out, back, returning = judge_news(items, games, team)
 
     def pick(available=frozenset(), without=frozenset()):
@@ -610,6 +614,9 @@ def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0"
     if picked is None:
         return "no formation listed in its lineups"
     formation, eleven, credit, out = picked
+    # Picking someone in spite of old injury news makes him a doubt, not "out".
+    items = [replace(item, status="doubt") if item.status == "out" and item.old and item.player in eleven.values()
+             else item for item in items]
     if days_between(games[-1].day, day) > injuries.OLD_DAYS:
         # Whoever missed the last two squads has had time to return: close calls.
         started = set().union(*(tactics.starter_ids(match, team) for match in matches))
@@ -659,7 +666,7 @@ def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0"
 def build(predictions, sources, team_lists=None):
     """team_lists: {team: its injury lists}, see injuries.team_lists()."""
     team_lists = team_lists or {}
-    lineups, left_out = [], []
+    lineups, left_out, today = [], [], predictions["generated_at"][:10]
     # A league team keeps its Highlightly lineups in the Champions League.
     home_source = {team: "CL" for team in sources["CL"].teams()}
     home_source |= {side: league["code"] for league in predictions["leagues"] if league["code"] in data.LEAGUES
@@ -676,7 +683,8 @@ def build(predictions, sources, team_lists=None):
                     print(f"warning: {source.name} has no {source.competition} team called {team!r}; "
                           f"known: {sorted(source.teams())}", file=sys.stderr)
                 ban_applies = source is sources[code] and team not in seen
-                entry = suggest(source, team, side, fixture["date"], ban_applies, team_lists.get(team, ()), code)
+                entry = suggest(source, team, side, fixture["date"], ban_applies, team_lists.get(team, ()), code,
+                                today)
                 if isinstance(entry, str):
                     left_out.append({"id": number, "team": team, "reason": entry})
                     entry = None
