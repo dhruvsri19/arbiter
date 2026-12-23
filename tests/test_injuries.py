@@ -62,7 +62,7 @@ def test_a_damaged_list_is_skipped_with_a_warning(tmp_path, capsys):
 
 
 def news(rows, squads=(), day="2026-12-26", listed_day="2026-12-21", competition="E0"):
-    entry = {"day": listed_day, "competition": "E0", "rows": [
+    entry = {"day": listed_day, "competition": "E0", "complete": True, "rows": [
         {"id": n, "name": f"P{n}", "doubt": False, "reason": reason} for n, reason in rows]}
     return {item.player: item.status for item in injuries.read_news(
         [entry], list(squads), {1: "P1", 2: "P2"}, True, day, competition)}
@@ -84,7 +84,35 @@ def test_the_lineup_overrules_the_list():
     assert news([(1, "Knee Injury")], [squad("2026-12-21"), squad("2026-12-23", starters=[1])]) == {}
 
 
+def after(rows, later, complete=True):
+    """{name: status} once a later list is out. rows, later: {name: reason}."""
+    entries = [{"day": day, "competition": "E0", "complete": done, "rows": [
+        {"id": name, "name": name, "doubt": False, "reason": reason} for name, reason in names.items()]}
+        for day, names, done in (("2026-12-19", rows, True), ("2026-12-26", later, complete))]
+    return {item.name: item.status for item in injuries.read_news(entries, [], {}, True, "2026-12-26", "E0")}
+
+
+def test_only_a_complete_and_believable_list_clears_players():
+    injured = {name: "Calf Injury" for name in "ABC"}
+    assert after(injured, {"X": "Illness"}) == {"X": "out", "A": "back", "B": "back", "C": "back"}
+    assert after(injured, {"X": "Illness"}, complete=False) == {"X": "out", "A": "out", "B": "out", "C": "out"}
+    # Four at once is no miracle, but an unfinished list.
+    assert set(after(injured | {"D": "Knock"}, {"X": "Illness"}).values()) == {"out"}
+    assert after({"A": "Achilles Tendon Injury"}, {"X": "Illness"}) == {"X": "out", "A": "out"}
+    assert after({"A": "Broken Nose"}, {"X": "Illness"}) == {"X": "out", "A": "back"}
+    assert after({"A": "Red Card"}, {"X": "Illness"}) == {"X": "out"}
+
+
+@pytest.mark.parametrize("asked, complete", [("2026-12-23", False), ("2026-12-25", True), ("2026-12-26", True),
+                                             (injuries.FINAL, True)])
+def test_a_list_is_complete_from_the_day_before(asked, complete):
+    assert injuries.is_complete(asked, "2026-12-26") is complete
+
+
 def test_reasons_read_well():
     assert injuries.because("Knee Injury - ACL") == " with a knee injury (ACL)"
     assert injuries.because("Ankle Injury") == " with an ankle injury"
+    assert injuries.because("Achilles Tendon Injury") == " with an Achilles tendon injury"
+    assert injuries.because("Thigh Problems") == " with thigh problems"
+    assert injuries.because("Surgery") == " after surgery"
     assert injuries.because("Red Card") == " (red card)" and injuries.because("") == ""

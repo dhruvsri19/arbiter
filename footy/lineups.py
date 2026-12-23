@@ -19,6 +19,7 @@ import argparse
 import json
 import statistics
 import sys
+import zlib
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
@@ -51,6 +52,7 @@ MAX_ABSENCES = 1         # ...with no more missing players than this
 
 REGULAR_STARTS = 2       # a missing player is worth a mention from this many starts
 MAX_ADVICE = 3
+MAX_NEWS = 6
 WEAK_EVIDENCE = 5        # under this many matches we say so
 MIN_FORMATION_MATCHES = 3
 MIN_POINTS_GAP = 1.0     # points a match between two formations
@@ -167,13 +169,70 @@ def build_game(fixture, raw_lineups, raw_events, competition):
     return Game(match, competition, goals, places, came_on, bench_goals, has_events)
 
 
+def fill_missing_ids(all_lineups):
+    """Gives players without a number one of their own, so that their match can be used.
+
+    New players from the youth team sometimes have none yet. The number is made
+    up from the team and the name, and negative, so it can't be a real one.
+    """
+    for side in (side for lineups in all_lineups for side in lineups):
+        for row in side_rows(side):
+            if not row["id"] and row["name"]:
+                row["id"] = -zlib.crc32(f"{side['team']['id']} {row['name']}".encode()) - 1
+
+
+def side_rows(side):
+    return [row["player"] for row in (side.get("startXI") or []) + (side.get("substitutes") or [])]
+
+
+def same_person(first, second):
+    """'M. Llorente' may be 'Marcos Llorente': one name is the other's short form."""
+    a, b = injuries.words(first), injuries.words(second)
+    return a == b or (len(a) > 1 and len(b) > 1 and a[-1] == b[-1] and a[0][0] == b[0][0]
+                      and min(len(a[0]), len(b[0])) == 1)
+
+
+def find_twins(all_lineups):
+    """{number: the number to use instead} for players the source lists under two.
+
+    Only within a team, only if the names agree, and never if both were in the
+    same squad once: then they really are two people.
+    """
+    names, squads = defaultdict(dict), defaultdict(list)
+    for side in (side for lineups in all_lineups for side in lineups):
+        rows = side_rows(side)
+        names[side["team"]["id"]].update((row["id"], row["name"]) for row in rows if row["id"] and row["name"])
+        squads[side["team"]["id"]].append({row["id"] for row in rows})
+    twins = {}
+    for team, known in names.items():
+        for player, name in known.items():
+            others = [p for p in known if p != player and same_person(name, known[p])]
+            # Three or more numbers for one name: too unclear to touch.
+            if len(others) == 1 and not any({player, others[0]} <= squad for squad in squads[team]):
+                twins[min(player, others[0])] = max(player, others[0])
+    return twins
+
+
 def load_source(name, competition, fixtures, read):
     """read(match id) gives (lineups, events), each None if not downloaded."""
-    games, ids = [], defaultdict(Counter)
+    games, ids, answers = [], defaultdict(Counter), {}
+    for fixture in fixtures:
+        try:
+            answers[fixture["fixture"]["id"]] = read(fixture["fixture"]["id"])
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            print(f"warning: unreadable {competition} match {fixture['fixture']['id']}: {type(error).__name__}",
+                  file=sys.stderr)
+    known = [lineups for lineups, _ in answers.values() if lineups]
+    fill_missing_ids(known)
+    twins = find_twins(known)
+    people = [row for lineups in known for side in lineups for row in side_rows(side)]
+    people += [event[role] for _, events in answers.values() for event in events or [] for role in ("player", "assist")]
+    for person in people:
+        person["id"] = twins.get(person["id"], person["id"])
     for fixture in fixtures:
         number = fixture["fixture"]["id"]
         try:
-            lineups, events = read(number)
+            lineups, events = answers.get(number, (None, None))
             if lineups is None:
                 continue
             game = build_game(fixture, lineups, events, competition)
@@ -311,7 +370,8 @@ def find_contests(formation, eleven, credit, out, returning, starts, names):
     closest = {}
     for other in sorted(set(credit) - set(eleven.values()) - (out - returning)):
         place = best_place(other, eleven, credit)
-        gap = -1.0 if other in returning else credit[eleven[place]][place] - credit[other][place]
+        gap = (-1 - credit[other][place] if other in returning  # who started most comes first
+               else credit[eleven[place]][place] - credit[other][place])
         if credit[other][place] > 0 and gap < min(CLOSE_CALL, closest.get(place, (CLOSE_CALL,))[0]):
             closest[place] = gap, other
     ranked = sorted((gap, place, other) for place, (gap, other) in closest.items())
@@ -440,10 +500,14 @@ def stability_advice(games, team, changes):
              "sample": len(games)}]
 
 
+def days_between(first, second):
+    return (date.fromisoformat(second) - date.fromisoformat(first)).days
+
+
 def rate_confidence(games, share, day, latest_is_missing, absences):
     """("good", "fair" or "low", why). share: how often the eleven started, 0 to 1."""
     last = games[-1]
-    gap = (date.fromisoformat(day) - date.fromisoformat(last.day)).days
+    gap = days_between(last.day, day)
     reason = (f"Based on {plural(len(games), f'{last.competition} match')}, the latest on {last.day}. "
               f"The players in this eleven started {share:.0%} of them on average.")
     if gap > GOOD_DAYS:
@@ -470,6 +534,12 @@ def judge_news(items, games, team):
             continue  # shown, but it does not touch the eleven
         regular = injuries.is_clear_regular(item.player, squads)
         started = any(item.player in s.starters for s in squads)
+        if item.old and item.status == "out":
+            # He has had time to recover, so the list no longer keeps him out. If
+            # his missed squads do, he is at least a close call.
+            if started:
+                returning.add(item.player)
+            continue
         if item.status == "out" or not regular:
             out.add(item.player)
             if item.status != "out" and started:
@@ -495,6 +565,8 @@ def write_news(items, games, team, day, picked, pick_without, starts, names):
         started = starts[player] if known else 0
         if injuries.mentions(item.reason, injuries.NOT_FITNESS) and started < REGULAR_STARTS:
             continue  # such as the loan or ban of someone who hardly plays here
+        if item.status == "back" and not started:
+            continue  # nobody is waiting for a player who has not started
         rival = None
         if known and player in chosen and item.status == "back":
             rival = " and ".join(names[p] for p in sorted(set(pick_without(player)[1].values()) - chosen)) or None
@@ -504,10 +576,10 @@ def write_news(items, games, team, day, picked, pick_without, starts, names):
         entries.append({
             "name": name, "status": item.status, "reason": item.reason or "no reason published", "as_of": item.as_of,
             "starts": None if player is injuries.UNSURE else started, "of": len(games),
-            "text": injuries.tell(item, name, known and injuries.is_clear_regular(player, squads), item.as_of == day,
+            "text": injuries.tell(item, name, known and injuries.is_clear_regular(player, squads), day,
                                   len(games), known and player in chosen, rival)})
     order = {"out": 0, "doubt": 1, "back": 2}
-    return sorted(entries, key=lambda e: (-(e["starts"] or 0), order[e["status"]], e["name"]))
+    return sorted(entries, key=lambda e: (-(e["starts"] or 0), order[e["status"]], e["name"]))[:MAX_NEWS]
 
 
 def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0"):
@@ -538,6 +610,10 @@ def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0"
     if picked is None:
         return "no formation listed in its lineups"
     formation, eleven, credit, out = picked
+    if days_between(games[-1].day, day) > injuries.OLD_DAYS:
+        # Whoever missed the last two squads has had time to return: close calls.
+        started = set().union(*(tactics.starter_ids(match, team) for match in matches))
+        returning |= (out - listed_out - matches[-1].sent_off) & started
     starts = Counter(player for match in matches for player in tactics.starter_ids(match, team))
 
     previous = tactics.previous_ids(source.fixtures)
@@ -572,7 +648,8 @@ def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0"
         "absent": [{"name": names[player], "reason": reason} for player, reason in absent],
         "advice": advice[:MAX_ADVICE],
         "news": write_news(items, games, team, day, picked, lambda player: pick(without=frozenset({player})), starts, names),
-        "news_as_of": lists[-1]["day"] if lists else None,
+        # An early list alone says too little to be called "the" news.
+        "news_as_of": max((entry["day"] for entry in lists if entry["complete"]), default=None),
         "confidence": confidence, "confidence_reason": why, "source": source.name,
     }
 

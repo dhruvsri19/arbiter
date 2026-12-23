@@ -24,6 +24,10 @@ In the Champions League, TheSportsDB's rounds 1 to 3 also contain the summer's
 qualifying matches, which we skip by date. The knockout rounds have other numbers and must be added to
 `ROUNDS` in February. Until then the league-stage lineups keep being used.
 
+The sources sometimes give a young player no number, or one player two. We make
+up a number for the first, and join the second if the names agree and the two
+were never in the same squad.
+
 ## How the eleven is chosen
 
 1. **Formation.** The one used most, where a match four games ago counts half
@@ -49,27 +53,42 @@ is not more accurate at naming the players, as shown below.
 
 `news` holds what API-Football's injury lists say, plus what the squads show.
 The lists come per match, so every entry names the match (`as_of`), and
-`news_as_of` is the match of the newest list. `null` means that no list is
-downloaded: that is not good news, and neither is an empty list.
+`news_as_of` is the match of the newest complete list. `null` means there is
+none: that is not good news, and neither is an empty list. At most six players
+per team are shown, those with the most starts first.
+
+**Early lists.** A list asked for before the day before the match holds little
+more than the long-term cases. On 23 December 2026, Hull had seven names for
+their last match and one for the next. So an early list adds names but clears
+nobody, and the list of the match before still counts.
 
 | Status | Meaning | In the eleven? |
 |---|---|---|
-| `out` | on the newest list as missing | never |
+| `out` | listed as missing and not cleared since | no, unless the list is old |
 | `doubt` | listed as questionable, or sent off with a ban of unknown length | only a clear regular, marked `"doubt": true` |
-| `back` | on an earlier list but not on the newest, or seen again after two or more missed squads | only a clear regular; others who have started are a close call |
+| `back` | on an earlier list but not on a newer complete one, or seen again after two or more missed squads | only a clear regular; others who have started are a close call |
 
 - **Clear regular**: started 3 or more matches, and at least 75% of those he was
   in the squad for. The matches a returning regular missed do not count against him.
 - **A list for the previous match** is often the newest there is. The text says
   so, and adds that the player may have recovered.
+- **Old lists.** After 10 days an injury is still shown, with its date, but no
+  longer keeps a player out. If he also missed the last two squads he stays out
+  of the eleven and becomes a close call.
+- **Long-term injuries** (cruciate ligament, Achilles, broken bones, surgery)
+  never end because a list is silent. The player has to be in a squad again.
+- **More than three returns at once** from one list are not believed: we treat
+  that list as unfinished.
+- **An injury counts in every competition**, a ban only in its own.
 - **Some reasons end with the match**: a ban for yellow cards, or a loan player
-  who may not face his own club. A ban only counts in its own competition.
+  who may not face his own club.
 - **The lineup overrules the list**: a listed player who was in the squad after
   all is not reported.
 - **Names.** For teams from Highlightly, the surname and first initial must fit
   exactly one player of the team. Otherwise the news is shown, the eleven stays
   as it was, and `starts` is `null`.
-- Lists older than three weeks are ignored.
+- Lists older than five weeks are ignored.
+- The source calls some torn ligaments "Jumpers Knee", so we write "knee problem".
 
 The accuracy below was measured without injury lists, because we have none for
 past matches. We expect them to help, but have not shown it.
@@ -94,20 +113,25 @@ time". Measured on 23 December 2026:
 | Matches | Earlier matches needed | Lineups | Right, of 11 | Same as last time | Formation right |
 |---|---|---|---|---|---|
 | Premier League 2026/27 | 1 | 66 | 8.73 | 8.73 | 83% |
-| Premier League 2026/27 | 3 | 26 | 8.88 | 8.88 | 85% |
+| | 3 | 26 | 8.88 | 8.88 | 85% |
+| La Liga 2026/27 | 1 | 66 | 8.41 | 8.29 | 67% |
+| | 3 | 26 | 8.38 | 8.08 | 77% |
+| Champions League 2026/27 | 1 | 66 | 7.62 | 7.68 | 58% |
 | Barcelona and Real Madrid's matches, 2022/23 to 2024/25 | 3 | 18 | 6.94 | 6.67 | 44% |
 
-So we name about nine of eleven Premier League starters, **no better than
-repeating the last lineup**. The other rows are far too few to call a
-difference. What the method adds is a sensible place for each player, who
-replaces a missing one, and where the choice is close. There is no figure yet
-for this season's La Liga or Champions League. Expect less there, because teams
-that rotate are harder to guess and Champions League matches are weeks apart.
+So we name between seven and nine of the eleven starters, **about as many as
+repeating the last lineup**. We are slightly ahead in La Liga and slightly behind
+in the Champions League, and both gaps are too small to rely on after so few
+matches. What the method adds is a sensible place for each player, who replaces
+a missing one, and where the choice is close.
 
-The Premier League rows cover only three weeks. The settings were chosen by
-judgement. We compared a few values for how much a start counts in places far
-away: they differed by at most 0.04 right players in the Premier League and 0.11
-in the Spanish matches, so we kept the one giving the most natural places.
+Champions League teams are the hardest: we only have three matches each, weeks
+apart, and coaches rotate. In January the last of them is six weeks old.
+
+These matches cover only a few weeks. The settings were chosen by judgement. We
+compared a few values for how much a start counts in places far away, and the
+differences were small (at most 0.04 right players in the Premier League), so we
+kept the one giving the most natural places.
 
 ## Confidence
 
