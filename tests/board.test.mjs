@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { linesOf, placesFor, shortNames, situationsFor, spreadOut } from "../site/board.js";
+import { linesOf, namesAbove, placesFor, shortNames, situationsFor, spreadOut } from "../site/board.js";
 import { firstToShow } from "../site/charts.js";
 
 const player = (name, line, slot) => ({ name, line, slot, starts: 1, of: 1 });
@@ -57,4 +57,8 @@ test("the last-ten chart opens on the latest match that was not won", () => {
 test("an all-out plan takes the full-backs forward and leaves the centre-backs", () => {
   const places = [...placesFor(eleven, { line: 40, length: 40, width: 80, forward: 6 }).values()];
   assert.deepEqual([places[1].along > 40, places[2].along, places[3].along, places[4].along > 40], [true, 40, 40, true]);
+});
+
+test("a name moves above its dot when it would cover another name", () => {
+  assert.deepEqual(namesAbove([{ x: 100, y: 100, width: 60 }, { x: 130, y: 102, width: 60 }, { x: 300, y: 100, width: 60 }]), [false, true, false]);
 });

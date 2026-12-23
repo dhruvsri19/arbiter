@@ -60,7 +60,7 @@ export function renderFlag(fixture, { large = false } = {}) {
 
 /** A match's address. Its id is also its file name (see footy/pack.py). */
 export function matchAddress(id) {
-  return `match.html?m=${encodeURIComponent(id.replaceAll("/", "-"))}`;
+  return `${encodeURIComponent(id.replaceAll("/", "-"))}.html`;
 }
 
 /** Read one data file, or null if there is no such file. */

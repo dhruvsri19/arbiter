@@ -75,15 +75,19 @@ The code is in `footy/model.py`.
      start at 0. Newly promoted teams start at -0.3 for both attack and defence,
      because they are usually weaker than average, and then their results take over.
 6. **Everything shown comes from the same grid.** Home win, draw and away win are
-   sums over parts of it. Expected goals are its averages, and the likeliest
-   score is its largest cell.
+   sums over parts of it. Expected goals are its averages. The likely
+   score is the largest cell among those that give the likeliest result, because the
+   single largest cell is often 1-1 even when a win is likelier than a draw.
+7. **The last ten matches move it a little.** Goals in each team's last ten are
+   compared with what the model expected in those matches. Bigger nudges made past
+   forecasts worse (`docs/experiments.md`, section 7).
 
 ## Form and head-to-heads
 
 Each fixture in the output includes both teams' recent league matches across
 seasons and their latest head-to-head meetings (`footy/form.py`). These are for
-display only: the model does not feed them in as separate numbers, because its
-time decay already weights every past result smoothly by age.
+display. The model already weights every past result by age, and uses the last ten
+only for the small adjustment above.
 
 ## The prediction ledger
 

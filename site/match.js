@@ -93,18 +93,21 @@ function renderBoardSection(names, teams, plan) {
     renderBoard(names, teams, tactics));
 }
 
+const REASONS_SHOWN = 2; // the strongest; the rest are one tap away
+
 function renderReasons(plan) {
-  return section("reasons", "Why these tactics", null, bothTeams(plan.teams.map((team) => team.name), (i) => {
+  const item = (title, text, proof) => el("li", null, el("h4", null, title), el("p", null, text), evidence(proof));
+  return section("reasons", "Why these tactics", "The two strongest reasons for each side.", bothTeams(plan.teams.map((team) => team.name), (i) => {
     const { tactics, plan: reasons } = plan.teams[i];
     const extra = tactics?.instructions.filter(({ phase }) => phase === "Corners" || phase === "First half") ?? [];
-    return [
-      tactics ? el("p", "approach", tactics.approach.name) : null,
-      tactics ? el("p", null, tactics.approach.text) : null,
-      reasons.length || extra.length ? el("ol", "points",
-        ...extra.map((order) => el("li", null, el("h4", null, order.do), el("p", null, order.because), evidence(order.evidence))),
-        ...reasons.map((point) => el("li", null, el("h4", null, point.title), el("p", null, point.text), evidence(point.evidence))))
-        : el("p", "none", "Nothing in the numbers stands out enough to advise on."),
-    ];
+    const items = [...reasons.map((point) => item(point.title, point.text, point.evidence)),
+      ...extra.map((order) => item(order.do, order.because, order.evidence))];
+    if (!items.length) {
+      return el("p", "none", "Nothing in the numbers stands out enough to advise on.");
+    }
+    const rest = items.slice(REASONS_SHOWN);
+    return [el("ol", "points", ...items.slice(0, REASONS_SHOWN)),
+      rest.length ? el("details", null, el("summary", null, rest.length === 1 ? "One more reason" : `${rest.length} more reasons`), el("ol", "points", ...rest)) : null];
   }));
 }
 
@@ -145,7 +148,7 @@ function renderLineupNotes(team) {
 }
 
 function renderLineups(names, teams) {
-  return section("lineups", "Who should play", "Our pick from recent line-ups and the latest injury list we have. On the board, a hollow dot marks a doubt: someone who is carrying an injury or started fewer than half of them.",
+  return section("lineups", "Who should play", "Our pick from recent line-ups and the latest injury list we have. On the board, a question mark means a doubt: an injury, or fewer than half of the recent starts.",
     bothTeams(names, (i) => renderLineupNotes(teams[i])));
 }
 
@@ -255,7 +258,7 @@ function renderMatchPage(league, fixture, plan, lineup) {
 async function start() {
   renderFooter(document.getElementById("footer"));
   try {
-    const id = new URLSearchParams(location.search).get("m") ?? "";
+    const id = document.documentElement.dataset.match ?? new URLSearchParams(location.search).get("m") ?? "";
     // Only a plain file name: an address must not be able to point elsewhere.
     const match = /^[\p{L}\p{M}\d_-]+$/u.test(id) ? await loadData(`matches/${encodeURIComponent(id)}`) : null;
     if (match) {

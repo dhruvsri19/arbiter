@@ -2,6 +2,7 @@ import { el, loadData, matchAddress, renderFlag, renderFooter, renderProblem } f
 import { compareBrier, formatDate, formatGeneratedAt, groupByDate, kickoffInIndia } from "./format.js";
 
 const app = document.getElementById("app");
+const DAYS_SHOWN = 3; // later match days are one tap away, so the page stays short
 
 /** The side less likely to win: the one whose plan is the more interesting read. */
 const underdog = ({ home, away, probs }) => (probs.home <= probs.away ? home : away);
@@ -35,9 +36,15 @@ function renderDays(league) {
     return { ...fixture, kickoff, date: kickoff.date };
   });
   matches.sort((a, b) => `${a.date} ${a.kickoff.time ?? "~"}`.localeCompare(`${b.date} ${b.kickoff.time ?? "~"}`));
-  return groupByDate(matches).map(({ date, fixtures }) => el("section", "day",
+  const days = groupByDate(matches).map(({ date, fixtures }) => el("section", "day",
     el("h2", "day-title", formatDate(date).replace(/ \d{4}$/, "")),
-    el("ul", "cards", ...fixtures.map((fixture) => renderMatch(fixture)))));
+    el("ul", "cards", ...fixtures.map(renderMatch))));
+  const later = days.splice(DAYS_SHOWN);
+  if (later.length) {
+    const count = later.reduce((sum, day) => sum + day.querySelectorAll(".card").length, 0);
+    days.push(el("details", "later", el("summary", null, `Show ${count} later matches`), ...later));
+  }
+  return days;
 }
 
 /** The closest of the next ten matches, shown large. */

@@ -11,3 +11,4 @@ site/data/gameplans.json
 site/data/lineups.json
 site/data/home.json
 site/data/matches/
+site/*_*_*.html

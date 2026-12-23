@@ -83,6 +83,21 @@ export function spreadOut(dots) {
   return dots;
 }
 
+/**
+ * Which names to print above their dot instead of below, so that no two names
+ * overlap. Works on [{x, y, width}] in pixels, x and y being the dot's middle.
+ */
+export function namesAbove(labels, { below = 14, above = -28, height = 15 } = {}) {
+  const taken = [];
+  const clash = (label, shift) => taken.filter((box) =>
+    Math.abs(box.x - label.x) < (box.width + label.width) / 2 && Math.abs(box.y - (label.y + shift)) < height).length;
+  return labels.map((label) => {
+    const up = clash(label, below) > clash(label, above);
+    taken.push({ x: label.x, y: label.y + (up ? above : below), width: label.width });
+    return up;
+  });
+}
+
 /** The moments a match can be in, and which instruction each side then follows. */
 export function situationsFor(names, tactics) {
   const [home, away] = names;
@@ -97,9 +112,11 @@ export function situationsFor(names, tactics) {
   ].filter(({ orders }) => orders.some(Boolean));
 }
 
+/** Carrying an injury, or not usually a starter. */
+const isDoubt = (player) => player.doubt || player.starts * 2 < player.of;
+
 function renderDot(player, side, name) {
-  const unsure = player.doubt || player.starts * 2 < player.of;
-  const node = el("li", `player player--${side}${unsure ? " player--unsure" : ""}`, el("span", "dot"), el("span", "player-name", name),
+  const node = el("li", `player player--${side}`, el("span", "dot", isDoubt(player) ? "?" : null), el("span", "player-name", name),
     el("span", "visually-hidden", `, started ${player.starts} of ${player.of}${player.doubt ? ", an injury doubt" : ""}`));
   return node;
 }
@@ -124,7 +141,7 @@ export function renderBoard(names, teams, tactics) {
       const short = shortNames(team.players);
       linesOf(team.players).flat().forEach((player) => {
         const node = renderDot(player, SIDES[i], short.get(player));
-        dots.push({ node, player, team: i });
+        dots.push({ node, player, team: i, name: node.querySelector(".player-name") });
         list.append(node);
       });
     }
@@ -145,6 +162,30 @@ export function renderBoard(names, teams, tactics) {
     return button;
   });
 
+  let where = [];
+  // Names need real sizes, so this runs again whenever the pitch changes size.
+  function placeNames() {
+    const { clientWidth: wide, clientHeight: high } = pitch;
+    if (!wide) {
+      return;
+    }
+    const upright = high > wide;
+    const shown = dots.map((dot, i) => ({ dot, spot: where[i] })).filter(({ dot }) => dot.name.offsetWidth);
+    const labels = shown.map(({ dot, spot }) => ({
+      x: upright ? (1 - spot.y / WIDTH) * wide : (spot.x / LENGTH) * wide,
+      y: upright ? (spot.x / LENGTH) * high : (spot.y / WIDTH) * high,
+      width: dot.name.offsetWidth + 4,
+    }));
+    // A long name near the edge slides inwards instead of being cut off.
+    labels.forEach((label, i) => {
+      const middle = Math.min(Math.max(label.x, label.width / 2), wide - label.width / 2);
+      shown[i].dot.name.style.setProperty("--nudge", `${Math.round(middle - label.x)}px`);
+      label.x = middle;
+    });
+    namesAbove(labels).forEach((up, i) => shown[i].dot.node.classList.toggle("player--up", up));
+  }
+  new ResizeObserver(placeNames).observe(pitch);
+
   function choose(index) {
     const { orders: current } = situations[index];
     buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
@@ -160,6 +201,10 @@ export function renderBoard(names, teams, tactics) {
       dots[i].node.style.setProperty("--x", spot.x / LENGTH);
       dots[i].node.style.setProperty("--y", spot.y / WIDTH);
     });
+    // The side with the ball keeps its names on a small screen, where all 22 would collide.
+    pitch.dataset.focus = current.some(Boolean) ? (current[1]?.phase === "With the ball" || current[1]?.phase === "If behind" ? "away" : "home") : "both";
+    where = spots;
+    placeNames();
     blocks.forEach((block, i) => {
       const board = boards[i];
       block.classList.toggle("block--on", Boolean(board && teams[i]));
@@ -170,8 +215,6 @@ export function renderBoard(names, teams, tactics) {
         block.style.setProperty("--wide", board.width / 100);
       }
     });
-    // The side with the ball keeps its names on a small screen, where all 22 would collide.
-    pitch.dataset.focus = current.some(Boolean) ? (current[1]?.phase === "With the ball" || current[1]?.phase === "If behind" ? "away" : "home") : "both";
     orders.replaceChildren(...current.map((order, i) => el("div", `board-order board-order--${SIDES[i]}`,
       el("p", "board-team", crest(names[i]), names[i]),
       ...(order ? [el("p", "order", order.do), el("p", "because", order.because),

@@ -6,16 +6,19 @@ Run it last. From predictions.json, gameplans.json and lineups.json it writes
 
     home.json              one short entry per match, for the front page
     matches/<file>.json    everything about one match, for its own page
+    ../<file>.html         that page: match.html with the match's own title, so
+                           that a shared link says which match it is
 
 Game plans and lineups are extras: without them the pages say what is missing.
 """
 import argparse
+import html
 import json
 import re
 import sys
 from pathlib import Path
 
-from footy.build import DEFAULT_OUT, write_atomically
+from footy.build import DEFAULT_OUT, ROOT, write_atomically
 from footy.preview import match_id
 
 # The results files shorten club names. The site shows the ones fans use.
@@ -31,6 +34,7 @@ FULL_NAMES = {
 # Longest first, and only whole words, so "Celta" never matches inside another name.
 SHORT_NAME = re.compile(r"(?<!\w)(" + "|".join(sorted(map(re.escape, FULL_NAMES), key=len, reverse=True)) + r")(?!\w)")
 
+SITE = ROOT / "site"
 HOME_FIELDS = ("date", "time", "home", "away", "probs", "likely_score")
 
 
@@ -77,12 +81,19 @@ def pack(predictions, plans, lineups):
 
 def write(folder, home, matches):
     (folder / "matches").mkdir(exist_ok=True)
+    template = (SITE / "match.html").read_text(encoding="utf-8")
+    pages = {f"{Path(name).stem}.html" for name in matches}
     for name, content in matches.items():
-        write_atomically(folder / "matches" / name, to_json(with_full_names(content)))
+        content = with_full_names(content)
+        write_atomically(folder / "matches" / name, to_json(content))
+        write_atomically(folder.parent / f"{Path(name).stem}.html", match_page(template, content, Path(name).stem))
     write_atomically(folder / "home.json", to_json(with_full_names(home)))  # after the pages it links to
     for old in (folder / "matches").glob("*.json"):
         if old.name not in matches:
             old.unlink()  # a match that has been played
+    for old in folder.parent.glob("*_*_*.html"):
+        if old.name not in pages:
+            old.unlink()
 
 
 def with_full_names(content):
@@ -94,6 +105,19 @@ def with_full_names(content):
     if isinstance(content, str):
         return SHORT_NAME.sub(lambda match: FULL_NAMES[match[0]], content)
     return content
+
+
+def match_page(template, match, identifier):
+    """match.html with this match's title and description for search and shared links."""
+    fixture = match["fixture"]
+    score = fixture["likely_score"]
+    title = f"{fixture['home']} {score['home']}–{score['away']} {fixture['away']}? The game plan for both sides"
+    teaser = (match["plan"] or {}).get("teaser") or "The likely score, the chances and the last ten matches."
+    page = template.replace('<html lang="en">', f'<html lang="en" data-match="{html.escape(identifier)}">')
+    page = re.sub(r"<title>.*?</title>", lambda _: f"<title>{html.escape(title)} · Arbiter</title>", page)
+    for name, value in (("name=\"description\"", teaser), ("property=\"og:title\"", title), ("property=\"og:description\"", teaser)):
+        page = re.sub(rf'(<meta {name} content=)"[^"]*"', lambda found: f'{found[1]}"{html.escape(value)}"', page)
+    return page
 
 
 def to_json(content):

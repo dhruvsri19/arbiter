@@ -11,6 +11,9 @@ def predictions():
 
 
 def test_each_match_gets_its_own_file_and_old_ones_go(tmp_path):
+    site, tmp_path = tmp_path, tmp_path / "data"
+    tmp_path.mkdir()
+    (site / "E0_Old_Match.html").write_text("played")
     (tmp_path / "predictions.json").write_text(json.dumps(predictions()))
     plan = {"id": "CL_Bodo/Glimt_Ath-Madrid", "headline": "H", "teaser": "T",
             "teams": [{"tactics": {"approach": {"name": "Sit in"}}}, {"tactics": None}]}
@@ -21,6 +24,10 @@ def test_each_match_gets_its_own_file_and_old_ones_go(tmp_path):
     assert [f.name for f in (tmp_path / "matches").iterdir()] == ["CL_Bodo-Glimt_Ath-Madrid.json"]
     match = json.loads((tmp_path / "matches" / "CL_Bodo-Glimt_Ath-Madrid.json").read_text())
     assert match["plan"]["headline"] == "H" and match["fixture"]["away"] == "Atlético Madrid" and match["lineup"] is None and match["fixture"]["score_map"] == [[1]]
+    page = (site / "CL_Bodo-Glimt_Ath-Madrid.html").read_text()
+    assert not (site / "E0_Old_Match.html").exists()
+    assert 'data-match="CL_Bodo-Glimt_Ath-Madrid"' in page and "<title>Bodø/Glimt 0–1 Atlético Madrid? " in page
+    assert 'og:description" content="T"' in page
     entry = json.loads((tmp_path / "home.json").read_text())["leagues"][0]["fixtures"][0]
     assert entry["approaches"] == ["Sit in", None] and "score_map" not in entry
 
