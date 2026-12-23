@@ -8,7 +8,7 @@ by many other matches on the page.
 from itertools import product
 from zlib import crc32
 
-from footy.approach import loses_leads, some
+from footy.approach import CLOSE_GAME, FAVOURITE, STARTS_FAST, WAITING, loses_leads, some, total_goals
 from footy.postmortem import RECENT, count_goals, day, has, result
 from footy.ratings import name_league_once
 
@@ -79,18 +79,23 @@ def stories(us):
 def answers(theme, us, them):
     """What we can do about it. us is the side without the problem in the story."""
     name, other = us.name, them.name
+    careful, fast, tight = us.approach in WAITING, us.approach in STARTS_FAST, total_goals(us, them) < CLOSE_GAME
     if theme == "late":
         if us.is_("second_half_for", "strong"):
             yield f"{us.fact('second_half_for')}, so reaching half-time level would suit them."
         yield f"That is a reason for {name} to keep an attacking change for the last half-hour, whatever the score."
         yield f"If it is level with half an hour to go, {name} have good reason to be the braver side."
         yield f"{name} should plan for a long match and hold back one fresh forward for the end of it."
-        yield f"So {name} need not panic if they fall behind: staying within a goal until the hour keeps them in it."
+        if us.win - them.win < FAVOURITE:
+            yield f"So {name} need not panic if they fall behind: staying within a goal until the hour keeps them in it."
     elif theme == "early":
         if us.is_("first_half_for", "strong"):
             yield f"{us.fact('first_half_for')}, so a fast start is the obvious plan."
-        yield f"The invitation for {name} is to attack from kick-off and make {other} chase the match again."
-        yield f"Expect {name} to be better off going for it early than waiting to see what happens."
+        if fast:
+            yield f"The invitation for {name} is to attack from kick-off and make {other} chase the match again."
+            yield f"{name} look better off going for it early than waiting to see what happens."
+        if careful:
+            yield f"{name} don't have to rush at them: a level half-time would already be more than {other} are used to."
         yield f"An early goal for {name} would put {other} in exactly the spot they have struggled with."
     elif theme == "defence":
         if us.attack == "strong":
@@ -98,37 +103,53 @@ def answers(theme, us, them):
         if us.attack == "weak":
             yield f"{name} have found it hard to score or create, but they may not get a better invitation than this."
         yield f"{name} should get openings, and the job is to take one while the match is still level."
-        yield f"It gives {name} good reason to be bold with the ball and to keep going for another goal if they score."
-        yield f"For {name} that is a case for committing an extra player to each attack."
+        if not careful:
+            yield f"It gives {name} good reason to be bold with the ball and to keep going for another goal if they score."
+        if careful:
+            yield f"{name} may not attack often, so the openings that do come have to count."
+        else:
+            yield f"For {name} that is a case for committing an extra player to each attack."
     elif theme == "scoring":
-        if us.defence == "strong":
+        if us.defence == "strong" and tight:
             yield f"{us.fact(us.defence_key)}, so one goal of their own might settle it."
-        yield f"{name} can afford some patience: keep it tight, and the pressure moves to {other}."
-        yield f"That changes the sums for {name}: one goal and a well-organised hour could be enough."
+        if not fast:
+            yield f"{name} can afford some patience: keep it tight, and the pressure moves to {other}."
+        if tight:
+            yield f"That changes the sums for {name}: one goal and a well-organised hour could be enough."
         yield f"If {name} score first, {other} have to find something that has been missing."
     elif theme == "finishing":
         if us.defence == "strong":
             yield f"This time they meet a side that gives little away: {us.fact(us.defence_key)}."
         yield f"{name} can't count on being let off too, so keeping {other} out of the box comes first."
-        yield f"Chances like that don't go to waste for ever, so {name} would do well to protect the middle and allow only awkward shots."
-        yield f"The best answer for {name} is to keep the ball at the other end and give {other} fewer tries."
+        if careful:
+            yield f"Chances like that don't go to waste for ever, so {name} would do well to protect the middle and allow only awkward shots."
+        if not careful:
+            yield f"The best answer for {name} is to keep the ball at the other end and give {other} fewer tries."
     elif theme == "little":
         yield f"{name} have to make the first hour awkward: stay close, stay patient, and see if any nerves appear."
         yield f"It will take discipline and one well-taken chance, and {name} have to be ready when it comes."
     else:
-        yield f"Confidence is thin there, so {name} should make the opening half-hour as uncomfortable as they can."
-        yield f"{name} can use the doubt: start well, score first, and see how {other} respond."
-        yield f"For {name} the way in is to make this uncomfortable early and keep the score close enough to matter."
+        if fast:
+            yield f"Results like that wear on a team, so {name} should make the opening half-hour as uncomfortable as they can."
+            yield f"{name} can use the doubt: start well, score first, and see how {other} respond."
+        else:
+            yield f"For {name} the job is to keep it level for as long as possible and let the doubt grow."
+            yield f"{name} need not force anything: the longer this stays close, the heavier that run may feel."
 
 
-QUESTIONS = {
-    "late": ["Can {them} see a match out this time?", "Is a half-time lead worth much here?"],
-    "early": ["Can {them} reach half-time level for once?", "What happens if {them} score first instead?"],
-    "defence": ["Can {them} close the door in time?", "How many chances will {them} give away this time?"],
-    "scoring": ["Where will {whose} first goal come from?", "Can {them} find a goal from somewhere?"],
-    "finishing": ["Will {them} take their chances this time?", "How long can {them} go on missing?"],
-    "little": ["What would it take to upset {them}?", "Can anyone knock {them} out of their stride?"],
-    "run": ["Which {them} will turn up?", "Do {them} have an answer ready?"],
+QUESTIONS = {  # by story, so that the question is about the same thing as the fact
+    "big lead lost": ["Is any lead safe with {them}?", "Can {them} see a match out this time?"],
+    "leads": ["Can {them} see a match out this time?", "Is a half-time lead worth much here?"],
+    "second halves": ["Can {them} hold firm after the break this time?", "What will {them} have left after half-time?"],
+    "slow starts": ["Can {them} reach half-time level for once?", "What happens if {them} score first instead?"],
+    "heavy defeat": ["How do {them} respond to a defeat like that?", "Was that one bad day for {them}, or a warning?"],
+    "open defence": ["Can {them} close the door in time?", "How many chances will {them} give away this time?"],
+    "blanks": ["Where will {whose} first goal come from?", "Can {them} find a goal from somewhere?"],
+    "one that got away": ["Will {them} take their chances this time?", "Can {them} afford another day like that?"],
+    "better side": ["When will {whose} results catch up?", "How long can {them} go on playing well for nothing?"],
+    "winless": ["Is this where {them} stop the run?", "Do {them} have an answer ready?"],
+    "last defeat": ["What would it take to upset {them}?", "Can anyone knock {them} out of their stride?"],
+    "unbeaten": ["What would it take to upset {them}?", "Can anyone knock {them} out of their stride?"],
 }
 
 
@@ -138,16 +159,16 @@ def endings(theme, us, them, forecast):
     best, worst = (us, them) if us.win >= them.win else (them, us)
     likely = forecast["likely_score"]
     if best.win - worst.win < 0.1:
-        yield f"The forecast can hardly separate them, {best.win:.0%} to {worst.win:.0%}, so one good idea could decide it."
+        yield f"The forecast can hardly separate them, {best.percent} to {worst.percent}, so one good idea could decide it."
     elif best is them:
         if fixable:
-            yield f"{them.name} are still favourites at {them.win:.0%}, and the open question is how much this weakness matters."
-            yield f"The forecast still has {them.name} ahead, {them.win:.0%} to {us.win:.0%}, but it can't tell whether they have fixed this."
-        yield f"{them.name} are still expected to win, at {them.win:.0%}. The other {1 - them.win:.0%} is what this match is about."
+            yield f"{them.name} are still favourites at {them.percent}, and the open question is how much this weakness matters."
+            yield f"The forecast still has {them.name} ahead, {them.percent} to {us.percent}, but it can't tell whether they have fixed this."
+        yield f"{them.name} are still the likelier winners at {them.percent}, but that leaves {100 - int(them.percent[:-1])}% for something else."
     else:
-        yield f"{us.name} are favourites at {us.win:.0%}, which still leaves plenty of ways for this to go wrong."
+        yield f"{us.name} are favourites at {us.percent}, which still leaves plenty of ways for this to go wrong."
         if fixable:
-            yield f"The forecast gives {them.name} {them.win:.0%}, and fixing this is where a better chance would start."
+            yield f"The forecast gives {them.name} {them.percent}, and fixing this is where a better chance would start."
     if abs(likely["home"] - likely["away"]) <= 1:
         yield f"Our likely score is {likely['home']}-{likely['away']}, close enough for one change from the bench to matter."
     if theme == "late":
@@ -170,7 +191,7 @@ def versions(sides, forecast):
         for kind, theme, striking, story in stories(them):
             if theme == "little" and them.win < us.win:
                 continue  # only a favourite can be praised for having few problems
-            questions = [question.format(them=them.name, whose=them.whose) for question in QUESTIONS[theme]]
+            questions = [question.format(them=them.name, whose=them.whose) for question in QUESTIONS[kind]]
             statements = list(endings(theme, us, them, forecast))
             for (number, answer), (last, ending) in product(enumerate(answers(theme, us, them)), enumerate(statements + questions)):
                 asks = last >= len(statements)
@@ -180,7 +201,7 @@ def versions(sides, forecast):
                 for order, parts in orders.items():
                     text = name_league_once(" ".join(parts), us.league, them.league)
                     used = [("sentence", story), ("kind", kind), ("answer", theme, number, answer.startswith(us.name)),
-                            ("ending", theme if asks else "", last if asks else ending.split(us.name)[0].split(them.name)[0][:20]),
+                            ("ending", kind if asks else "", last if asks else ending.split(us.name)[0].split(them.name)[0][:20]),
                             ("question" if asks else "statement",)]
                     yield striking, used, text
 

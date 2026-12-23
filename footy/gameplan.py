@@ -17,11 +17,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from footy.approach import make_sides, make_tactics
+from footy.approach import WAITING, make_sides, make_tactics
 from footy.build import CURRENT_SEASON, describe, write_atomically
 from footy.build import DEFAULT_OUT as PREDICTIONS
 from footy.europe import CL, MAIN_LEAGUES
-from footy.gameplan_words import HEADLINES, LINKS, MEETINGS, OURS, PROBLEM, RULES, THEIRS, UNITS
+from footy.gameplan_words import CAREFUL, LINKS, MEETINGS, OURS, PROBLEM, RULES, THEIRS, UNITS
+from footy.headline import write_headline
 from footy.postmortem import (A_LITTLE, A_LOT, RECENT, beaten_by, day, last_matches, league_averages, possessive, problems)
 from footy.preview import match_id
 from footy.ratings import (LEAGUE_NAMES, MEASURES, MIN_MATCHES, by_team, can_drive, level, load_champions_league, load_rows,
@@ -29,6 +30,7 @@ from footy.ratings import (LEAGUE_NAMES, MEASURES, MIN_MATCHES, by_team, can_dri
 from footy.teaser import write_teaser
 
 DEFAULT_OUT = PREDICTIONS.with_name("gameplans.json")
+LINEUPS = PREDICTIONS.with_name("lineups.json")
 MAX_POINTS = 4
 MIN_POINTS = 2
 CLOSE = 0.15   # duel: the ranks are even if they differ by less than this share of the league
@@ -128,10 +130,9 @@ def make_point(us, them, name, attacking, basis, title, wording, score):
             "score": score, "slot": slot}
 
 
-def disagree(ratings, side):
-    """True if a team is strong on one kind of chance and weak on another."""
-    keys = [getattr(meeting, side) for meeting in MEETINGS.values() if meeting.family == "chances"]
-    return {"strong", "weak"} <= {level(ratings[key]) for key in keys if key in ratings}
+def agrees(team, end, rating):
+    """Does this rank fit the one classification that all text about the team uses (approach.Side)?"""
+    return level(rating) == team["outlook"][end]
 
 
 def share_chances(us, them):
@@ -139,22 +140,23 @@ def share_chances(us, them):
     return any({f"{name}_for", f"{name}_against"} <= set(us["ratings"]) & set(them["ratings"]) for name in ("xg", "shots", "target"))
 
 
-def candidates(us, them, attacking):
+def candidates(us, them, attacking, strict=True):
     """(score, name, our rating, their rating) for each kind of number both teams have.
 
     The score is higher when the ranks are far from average, and when the
-    measure has gone with later results. If a team's shots and chances point
-    in opposite directions, only the chances (xG) are used.
+    measure has gone with later results. A rank for chances is used only if it
+    agrees with the team's overall classification, so that the plan and the
+    tactics can't tell two stories. strict=False lifts that for a plain mention.
     """
     our_side, their_side = ("attack", "defence") if attacking else ("defence", "attack")
-    has_xg = getattr(MEETINGS["xg"], our_side) in us["ratings"] and getattr(MEETINGS["xg"], their_side) in them["ratings"]
-    mixed = has_xg and (disagree(us["ratings"], our_side) or disagree(them["ratings"], their_side))
     for name, meeting in MEETINGS.items():
-        if mixed and name in ("shots", "target") or name == "goals" and share_chances(us, them):
+        if name == "goals" and share_chances(us, them):
             continue
         our_key, their_key = getattr(meeting, our_side), getattr(meeting, their_side)
         if our_key in us["ratings"] and their_key in them["ratings"] and can_drive(our_key) and can_drive(their_key):
             ours, theirs = us["ratings"][our_key], them["ratings"][their_key]
+            if strict and meeting.family == "chances" and not (agrees(us, our_side, ours) and agrees(them, their_side, theirs)):
+                continue
             score = (abs(quality(ours) - 0.5) * MEASURES[our_key].matters
                      + abs(quality(theirs) - 0.5) * MEASURES[their_key].matters)
             yield score, name, ours, theirs
@@ -170,6 +172,8 @@ def make_plan(us, them):
             rule = RULES[slot].get((level(ours), level(theirs)))
             if rule and (slot not in best or score > best[slot]["score"]):
                 basis, title, wordings = rule
+                if us["outlook"]["careful"]:
+                    title, wordings = CAREFUL.get(title if isinstance(title, str) else "", (title, wordings))
                 best[slot] = make_point(us, them, name, attacking, basis, title, pick(wordings, *seed, name), score)
     points = sorted(best.values(), key=lambda point: -point["score"])[:MAX_POINTS]
     return sorted(points + fallback_points(us, them, points), key=lambda point: -point["score"])
@@ -177,38 +181,25 @@ def make_plan(us, them):
 
 def fallback_points(us, them, points):
     """Fill up to two points when neither side stands out, without pretending that one does."""
-    found, taken = [], {point["slot"] for point in points}
-    for attacking in (True, False, True, False):
-        choices = [choice for choice in candidates(us, them, attacking) if (MEETINGS[choice[1]].family, attacking) not in taken]
-        if len(points) + len(found) >= MIN_POINTS or not choices:
-            continue
-        if attacking:  # their least good defensive number
-            score, name, *_ = min(choices, key=lambda choice: quality(choice[3]))
-            rule = THEIRS, "Look for small gains", "A smaller opening, but still one to try: {them} are {their_rank} for {allowed}."
-        else:          # their best attacking one
-            score, name, *_ = max(choices, key=lambda choice: quality(choice[3]))
-            rule = PROBLEM, "Keep an eye on their attack", "One number to watch in {possessive_them} attack is {made}, where they are {their_rank}."
-        found.append(make_point(us, them, name, attacking, *rule, score))
-        taken.add(found[-1]["slot"])
-    return found
-
-
-def write_headline(home, away):
-    """What the match is most likely to turn on: the most lopsided or extreme meeting."""
-    found = [(score, name, attacker, defender)
-             for attacker, defender in ((home, away), (away, home))
-             for score, name, ours, theirs in candidates(attacker, defender, True)
-             if MEETINGS[name].family == "chances" and (level(ours), level(theirs)) in HEADLINES]
-    if not found:
-        return f"Neither {home['name']} nor {away['name']} stand out in anything that tends to last, so small things may settle it."
-    _, name, att, dfn = max(found, key=lambda item: item[0])
-    meeting = MEETINGS[name]
-    ours, theirs = att["ratings"][meeting.attack], dfn["ratings"][meeting.defence]
-    text = pick(HEADLINES[level(ours), level(theirs)], home["name"], away["name"]).format(
-        att=att["name"], dfn=dfn["name"], possessive_att=possessive(att["name"]), possessive_dfn=possessive(dfn["name"]),
-        att_rank=standing(ours, att["competition"]), dfn_rank=standing(theirs, dfn["competition"]),
-        made=meeting.made, allowed=meeting.allowed)
-    return name_league_once(text, home["competition"], away["competition"])
+    extra, taken = [], {point["slot"] for point in points}
+    ways = [  # (are we attacking?, which numbers will do, how to choose, basis, title, wording)
+        (True, lambda ours, theirs: level(theirs) != "strong", lambda ours, theirs: -quality(theirs), THEIRS, "Look for small gains",
+         "A smaller opening, but still one to try: {them} are {their_rank} for {allowed}."),
+        (False, lambda ours, theirs: True, lambda ours, theirs: quality(theirs), PROBLEM, "Keep an eye on their attack",
+         "One number to watch in {possessive_them} attack is {made}, where they are {their_rank}."),
+        (True, lambda ours, theirs: True, lambda ours, theirs: quality(ours), OURS, "Lean on what works",
+         "Going forward, the number to lean on is {made}: {us} are {our_rank}, and {them} are {their_rank} for {allowed}."),
+    ]
+    for attacking, suits, order, basis, title, wording in ways:
+        for strict in (True, False):  # first the numbers that agree with everything else we say about these teams
+            choices = [choice for choice in candidates(us, them, attacking, strict)
+                       if (MEETINGS[choice[1]].family, attacking) not in taken and suits(*choice[2:])]
+            if choices and len(points) + len(extra) < MIN_POINTS:
+                score, name, *_ = max(choices, key=lambda choice: order(*choice[2:]))
+                extra.append(make_point(us, them, name, attacking, basis, title, wording, score))
+                taken.add(extra[-1]["slot"])
+                break
+    return extra
 
 
 def make_duels(home, away):
@@ -254,15 +245,20 @@ def describe_team(team, side, opponent, tactics):
     }
 
 
-def make_gameplan(code, fixture, home, away, used):
-    """The whole plan for one match, or a reason why there is none. used: see teaser.py."""
+def make_gameplan(code, fixture, home, away, used, formations=None):
+    """The whole plan for one match, or a reason why there is none. used: see teaser.py.
+
+    formations: {"home": "4-3-3", "away": ...}, if the lineups are known.
+    """
     for team in (home, away):
         if team["rated"] < MIN_MATCHES:
             return None, f"{team['name']} have played only {team['rated']} {team['competition']} matches this season"
         if not {"goals_for", "goals_against"} <= set(team["ratings"]):
             return None, "too few teams in the results files to compare with"
         team["problems"] = problems(team["rows"], team["league_rows"], team["averages"])
-    sides = make_sides(home, away, fixture)
+    sides = make_sides(home, away, fixture, formations)
+    for team, side in ((home, sides["home"]), (away, sides["away"])):
+        team["outlook"] = {"attack": side.attack, "defence": side.defence, "careful": side.approach in WAITING}
     cards = make_tactics(sides, fixture)
     teams = [describe_team(home, "home", away, cards["home"]), describe_team(away, "away", home, cards["away"])]
     if min(len(team["plan"]) for team in teams) < MIN_POINTS:
@@ -276,7 +272,7 @@ def make_gameplan(code, fixture, home, away, used):
         team["plan"][0]["text"] += note
         team["tactics"]["approach"]["evidence"] += f".{note}" if note else ""
     return {"id": match_id(code, fixture), "league": code, "date": fixture["date"], "home": home["name"], "away": away["name"],
-            "headline": write_headline(home, away), "teaser": write_teaser(sides["home"], sides["away"], fixture, used),
+            "headline": write_headline(sides["home"], sides["away"], used), "teaser": write_teaser(sides["home"], sides["away"], fixture, used),
             "duels": make_duels(home, away), "teams": teams}, None
 
 
@@ -338,7 +334,17 @@ class Sources:
         return {**domestic, **{key: europe[key] for key in ("competition", "rated", "ratings")}}
 
 
-def build(predictions):
+def read_formations(path):
+    """{match id: {"home": formation, "away": formation}} from lineups.json, or {}: the plans work without it."""
+    try:
+        lineups = json.loads(path.read_text(encoding="utf-8"))["lineups"]
+        return {entry["id"]: {team["side"]: team.get("formation") for team in entry["teams"]} for entry in lineups}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        print(f"warning: no formations: {describe(error)}", file=sys.stderr)
+        return {}
+
+
+def build(predictions, formations=None):
     sources, plans, left_out = Sources(), [], []
     used, crashed = Counter(), 0
     for league in predictions["leagues"]:
@@ -348,7 +354,8 @@ def build(predictions):
             plan = None
             if teams:
                 try:
-                    plan, reason = make_gameplan(league["code"], fixture, *teams, used)
+                    plan, reason = make_gameplan(league["code"], fixture, *teams, used,
+                                                  (formations or {}).get(match_id(league["code"], fixture)))
                 except Exception as error:  # one odd match must not cost the reader all the others
                     reason, crashed = f"the plan could not be worked out ({describe(error)})", crashed + 1
                     print(f"warning: {fixture['home']} v {fixture['away']}: {reason}", file=sys.stderr)
@@ -369,9 +376,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--predictions", type=Path, default=PREDICTIONS)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--lineups", type=Path, default=LINEUPS, help="for the predicted formations; may be missing")
     args = parser.parse_args(argv)
     try:
-        result = build(json.loads(args.predictions.read_text(encoding="utf-8")))
+        result = build(json.loads(args.predictions.read_text(encoding="utf-8")), read_formations(args.lineups))
         write_atomically(args.out, json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n")
     except (NoSource, OSError, ValueError, KeyError) as error:
         print(f"error: {describe(error)}", file=sys.stderr)

@@ -1,10 +1,13 @@
 """Tactics cards: complete, consistent between the two teams, and honest about what the data shows."""
 import json
+import random
 import re
+from collections import Counter
 
 import pytest
 
 from footy import approach, gameplan, ratings
+from consistency import against_the_forecast, contradictions, misfits
 from test_gameplan import TEAMS, fixture, predictions, season
 
 ALWAYS = ["Without the ball", "With the ball", "After half-time", "If ahead", "If behind"]
@@ -102,3 +105,63 @@ def test_two_teams_never_get_the_same_sentence(plans):
 
 def test_part_of_a_small_group():
     assert [approach.some(*pair) for pair in ((1, 1), (2, 2), (3, 3), (2, 5))] == ["it", "both", "all 3", "2 of them"]
+
+
+def made_up_team(name, chance):
+    """A team with random ranks and ten random matches."""
+    ratings_ = {}
+    for key in ("xg_for", "xg_against", "shots_for", "shots_against", "target_for", "target_against", "corners_for", "corners_against",
+                "first_half_for", "second_half_for", "second_half_against", "goals_for", "goals_against", "shot_share"):
+        rank = chance.choice((1, 2, 5, 10, 11, 16, 19, 20))
+        ratings_[key] = {"value": 1.5, "exact": 1.5, "rank": rank, "of": 20, "below": 20 - rank, "average": 1.4}
+    rows = []
+    for day in range(1, 13):
+        row = {"date": gameplan.pd.Timestamp(2026, 11, day), "team": name, "opponent": f"Side {day}", "venue": chance.choice("HA")}
+        for side in ("for", "against"):
+            half = chance.choice((0, 0, 1, 2))
+            row |= {f"half_{side}": half, f"goals_{side}": half + chance.choice((0, 0, 1, 2)), f"xg_{side}": round(chance.uniform(0.2, 3.5), 2),
+                    f"shots_{side}": chance.randint(4, 25), f"target_{side}": chance.randint(0, 9), f"corners_{side}": chance.randint(0, 12),
+                    f"fouls_{side}": 12, f"reds_{side}": chance.choice((0, 0, 0, 0, 1))}
+        rows.append(row)
+    averages = {"xg": 1.5, "shots": 13.5, "target": 4.5, "corners": 5.0, "fouls": 12.0, "goals": 1.4, "half": 0.6, "reds": 0.1}
+    return {"name": name, "competition": "La Liga", "history": "La Liga", "rows": rows, "rated": 12, "ratings": ratings_,
+            "league_rows": rows, "averages": averages, "spreads": {key: 1.0 for key in averages}}
+
+
+def test_no_plan_contradicts_itself():
+    """Ranks and forecasts at random, extremes included, with every kind of formation."""
+    chance, used = random.Random(7), Counter()
+    for _ in range(600):
+        goals = {"home": chance.uniform(0.3, 3.8), "away": chance.uniform(0.3, 3.8)}
+        lean = max(0.03, min(0.75, 0.37 + 0.22 * (goals["home"] - goals["away"])))
+        match = {"date": "2026-12-26", "home": "Reds", "away": "Blue", "expected_goals": goals, "likely_score": {"home": 1, "away": 1},
+                 "probs": {"home": lean, "draw": 0.22, "away": 0.78 - lean}}
+        shapes = {side: chance.choice(("4-3-3", "4-2-3-1", "3-5-2", "5-3-2", "3-4-3", "4-4-2")) for side in ("home", "away")}
+        plan, reason = gameplan.make_gameplan("SP1", match, made_up_team("Reds", chance), made_up_team("Blue", chance), used, shapes)
+        assert plan, reason
+        assert not contradictions(plan) and not against_the_forecast(plan) and len(plan["headline"]) <= 110
+        assert not [problem for team in plan["teams"] for problem in misfits(team, shapes[team["side"]])]
+
+
+def test_the_checks_do_find_contradictions(plans):
+    plan = json.loads(json.dumps(plans[0]))
+    first, second = plan["teams"]
+    first["tactics"]["approach"]["text"] = f"{second['name']} are not expected to score many. One goal could be worth a lot, so one goal could be worth a lot."
+    second["tactics"]["approach"]["text"] = (f"The forecast expects 1.4 goals from {second['name']}, so a way back is likely enough. "
+                                             "One goal is unlikely to be the end of it.")
+    first["tactics"]["approach"]["name"], first["plan"][0]["title"] = "Protect the box first", "Take a few more risks"
+    assert len(contradictions(plan)) == 3
+    first["tactics"]["instructions"][0]["do"] = "Two banks of four."
+    assert "banks of four" in str(misfits(first, "5-3-2")) and "banks of four" not in str(misfits(first, "4-4-2"))
+
+
+def test_no_shape_is_named_without_a_formation(plans):
+    words = json.dumps([entry["do"] for card in cards(plans) for entry in card["instructions"]])
+    assert not re.search("banks of four|full-back|wing-back|Five across", words)
+
+
+def test_percentages_match_the_website():
+    """The same cases as in format.test.mjs: whole numbers that add up to 100."""
+    assert ratings.whole_percents([0.4241, 0.2133, 0.3626]) == [43, 21, 36]
+    assert ratings.whole_percents([1, 1, 1]) == [34, 33, 33]
+    assert sum(ratings.whole_percents([0.3072, 0.2577, 0.4351])) == 100

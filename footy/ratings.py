@@ -245,6 +245,21 @@ def show(team, phrase, rating, mixed_leagues):
             f"league average {rating['average']:.{digits}f})")
 
 
+def whole_percents(chances):
+    """Whole numbers that add up to 100. The same method as roundPercents in site/format.js.
+
+    Every chance is rounded down, then the largest remainders get what is left,
+    so text and bars never show two numbers for the same chance.
+    """
+    total = sum(chances)
+    exact = [round(chance / total * 100, 9) for chance in chances]
+    whole = [int(value) for value in exact]
+    by_remainder = sorted(range(len(exact)), key=lambda i: (whole[i] - exact[i], i))
+    for i in by_remainder[:100 - sum(whole)]:
+        whole[i] += 1
+    return whole
+
+
 def pick(options, *seed):
     """The same wording every day for the same match, but not for every match."""
     return options[crc32("|".join(seed).encode()) % len(options)]
