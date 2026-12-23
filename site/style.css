@@ -217,6 +217,7 @@ html:has(.picker) { overflow: hidden; }
 }
 @media (max-height: 360px) {
   .picker .picker-note { display: none; }
+  .picker h2 { font-size: 21px; }
 }
 
 /* ---------- Match: tabs, sections and what they share */
