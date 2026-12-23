@@ -127,6 +127,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .status { max-width: 1288px; margin: 0 auto; padding-inline: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; font-size: 17px; }
 .status h1 { font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -.035em; }
 .page .status { margin: 0; padding: 24px 0; }
+.late { display: flex; align-items: center; min-height: 44px; animation: late 1ms 8s backwards; } /* needs no script, in case none arrived */
+@keyframes late { from { visibility: hidden; } }
 .footer { width: 100%; max-width: 1288px; margin: 0 auto; padding: 0 16px 48px; font-size: 13px; line-height: 20px; color: var(--quiet); }
 .footer p + p { margin-top: 8px; }
 .footer-links { display: flex; flex-wrap: wrap; column-gap: 24px; }
@@ -202,7 +204,7 @@ html:has(.picker) { overflow: hidden; }
   .options { min-height: 96px; }
 }
 /* A phone on its side: the search and its list get the right half. */
-@media (max-height: 520px) and (min-width: 600px) {
+@media (max-height: 520px) and (min-width: 480px) {
   .picker { width: min(860px, 100% - 24px); }
   .picker[open] { display: grid; grid-template: "head field" auto "note options" auto "picked options" minmax(0, 1fr) "done options" auto / 1fr 1.2fr; gap: 12px 24px; }
   .picker--open .picker-note { display: block; }
@@ -212,6 +214,9 @@ html:has(.picker) { overflow: hidden; }
   .picked { grid-area: picked; flex-wrap: wrap; align-content: start; max-height: none; overflow: hidden auto; }
   .options { grid-area: options; }
   .picker > .button { grid-area: done; }
+}
+@media (max-height: 360px) {
+  .picker .picker-note { display: none; }
 }
 
 /* ---------- Match: tabs, sections and what they share */

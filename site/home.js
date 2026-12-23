@@ -130,8 +130,9 @@ function show(data, code) {
 }
 
 /** Let the visitor choose teams, then show them. A new visitor is only asked once, whatever the answer. */
-async function chooseTeams(data) {
-  const names = await askForTeams(teamsByLeague(data.leagues), savedTeams());
+async function chooseTeams(latest) {
+  const names = await askForTeams(teamsByLeague(latest().leagues), savedTeams());
+  const data = latest(); // newer forecasts can have come in while the dialog was open
   if (names) {
     saveTeams(names);
     // Go where their teams play, if that is not the league on the screen.
@@ -169,11 +170,23 @@ function keepData(data) {
 
 const folds = () => [...app.querySelectorAll("details")];
 
-const placeNow = () => ({ y: scrollY, open: folds().map((fold) => fold.open) });
+const matchLinks = () => [...app.querySelectorAll("a.card")].filter((link) => !link.closest("details:not([open])"));
+const topOf = (node) => node.getBoundingClientRect().top;
+
+/** Where the reader is: how far down, which folds are open, and the first match in view. */
+function placeNow() {
+  const card = matchLinks().find((link) => topOf(link) >= 0);
+  return { y: scrollY, open: folds().map((fold) => fold.open), match: card?.href, top: card && topOf(card) };
+}
 
 function goTo(place) {
   folds().forEach((fold, i) => { fold.open = place.open[i] === true; });
   scrollTo(0, place.y);
+  // Newer data can have fewer matches above. Then the match itself is the better mark.
+  const card = place.y > 0 && matchLinks().find((link) => link.href === place.match);
+  if (card) {
+    scrollBy(0, topOf(card) - place.top);
+  }
 }
 
 /** On the way into a match, note the place on this page in its step of the history. */
@@ -221,10 +234,10 @@ async function start() {
     app.addEventListener("click", rememberPlace);
     const teams = document.getElementById("teams");
     teams.hidden = false;
-    teams.addEventListener("click", () => chooseTeams(data));
+    teams.addEventListener("click", () => chooseTeams(() => data));
     returnToPlace();
     if (!savedTeams()) {
-      chooseTeams(data); // a new visitor
+      chooseTeams(() => data); // a new visitor
     }
   }
 
