@@ -156,7 +156,7 @@ def pairs(us, them):
                                    f"and {them.name} let in {per_match(them, 'second_half_against')}")
     if us.is_("corners_for", "strong") and them.is_("corners_against", "weak"):
         yield "corners", 2, (f"{us.name} win {per_match(us, 'corners_for')} corners a match and {them.name} concede "
-                             f"{per_match(them, 'corners_against')}, so set pieces could matter")
+                             f"{per_match(them, 'corners_against')}, so corners could decide it")
     if us.attack == "weak" and them.defence == "strong" and {"xg_for"} <= set(us.ratings) and {"xg_against"} <= set(them.ratings):
         yield "wall", 1.5, (f"{us.name} create {per_match(us, 'xg_for')} xG a match, and {them.name} allow only "
                             f"{per_match(them, 'xg_against')}")
