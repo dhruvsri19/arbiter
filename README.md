@@ -32,7 +32,8 @@ board, `charts.js` the last ten, the score map and the side-by-side numbers,
 `tabs.js` the tabs on a phone, `picker.js` the choice of favourite teams
 (`favourites.js` remembers it in the visitor's browser), and `format.js` holds the
 logic without a page (dates, rounding, colours), which is what the tests cover.
-`rescue.js` reloads a page once if one of its files got lost on the way.
+`return.js` brings a visitor back to the same place in the list, and `rescue.js`
+reloads a page once if one of its files got lost on the way.
 `DESIGN.md` explains the look.
 
 How each part works: `docs/gameplan.md`, `docs/lineups.md` and `docs/experiments.md`.
