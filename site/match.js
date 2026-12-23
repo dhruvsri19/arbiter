@@ -31,6 +31,9 @@ const evidence = (text) => (text ? el("p", "evidence", text) : null);
 
 // ---------------------------------------------------------------- Top of the page
 
+/** "a Newcastle win", "an Everton win". */
+const winFor = (name) => `${/^[AEIOUÁ]/.test(name) ? "an" : "a"} ${name} win`;
+
 /** Share the page, or copy its address where sharing is not built in. */
 function renderShare(title) {
   const button = el("button", "share", "Share this match");
@@ -57,7 +60,7 @@ function renderTop(league, fixture, plan) {
   const { home, away, prob } = fixture.likely_score;
   const kickoff = kickoffInIndia(league.code, fixture.date, fixture.time);
   const percent = (chance) => `${Math.round(chance * 100)}%`;
-  const result = home > away ? `a ${fixture.home} win` : home < away ? `a ${fixture.away} win` : "a draw";
+  const result = home === away ? "a draw" : winFor(home > away ? fixture.home : fixture.away);
   const single = fixture.top_scores?.[0];
   const differs = single && (single.home !== home || single.away !== away);
   return el("div", "top",
