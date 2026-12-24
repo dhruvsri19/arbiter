@@ -197,7 +197,7 @@ def make_plan(us, them):
     points = sorted(best.values(), key=lambda point: -point["score"])
     own = own_points(side, other, points)
     points = [point for point in points if point["slot"] not in {taken["slot"] for taken in own}]
-    if situation(side, other) == "favourite":
+    if situation(side, other) == "favourite" and not side.best:
         points = points[:MAX_POINTS - len(own)] + own
         points = sorted(points, key=lambda point: -point["score"])
     else:

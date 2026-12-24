@@ -15,6 +15,7 @@ LEVEL = 4            # percentage points between the two chances of winning, to 
 # uses these, so that the two sides of a match can't be told opposite things.
 HARDLY_ANY, FEW_GOALS, USUAL, MANY_GOALS, PLENTY = 0.9, 1.1, 1.3, 1.6, 2.2
 CLOSE_GAME, OPEN_GAME = 2.8, 3.2     # forecast goals for both together
+ENOUGH_GOALS = 5     # before the time of a team's goals is worth a sentence
 OFTEN = 4            # times in the last ten, to call something frequent
 
 # rating -> how to state it as a fact, and the short form for the evidence
@@ -177,6 +178,17 @@ class Side:
         if self._upsets is None:
             self._upsets = against_stronger(self.team)
         return self._upsets
+
+    @property
+    def scores_late(self):
+        """Did at least five goals of the last ten matches come after half-time, and two thirds of all of them?"""
+        return self.recent.after_for >= ENOUGH_GOALS and self.recent.after_for >= 2 * self.recent.before_for
+
+    @property
+    def late_share(self):
+        """"7 of Everton's 10", or "all 5 of Getafe's": the goals after half-time out of all in the last ten."""
+        late, early = self.recent.after_for, self.recent.before_for
+        return f"{late} of {self.whose} {late + early}" if early else f"all {late} of {self.whose}"
 
     @property
     def best(self):

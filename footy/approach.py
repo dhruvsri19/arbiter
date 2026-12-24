@@ -10,10 +10,9 @@ team's best numbers in assets.py and the players' places in people.py.
 """
 from collections import Counter
 
-from footy.assets import DOING, find_asset
-from footy.phases import OPEN_PLAY, PHASES, STARTS_FAST, corners, without_the_ball  # noqa: F401
-from footy.ratings import in_league, whole_percents
-from footy.reasons import upper
+from footy.assets import find_asset
+from footy.phases import GO_LATE, OPEN_PLAY, PHASES, STARTS_FAST, corners, without_the_ball  # noqa: F401
+from footy.ratings import whole_percents
 from footy.scoreline import loses_leads, some  # noqa: F401
 from footy.side import (CLOSE_GAME, FAVOURITE, LEVEL, OFTEN, OPEN_GAME, Side, corner_chance, gap, situation, stronger_late,  # noqa: F401
                         total_goals)
@@ -27,8 +26,8 @@ def choose_approach(us, them):
     if state == "underdog":
         if us.attack == "strong" or (us.attack != "weak" and them.defence == "weak"):
             return "Take the game to them in bursts"
-        if stronger_late(us, them):
-            return "Stay in it, then go late"
+        if stronger_late(us, them) or us.scores_late and us.best:
+            return GO_LATE
         if us.defence == "strong":
             return "Stand firm and pick your moments"
         if corner_chance(us, them):
@@ -69,9 +68,12 @@ APPROACHES = {
         "Sitting back for ninety minutes would waste {our} attack. Pick spells to go forward in numbers, then get everyone back behind the ball.",
         "{us} are less likely to win but have enough going forward to hurt {them}. Attack in short, committed spells instead of chasing the whole match."],
         "attack", "defence"),
-    "Stay in it, then go late": ([
+    GO_LATE: ([
         "The first aim is to reach half-time level or one behind. The second half is where {us} have their best chance, so save legs and ideas for it.",
-        "Nothing has to be won early. Keep the score small and make the last half-hour the time to take risks."],
+        "Nothing has to be won early. Keep the score small and make the last half-hour the time to take risks.",
+        "Stay level with {them} to the break, then go. The risks belong in the second half, where {us} do their scoring.",
+        "Two matches in one: an hour of giving {them} nothing, then half an hour of going for it.",
+        "{us} should want a dull first half. Get to the break level, and the match starts to look like one of theirs."],
         "second_half_for", "second_half_against"),
     "Stand firm and pick your moments": ([
         "{our} defence can carry this one, so let the match be about it. A low score suits them.",
@@ -138,26 +140,30 @@ APPROACHES = {
         "Think of it as a match decided by one goal. Keep the shape and wait for a clear opening."],
         "defence", "defence"),
 }
-WAITING = {"Stay in it, then go late", "Stand firm and pick your moments", "Keep it close and use the corners", "Protect the box first",
+WAITING = {GO_LATE, "Stand firm and pick your moments", "Keep it close and use the corners", "Protect the box first",
            "Stay compact and break", "Stay level, then push", "Win the patient game"}
 
 
 def twists(us, them):
-    """Sentences that are only true of this match-up. One of them goes into the approach."""
+    """Sentences that are only true of this match-up. One of them goes into the approach.
+
+    An outsider doesn't hear about its own troubles here: the plan is about what it can do.
+    """
+    outsider = situation(us, them) == "underdog"
     ours, theirs, total = us.recent, them.recent, total_goals(us, them)
     if loses_leads(ours):
         yield f"{us.name} have led at half-time {ours.led} times lately and not won {some(ours.slipped, ours.led)}, so don't plan to sit on a lead."
-    if ours.blanks >= OFTEN:
+    if ours.blanks >= OFTEN and not outsider:
         yield f"{us.name} failed to score in {ours.blanks} of the {us.span}, so a first goal would change the feel of this one."
     if theirs.blanks >= OFTEN and them.goals == "few":
         yield f"{them.name} failed to score in {theirs.blanks} of their {them.span}, so a clean sheet is a fair target."
     if theirs.open >= 5 and us.goals != "few":
         yield f"Chances should come at some point: {them.name} gave up plenty in {theirs.open} of their {them.span}."
-    if ours.open >= 5:
+    if ours.open >= 5 and not outsider:
         yield f"{us.name} gave up plenty of chances in {ours.open} of the {us.span}, and another match like that would undo any plan."
     if theirs.shut_out >= OFTEN and total < CLOSE_GAME:
         yield f"{them.name} have kept {theirs.shut_out} clean sheets in their {them.span}, so one goal could be worth a lot."
-    if theirs.unrewarded >= 3:
+    if theirs.unrewarded >= 3 and not outsider:
         yield (f"Don't be fooled by {them.whose} results: they were the better side without winning in {theirs.unrewarded} "
                f"of their {them.span}.")
     if ours.unrewarded >= 3:
@@ -176,32 +182,12 @@ def twists(us, them):
         yield f"The forecast adds up to {total:.1f} goals, so one goal is unlikely to be the end of it."
 
 
-def starting_point(us):
-    """What the plan of a side that isn't the favourite is built on, in ways that never call a low rank a strength."""
-    doing, league = DOING[us.asset.key], in_league(us.league)
-    if us.asset.level == "strong":
-        doubt = "" if us.agrees(us.asset.key) else ", even if the forecast expects less of it here"
-        return [f"What {us.name} do well is {doing}, so the plan is built on that{doubt}.",
-                f"Start from {doing}, where {us.name} are among the best third of {league}{doubt}.",
-                f"{us.name} have something of their own to rely on: {doing}{doubt}.",
-                f"The thing to protect is {us.whose} own strength, {doing}{doubt}.",
-                f"Not everything has to be about the opponent: {us.name} are good at {doing}{doubt}."]
-    if us.asset.level == "middling":
-        return [f"{us.name} are not among the best at anything measured here, but {doing} is what they do best, so begin there.",
-                f"{upper(doing)} is only average at {us.name}, but nothing they do ranks higher, so the plan starts with it.",
-                f"The base is modest: {doing}, average for {league} and still the best {us.name} have."]
-    return [f"The numbers offer {us.name} little to build on: even their best one, {doing}, is low for {league}.",
-            f"There is no hidden strength at {us.name} to point to. Their best number, {doing}, is still a low one."]
-
-
 def describe_approach(us, them, forecast, mixed):
     name, other, total = choose_approach(us, them), choose_approach(them, us), total_goals(us, them)
     ways, ours, theirs = APPROACHES[name]
     text = us.choose(ways, them, 'approach').format(us=us.name, them=them.name, our=us.whose, their=them.whose)
     special = list(twists(us, them))
-    if us.asset and situation(us, them) == "underdog":
-        text += f" {us.choose(starting_point(us), them, 'start')}"
-    elif special:
+    if special:
         text += f" {us.choose(special, them, 'twist')}"
     if name in WAITING and other in WAITING:
         text += " " + us.choose([f"{them.name} have reasons to wait too, so the first goal may change both plans.",
