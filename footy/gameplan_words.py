@@ -190,9 +190,12 @@ DIFFERENT_LEAGUES = [
     "Each rank is within a team's own league, and these are different leagues, so compare them with care.",
     "These numbers come from different leagues, and nothing here says which league is harder.",
     "Remember that the ranks belong to different leagues: they place each side at home, not against the other.",
+    "The two clubs are ranked in different leagues, so equal ranks need not mean equal strength.",
+    "With two different leagues behind them, the ranks say how each side does in its own.",
     "The ranks are from different leagues, so third in one may be worth more than third in the other."]
 SMALL_SAMPLE = [
     "These ranks rest on only {count} Champions League matches each, a small sample.",
     "All of this comes from {count} Champions League matches a side, which is a small sample.",
     "With {count} Champions League matches played, this is a small sample, and one big score moves a rank a long way.",
+    "A small sample stands behind these ranks: {count} Champions League matches for each side.",
     "Only {count} Champions League matches stand behind each rank: a small sample, to be read with care."]

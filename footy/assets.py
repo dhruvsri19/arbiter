@@ -117,22 +117,26 @@ def against_stronger(team):
 
 
 def stood_out(matches, usual):
-    """(number, in how many of these matches, how it differed: 1 more, -1 less), or None if nothing did.
+    """(number, in how many of these matches, how it differed: 1 more, -1 less), or None if nothing was better than usual.
+
+    Only what the team did better than in its own average match: more at its own end, or less for the opponent.
 
     A description of matches already played. That it helped is not something the files can show.
     """
     best = None
-    for key, (average, spread) in usual.items():
+    # Corners come last: they say less about a match than chances and shots do.
+    for key, (average, spread) in sorted(usual.items(), key=lambda item: item[0].startswith("corners")):
+        if best and key.startswith("corners"):
+            break
         rows = [row for row in matches if row[key] is not None]
         if len(rows) < len(matches) or not rows:
             continue
-        away = [(row[key] - average) / spread for row in rows]
-        for way in (1, -1):
-            times = sum(gap * way > 0 for gap in away)
-            size = statistics.mean(away) * way
-            enough = STANDS_OUT if len(rows) == 1 else IN_COMMON
-            if times * 4 >= len(rows) * 3 and size >= enough and (best is None or size > best[0]):
-                best = size, key, times, way
+        way = 1 if key.endswith("_for") else -1
+        better = [(row[key] - average) / spread * way for row in rows]
+        times, size = sum((round(row[key], 1) - round(average, 1)) * way > 0 for row in rows), statistics.mean(better)  # as shown
+        enough = STANDS_OUT if len(rows) == 1 else IN_COMMON
+        if times * 4 >= len(rows) * 3 and size >= enough and (best is None or size > best[0]):
+            best = size, key, times, way
     return best[1:] if best else None
 
 

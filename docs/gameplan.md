@@ -151,7 +151,17 @@ Every team gets at least one point about itself, so that an outsider's plan is n
 2. **Else its best measure**: the one with its own highest rank, on this list: chances, shots, shots on target and corners at both
    ends, goals before half-time, goals after it at both ends. Goals replace chances where there is no xG. It is called "average" (middle
    third) or "low" (bottom third), always with the rank, and never a strength.
-3. If even that is low, the text says that there is little to build on.
+3. If even that is low, the text says once that there is little to build on.
+
+**How the wins and goals came.** A team without a league strength starts with this instead of a rank, if there is something to tell. An
+outsider with a strength gets it second, when it has no result against a stronger side.
+
+- With at least 3 wins: what the team did better in them than in its average match, by the test described below.
+- If at least 5 goals of the last ten matches, and two thirds of all of them, came after half-time: that. An outsider without a
+  strength then also gets the approach "Stay in it, then go late".
+- If neither the wins nor the goals say anything: its clean sheets, from 3 in the last ten matches.
+
+Then the opponent's matching number says how hard it is to do again.
 
 "The aim is a match nearer 13.9 than 18.1" compares the two teams' usual numbers. It appears only if ours is better by 20% or more.
 
@@ -165,12 +175,14 @@ Every team gets at least one point about itself, so that an outsider's plan is n
 
 Wins and draws from those matches are told, with their date and score, to an outsider, or to a side whose present opponent is clearly
 stronger by the same rule. Then comes what was different from the team's own average match this season, among xG, shots,
-shots on target and corners at both ends. After one match, a number must be 1 standard deviation away. After several, at least three
-quarters of them must differ in the same direction, by 0.5 on average. The number that differs most is told, good or bad.
+shots on target and corners at both ends. After one match, a number must be 1 standard deviation away. After several, at least
+three quarters of them must differ in the same direction, by 0.5 on average. Only what the team did **better** counts: more of
+its own, or less for the opponent. The number that differs most is told, and corners only if chances and shots say nothing.
+A single match with nothing better, but at least 0.5 xG fewer than the opponent, is described as one in which the team was
+outplayed. Otherwise the score stands alone.
 Fewer than 5 such matches are called weak evidence. This is history: the text never says that it caused the result.
 
-An outsider that took nothing from stronger sides is told so, if its best measure is no strength. If it has at least 3 wins this season with
-something in common by the same test, it gets that instead, again as a hint and not as a recipe.
+An outsider without a strength that took nothing from stronger sides is told so after its best measure, from 2 such matches.
 
 ## Players
 
@@ -217,8 +229,7 @@ one team can't be told that a comeback is likely while the other hears that the 
 hardly score. `tests/consistency.py` looks for such pairs over random teams
 and forecasts, and can check the real file.
 
-**Late goals.** A careful side that scored at least 5 goals in its last ten matches, two thirds or more of them after half-time, is told to
-save its risks for the last half-hour. Those are counts, so this is "judgement".
+**Late goals.** A careful side whose goals came late (see above) is told to save its risks for the last half-hour. Those are counts, so this is "judgement".
 
 **Formations.** If `lineups.json` has a predicted formation, the wording fits it: "two
 banks of four" only with four at the back, wing-backs with three or five. Without

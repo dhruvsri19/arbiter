@@ -8,7 +8,7 @@ import pytest
 
 from footy import assets, gameplan, ratings
 from footy.approach import make_sides
-from footy.build_on import own_points
+from footy.build_on import own_points, what_was_better
 from footy.gameplan_words import RULES
 from footy.people import Eleven
 from test_approach import made_up_eleven, made_up_team
@@ -42,7 +42,7 @@ def test_a_strength_comes_before_a_best_measure():
     ({key: 18 for key in assets.DOING} | {"second_half_for": 15}, "our best measure", "low")])
 def test_the_first_point_is_called_what_it_is(ranks, basis, word):
     both, _ = sides(ranks)
-    point = own_points(both["home"], both["away"], [])[0]
+    point = next(point for point in own_points(both["home"], both["away"], []) if point["basis"] != "our results")
     assert point["basis"] == basis and re.search(word, point["text"] + point["evidence"]) and "Blue" in point["text"]
 
 
@@ -77,8 +77,36 @@ def test_an_upset_is_told_with_its_score_and_called_weak_evidence():
     points = own_points(both["home"], both["away"], [])
     text = points[1]["text"]
     assert points[1]["basis"] == "our results" and points[1]["sample"] == 1
-    assert "2-0 at Greens on 12 November" in text and "40 corners" in text and "weak evidence" in text
+    assert "2-0 at Greens on 12 November" in text and "that day, against" in text and "weak evidence" in text
     assert not re.search("because|thanks to|due to", text)
+
+
+def row(goals, **changes):
+    return {"venue": "H", "opponent": "Greens", "date": pd.Timestamp(2026, 11, 12), "goals_for": goals[0], "goals_against": goals[1],
+            "reds_for": 0, "reds_against": 0, **dict.fromkeys(assets.MATCH_NUMBERS), **changes}
+
+
+def test_only_what_was_better_than_usual_is_told():
+    usual = {"xg_for": (1.4, 0.5), "xg_against": (1.5, 0.5), "target_for": (5.0, 1.5), "corners_against": (5.7, 3.0)}
+    worse = row((2, 1), xg_for=1.4, xg_against=1.5, target_for=2, corners_against=14)
+    assert assets.stood_out([worse], usual) is None and what_was_better(assets.Upsets(1, [worse], usual, [])) == []
+    outplayed = row((1, 1), xg_for=0.7, xg_against=1.6, target_for=2, corners_against=14)
+    assert "outplayed that day, 1.6 xG to 0.7" in what_was_better(assets.Upsets(1, [outplayed], usual, []))[0]
+    good = row((1, 0), xg_for=2.4, xg_against=1.5, target_for=5, corners_against=0)
+    assert assets.stood_out([good], usual) == ("xg_for", 1, 1)
+    same = row((1, 0), xg_for=1.44, xg_against=1.5, target_for=5, corners_against=6)
+    assert assets.stood_out([same] * 3, {"xg_for": (1.4, 0.01)}) is None  # 1.4 against 1.4 on the page
+
+
+def test_without_a_strength_the_plan_starts_with_how_the_wins_came():
+    both, _ = sides({"shots_against": 9})
+    us, them = both["home"], both["away"]
+    wins = [row((1, 0), xg_for=2.0, half_for=0, half_against=0)] * 4
+    us._upsets = assets.Upsets(4, [], {"xg_for": (1.0, 0.5)}, wins)
+    points = own_points(us, them, [])
+    assert [point["basis"] for point in points] == ["our results", "our best measure"]
+    assert "more xG than" in points[0]["text"] and "weak evidence" in points[0]["text"]
+    assert "lost all 4 matches" in points[1]["text"]
 
 
 def test_every_plan_names_both_teams():
