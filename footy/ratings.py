@@ -242,7 +242,7 @@ def show(team, phrase, rating, mixed_leagues):
     amount = phrase.format(f"{rating['exact']:.{digits}f}")
     where = f" in {in_league(team['competition'])}" if mixed_leagues else ""
     return (f"{team['name']} {amount} per match ({ordinal(rating['rank'])} of {rating['of']}{where}, "
-            f"league average {rating['average']:.{digits}f})")
+            f"average {rating['average']:.{digits}f})")
 
 
 def whole_percents(chances):

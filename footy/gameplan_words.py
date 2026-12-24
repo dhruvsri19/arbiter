@@ -31,6 +31,7 @@ MEETINGS = {
 }
 UNITS = {"xg": "xG", "target": "shots on target", "shots": "shots", "goals": "goals", "corners": "corners"}
 THEIRS, OURS, PROBLEM = "their weakness", "our strength", "our problem"
+BEST, RESULTS = "our best measure", "our results"   # the first is no strength: only the best this team has
 
 # (family, are we attacking?) -> {(our level, their level): (basis, title, wordings)}.
 # A title that depends on the kind of chance is a dictionary. Pairs that say
@@ -39,6 +40,8 @@ RULES = {
     ("chances", True): {
         ("strong", "weak"): (THEIRS, {"xg": "Press the advantage", "target": "Test the goalkeeper", "shots": "Keep the shots coming", "goals": "Press the advantage"}, [
             "{us} are {our_rank} for {made}, and {them} are {their_rank} for {allowed}. That should suit this attack.",
+            "{them} have trouble with exactly what {us} do well. They are {their_rank} for {allowed}, against {our_rank} for {made}.",
+            "What {us} do often, {them} allow often: {our_rank} for {made} against {their_rank} for {allowed}.",
             "{them} are {their_rank} for {allowed}. That is a poor place to be weak against {us}, who are {our_rank} for {made}."]),
         ("middling", "weak"): (THEIRS, {"xg": "The opening is their defence", "target": "Make the goalkeeper work",
                                         "shots": "Shoot more than usual", "goals": "The opening is their defence"}, [
@@ -69,7 +72,9 @@ RULES = {
     ("chances", False): {
         ("weak", "strong"): (PROBLEM, {"xg": "Cut off the chances", "target": "Protect the goalkeeper", "shots": "Cut down their shots", "goals": "Keep their goals down"}, [
             "This is an awkward match-up at the back. {us} are {our_rank} for {allowed}, and {them} are {their_rank} for {made}.",
-            "{them} are {their_rank} for {made}, and {us} are {our_rank} for {allowed}. That is an uncomfortable match-up."]),
+            "{them} are {their_rank} for {made}, and {us} are {our_rank} for {allowed}. That is an uncomfortable match-up.",
+            "The hardest work is at the back: {us}, {our_rank} for {allowed}, have to stop {them}, who are {their_rank} for {made}.",
+            "{them} attack where {us} are easiest to hurt: they are {their_rank} for {made}, against {our_rank} for {allowed}."]),
         ("middling", "strong"): (PROBLEM, {"xg": "Expect to defend more", "target": "Expect a busy goalkeeper", "shots": "Expect more shots than usual", "goals": "Expect to defend more"}, [
             "{them} are {their_rank} for {made}. {us} are only average for {allowed}, which may not be enough.",
             "{us} are about average for {allowed}, and this is a harder test than usual: {them} are {their_rank} for {made}."]),
@@ -78,7 +83,8 @@ RULES = {
             "{them} are {their_rank} for {made}. Few sides look better placed to cope than {us}, {our_rank} for {allowed}."]),
         ("strong", "weak"): (OURS, "Build on the defence", [
             "{us} are {our_rank} for {allowed}, and {them} are {their_rank} for {made}. That is a solid base to work from.",
-            "{them} are {their_rank} for {made} and now meet a side that is {our_rank} for {allowed}. {us} can afford to be patient."]),
+            "{them} are {their_rank} for {made} and now meet a side that is {our_rank} for {allowed}. {us} can afford to be patient.",
+            "Being {our_rank} for {allowed} should be worth something against {them}, who are {their_rank} for {made}."]),
         ("strong", "middling"): (OURS, "Lean on the defence", [
             "{us} are {our_rank} for {allowed}, and {them} are about average for {made}.",
             "{them} are only average for {made}, and {us} are {our_rank} for {allowed}. That is a base to work from."]),
@@ -96,13 +102,15 @@ RULES = {
         ("strong", "weak"): (THEIRS, "Win corners", [
             "{us} are {our_rank} for {made}, and {them} are {their_rank} for {allowed}. The data doesn't say how many corners lead to goals, "
             "but there should be plenty.",
-            "Expect plenty of corners. {them} are {their_rank} for {allowed}, and {us} are {our_rank} for {made}."]),
+            "Expect {us} to have plenty of corners: {them} are {their_rank} for {allowed}, and {us} are {our_rank} for {made}.",
+            "Corners suit {us} here. They are {our_rank} for {made}, and {them} are {their_rank} for {allowed}."]),
         ("middling", "weak"): (THEIRS, "Win corners", [
             "{them} are {their_rank} for {allowed}, so time spent on corner routines could be worth more than usual.",
             "Corners may be a way in: {them} are {their_rank} for {allowed}."]),
         ("strong", "middling"): (OURS, "Keep winning corners", [
             "{us} are {our_rank} for {made}, and {them} are about average for {allowed}. That supply should continue.",
-            "Corners are a regular source of pressure for {us}, {our_rank} for {made}. {them} are only average for {allowed}."]),
+            "Corners are a regular source of pressure for {us}, {our_rank} for {made}. {them} are only average for {allowed}.",
+            "{us}, {our_rank} for {made}, should get their usual share: {them} are about average for {allowed}."]),
     },
     ("corners", False): {
         ("weak", "strong"): (PROBLEM, "Give away fewer corners", [
@@ -118,14 +126,16 @@ RULES = {
             "There should be goals in the second half for {us}: they are {our_rank} for {made}, and {them} are {their_rank} for {allowed}."]),
         ("strong", "strong"): (OURS, "The second half could settle it", [
             "Both sides are good after the break. {us} are {our_rank} for {made}, {them} {their_rank} for {allowed}.",
-            "{us} are {our_rank} for {made}, but {them} are {their_rank} for {allowed}. One of those has to slip."]),
+            "{us} are {our_rank} for {made}, but {them} are {their_rank} for {allowed}. One of those has to slip.",
+            "After the break {us} are {our_rank} for {made}. {them} are {their_rank} for {allowed}, so it should be the harder half for both.",
+            "{them} are {their_rank} for {allowed}, and that is just what {us} like to test: {our_rank} for {made}."]),
         ("middling", "weak"): (THEIRS, "Keep going after the break", [
             "{them} are {their_rank} for {allowed}. Being behind at half-time need not be the end of it.",
             "Whatever the score at the break, {them} have been vulnerable after it: {their_rank} for {allowed}."]),
     },
     ("halves", False): {
         ("weak", "strong"): (PROBLEM, "Hold on after half-time", [
-            "A half-time lead may not settle it. {them} are {their_rank} for {made}, and {us} are {our_rank} for {allowed}.",
+            "Being ahead of {them} at half-time may not settle it. They are {their_rank} for {made}, and {us} are {our_rank} for {allowed}.",
             "The second half is one to worry about: {us} are {our_rank} for {allowed}, and {them} are {their_rank} for {made}."]),
         ("middling", "strong"): (PROBLEM, "Stay alert after the break", [
             "{them} are {their_rank} for {made}. A quiet first half would not mean the danger has passed.",
@@ -167,3 +177,22 @@ LINKS = {
                                          "{name} have conceded at least twice after half-time in {count} of their last {of} matches.",
                                          "{name} have conceded at least twice after half-time in {count} of their last {of} matches."),
 }
+
+# Where our own attack is hard to place, but their defence is not.
+WEAK_DEFENCE = [
+    "{them} are {their_rank} for {allowed}. That is a real weakness, and the first thing to aim at.",
+    "The first thing to aim at is {possessive_them} defence, {their_rank} for {allowed}.",
+    "{us} should look no further than {possessive_them} record for {allowed}: {their_rank}."]
+
+# A warning that has to be there, said in more than one way.
+DIFFERENT_LEAGUES = [
+    "The two sides play in different leagues, so their ranks can't be compared directly.",
+    "Each rank is within a team's own league, and these are different leagues, so compare them with care.",
+    "These numbers come from different leagues, and nothing here says which league is harder.",
+    "Remember that the ranks belong to different leagues: they place each side at home, not against the other.",
+    "The ranks are from different leagues, so third in one may be worth more than third in the other."]
+SMALL_SAMPLE = [
+    "These ranks rest on only {count} Champions League matches each, a small sample.",
+    "All of this comes from {count} Champions League matches a side, which is a small sample.",
+    "With {count} Champions League matches played, this is a small sample, and one big score moves a rank a long way.",
+    "Only {count} Champions League matches stand behind each rank: a small sample, to be read with care."]

@@ -7,7 +7,7 @@ from collections import Counter
 import pytest
 
 from footy import approach, gameplan, ratings
-from consistency import against_the_forecast, contradictions, misfits
+from consistency import against_the_forecast, balance, contradictions, misfits, named_wrongly, repetition
 from test_gameplan import TEAMS, fixture, predictions, season
 
 ALWAYS = ["Without the ball", "With the ball", "After half-time", "If ahead", "If behind"]
@@ -128,6 +128,16 @@ def made_up_team(name, chance):
             "league_rows": rows, "averages": averages, "spreads": {key: 1.0 for key in averages}}
 
 
+def made_up_eleven(formation, chance, surname="Player"):
+    """A lineup entry with a doubt and a man who rarely starts."""
+    rows = [1, *map(int, formation.split("-"))]
+    players = [{"name": f"{chance.choice('ABC')}. {surname}{line}{slot}", "position": "GD"[line > 1] if line < 3 else "F" if line == len(rows) else "M",
+                "line": line, "slot": slot, "starts": chance.choice((1, 4, 5)), "of": 5}
+               for line, count in enumerate(rows, 1) for slot in range(1, count + 1)]
+    chance.choice(players)["doubt"] = True
+    return {"formation": formation, "players": players, "contests": [{"position": "D", "pick": players[2]["name"], "other": "Z. Other"}]}
+
+
 def test_no_plan_contradicts_itself():
     """Ranks and forecasts at random, extremes included, with every kind of formation."""
     chance, used = random.Random(7), Counter()
@@ -136,11 +146,16 @@ def test_no_plan_contradicts_itself():
         lean = max(0.03, min(0.75, 0.37 + 0.22 * (goals["home"] - goals["away"])))
         match = {"date": "2026-12-26", "home": "Reds", "away": "Blue", "expected_goals": goals, "likely_score": {"home": 1, "away": 1},
                  "probs": {"home": lean, "draw": 0.22, "away": 0.78 - lean}}
-        shapes = {side: chance.choice(("4-3-3", "4-2-3-1", "3-5-2", "5-3-2", "3-4-3", "4-4-2")) for side in ("home", "away")}
-        plan, reason = gameplan.make_gameplan("SP1", match, made_up_team("Reds", chance), made_up_team("Blue", chance), used, shapes)
+        shapes = {side: chance.choice(("4-3-3", "4-2-3-1", "3-5-2", "5-3-2", "3-4-3", "4-4-2", "3-4-2-1", "4-1-4-1", "5-4-1"))
+                  for side in ("home", "away")}
+        elevens = {side: made_up_eleven(shape, chance, {"home": "Player", "away": "Rival"}[side]) for side, shape in shapes.items()}
+        plan, reason = gameplan.make_gameplan("SP1", match, made_up_team("Reds", chance), made_up_team("Blue", chance), used, elevens)
         assert plan, reason
         assert not contradictions(plan) and not against_the_forecast(plan) and len(plan["headline"]) <= 110
         assert not [problem for team in plan["teams"] for problem in misfits(team, shapes[team["side"]])]
+        assert not balance(plan)
+        assert not [problem for team in plan["teams"] for problem in named_wrongly(team, elevens[team["side"]])]
+        assert any("Player" in entry["do"] for team in plan["teams"] for entry in team["tactics"]["instructions"])
 
 
 def test_the_checks_do_find_contradictions(plans):
@@ -157,6 +172,15 @@ def test_the_checks_do_find_contradictions(plans):
     found = str(contradictions(plan))
     assert "can still score" in found and "Leave only two or three back" in found
     first["tactics"]["instructions"][0]["do"] = "Two banks of four."
+    first["tactics"]["instructions"][1]["because"] = "Nothing about anyone."
+    first["plan"][0] |= {"basis": "our strength", "evidence": "X take 9.0 shots per match (15th of 20, average 12.0)"}
+    found = str(balance(plan))
+    assert "only one team" in found and "but the rank is 15 of 20" in found
+    eleven = made_up_eleven("4-4-2", random.Random(1))
+    eleven["players"] = [{**player, "doubt": player["line"] == 5, "starts": 5} for player in eleven["players"]]
+    first["tactics"]["instructions"][0]["do"] = "Two banks of four, with striker Player21 up front."
+    assert "is no striker" in str(named_wrongly(first, eleven))
+    assert repetition([plan] * 6, {}) and not repetition([plan], {})
     assert "banks of four" in str(misfits(first, "5-3-2")) and "banks of four" not in str(misfits(first, "4-4-2"))
 
 
