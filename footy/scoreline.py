@@ -135,12 +135,12 @@ def if_behind(us, them, careful):
                 *leads(them, "their"), Board(50, 42, 68, 6))
     if ours.beaten >= 3:
         return ([f"Change the shape at half-time, not after seventy minutes. Put on {us.extra_forward} and accept the risk.",
-                 f"Act early: two attacking changes by minute 55. Waiting for it to turn has not worked for {us.name}.",
+                 f"Act early: two attacking changes by minute 55. {name} should not be given time to settle.",
                  f"Don't wait for the bench to save it late. Push {wide} on at once and swap a midfielder for a forward at the break.",
                  f"Give {name} a new problem straight after the goal: {us.extra_forward}, and a midfielder pushed on behind the front line.",
                  f"Go now, not later: {striker} and one more up front, and {men.called('midfielders')} ten metres higher.",
-                 f"Make the first change before the hour and make it a bold one, because {us.name} have rarely come back by waiting.",
-                 f"Take off a defender with half an hour left and give {striker} help. The usual caution has not been rewarded."],
+                 f"Make the first change before the hour and make it a bold one: a forward for a midfielder, close to {striker}.",
+                 f"Take off a defender with half an hour left and give {striker} help."],
                 *deficits(us, "the"), Board(48, 44, 66, 6))
     if theirs.led >= 3 and not theirs.slipped:
         return ([f"Go for it before the last quarter of an hour. {name} have closed these matches out, so don't let them get settled.",

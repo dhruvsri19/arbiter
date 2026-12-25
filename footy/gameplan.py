@@ -23,7 +23,7 @@ from footy.build import CURRENT_SEASON, describe, write_atomically
 from footy.build import DEFAULT_OUT as PREDICTIONS
 from footy.build_on import own_points
 from footy.europe import CL, MAIN_LEAGUES
-from footy.gameplan_words import CAREFUL, DIFFERENT_LEAGUES, LINKS, MEETINGS, OURS, PROBLEM, RULES, SMALL_SAMPLE, THEIRS, UNITS, WEAK_DEFENCE
+from footy.gameplan_words import BEST, CAREFUL, DIFFERENT_LEAGUES, LINKS, MEETINGS, OURS, PROBLEM, RULES, SMALL_SAMPLE, THEIRS, UNITS, WEAK_DEFENCE
 from footy.headline import write_headline
 from footy.postmortem import (A_LITTLE, A_LOT, RECENT, beaten_by, day, last_matches, league_averages, possessive, problems)
 from footy.preview import match_id
@@ -266,7 +266,7 @@ def make_duels(home, away):
 
 # ---------------------------------------------------------------- Putting it together
 
-def describe_team(team, side, opponent, tactics):
+def describe_team(team, side, opponent, plan, tactics):
     rows = team["rows"]
     return {
         "name": team["name"], "side": side, "competition": team["competition"],
@@ -276,7 +276,7 @@ def describe_team(team, side, opponent, tactics):
         "problems": team["problems"],
         "beaten_by": beaten_by(rows, team["spreads"], opponent["name"], opponent["ratings"]),
         "plan": [{key: value for key, value in point.items() if key not in ("score", "slot", "plain")}
-                 for point in make_plan(team, opponent)],
+                 for point in plan],
         "tactics": tactics,
     }
 
@@ -296,8 +296,11 @@ def make_gameplan(code, fixture, home, away, used, lineups=None):
     for team, side in ((home, sides["home"]), (away, sides["away"])):
         team["side"] = side
         team["outlook"] = {"attack": side.attack, "defence": side.defence, "careful": side.approach in WAITING}
+    plans = make_plan(home, away), make_plan(away, home)
+    for side, plan in zip(sides.values(), plans):
+        side.leads = [point["measures"][0] for point in plan if point["basis"] in (OURS, BEST)]
     cards = make_tactics(sides, fixture)
-    teams = [describe_team(home, "home", away, cards["home"]), describe_team(away, "away", home, cards["away"])]
+    teams = [describe_team(home, "home", away, plans[0], cards["home"]), describe_team(away, "away", home, plans[1], cards["away"])]
     if min(len(team["plan"]) for team in teams) < MIN_POINTS:
         return None, "too few statistics in the results files"
     notes = []

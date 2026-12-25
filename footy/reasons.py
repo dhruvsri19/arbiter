@@ -67,6 +67,16 @@ def both(us, our_key, them, their_key):
     if overruled(us, our_key) and overruled(them, their_key):  # both would quote the same forecast, so our own record comes first
         return [finish(f"{fact(us, our_key, forecast=False)}, but {fact(them, their_key)}", us, them),
                 finish(f"{fact(them, their_key)}, although {fact(us, our_key, forecast=False)}", us, them)]
+    if our_key == their_key:  # both teams on the same number, so it is named once
+        what = SAYING[our_key][1]
+        return [finish(way, us, them) for way in (
+            f"{fact(us, our_key)}, and {fact(them, their_key, False)}", f"{fact(them, their_key)}, and {fact(us, our_key, False)}",
+            f"{us.name} average {amount(us, our_key)} {what} ({rank(us, our_key)}), {them.name} {amount(them, their_key)} ({rank(them, their_key)})")]
+    if our_key in us.leads and not us.agrees(our_key) and not overruled(them, their_key):  # the plan builds on it, the forecast doubts it
+        doubt = (f"the forecast gives them only {us.expected:.1f} goals" if our_key.endswith("_for") else
+                 f"the forecast has them conceding {us.expected_against:.1f} goals")
+        return [finish(f"{fact(us, our_key, forecast=False)}, but {doubt}, and {fact(them, their_key)}", us, them),
+                finish(f"{fact(them, their_key)}, and {fact(us, our_key, forecast=False)}, but {doubt}", us, them)]
     joined = link(shape(us, our_key), shape(them, their_key))
     same = SAYING[our_key][1] == SAYING[their_key][1]
     plain = not overruled(us, our_key) and not overruled(them, their_key)

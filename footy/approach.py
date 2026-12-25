@@ -293,6 +293,8 @@ def tactics_card(us, them, probs, mixed):
     for phase, rule in PHASES:
         if phase == "First half" and found[-1]["phase"] == "Corners":
             continue
+        if phase == "Corners" and us.lead("first_half_for", "corners_for", "corners_against") == "first_half_for":
+            continue  # only one of the two fits on the card, and the plan builds on the first half
         answer = rule(us, them, careful)
         if not answer:
             continue

@@ -7,7 +7,7 @@ from collections import Counter
 import pytest
 
 from footy import approach, gameplan, ratings
-from consistency import against_the_forecast, balance, contradictions, misfits, named_wrongly, repetition
+from consistency import against_the_forecast, bad_grammar, balance, contradictions, misfits, named_wrongly, repetition
 from test_gameplan import TEAMS, fixture, predictions, season
 
 ALWAYS = ["Without the ball", "With the ball", "After half-time", "If ahead", "If behind"]
@@ -179,6 +179,8 @@ def test_the_checks_do_find_contradictions(plans):
     eleven = made_up_eleven("4-4-2", random.Random(1))
     eleven["players"] = [{**player, "doubt": player["line"] == 5, "starts": 5} for player in eleven["players"]]
     first["tactics"]["instructions"][0]["do"] = "Two banks of four, with striker Player21 up front."
+    assert bad_grammar("Then central midfielder Player31 (a doubt) wait outside.", ["Player31"])
+    assert not bad_grammar("Then have central midfielder Player31 wait outside.", ["Player31"])
     assert "is no striker" in str(named_wrongly(first, eleven))
     first["tactics"]["instructions"][-2] |= {"phase": "If ahead", "do": "Put fresh legs on.", "board": {"line": 28}}
     assert "the board stands at 28" in str(balance(plan))

@@ -166,7 +166,7 @@ chooses neither the approach nor an instruction.
 n = 160), and 56-57% is normal. "Stay in it, then go late" therefore needs a rating: a strong attack after
 half-time, or an opponent that is weak then.
 
-"The aim is a match nearer 13.9 than 18.1" compares the two teams' usual numbers. It appears only if ours is better by 20% or more.
+"The aim is a match nearer 13.9 than 18.1" compares the two teams' usual numbers. It appears only if ours is better by 20% or more, and never for goals, which come in whole numbers.
 
 **Results against clearly stronger sides.** The rule, fixed before any plan used it:
 
@@ -212,6 +212,11 @@ Each instruction has two halves, and they are different kinds of statement:
 team's own to the opponent's number that meets it, such as shots allowed and shots taken. If a team's best number is about shots,
 it takes the place of xG at that end, provided it agrees with the one classification below.
 
+**The plan comes first.** The strength or best measure that a plan builds on returns in the instruction for its phase: in `because`, in
+what to do, and on the board. An outsider that scores early attacks early and then drops back; one that wins corners prepares its own,
+even if it also has to defend some. If the forecast doubts the strength, `because` says so. Counts such as wasted chances
+step aside for it. A card has room for corners or the first half, so the point that stands first in the plan decides.
+
 `kind` is "measured" if every part of the reason is a rating that passed the repeatability test, and
 "judgement" if a part of it is a count from recent matches, such as leads lost, or the forecast.
 
@@ -225,7 +230,7 @@ opponent. A weak attack expected to score 1.3 or more counts as average, as does
 one expected to score 1.1 or fewer. At 2.2 or more it counts as strong, and at 0.9 or
 fewer as weak.
 
-**One story per match.** Each team has one classification (`Side` in `approach.py`), and
+**One story per match.** Each team has one classification (`Side` in `side.py`), and
 the plan, tactics, teaser and headline all use it. Shots that disagree with it are
 not used in the plan. Statements about how many goals to expect share the same limits. So
 one team can't be told that a comeback is likely while the other hears that the opponent will

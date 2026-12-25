@@ -54,7 +54,7 @@ RULES = {
         ("strong", "strong"): (OURS, "Something has to give", [
             "{us} are {our_rank} for {made}, but {them} are {their_rank} for {allowed}. Expect fewer openings than usual, "
             "so each one matters more.",
-            "This attack usually gets its way, and so does {possessive_them} defence: {us} are {our_rank} for {made}, "
+            "A good attack meets a good defence: {us} are {our_rank} for {made}, "
             "{them} {their_rank} for {allowed}."]),
         ("strong", "middling"): (OURS, "Trust the attack", [
             "{us} are {our_rank} for {made}. {them} are only average for {allowed}, so there is little reason to change what works.",

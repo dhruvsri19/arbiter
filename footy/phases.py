@@ -24,10 +24,14 @@ def end_keys(us, them, end):
     A number that tells another story than the one classification of a team is not used.
     """
     keys = (us.attack_key, them.defence_key) if end == "attack" else (us.defence_key, them.attack_key)
+    side = "for" if end == "attack" else "against"
+    lead = us.lead(*(f"{kind}_{side}" for kind in ("xg", "shots", "target", "goals")))
+    if lead and COUNTERPART[lead] in them.ratings:
+        return lead, COUNTERPART[lead]  # what the plan builds on
     if not us.asset or us.asset.key == keys[0]:
         return keys
     ours, theirs = us.asset.key, COUNTERPART.get(us.asset.key)
-    belongs = ours.split("_")[0] in ("shots", "target") and ours.endswith("_for") == (end == "attack")
+    belongs = ours in (f"shots_{side}", f"target_{side}")
     if belongs and theirs in them.ratings and us.agrees(ours) and them.agrees(theirs):
         return ours, theirs
     return keys
@@ -45,8 +49,12 @@ def without_the_ball(us, them, careful):
     wide, backs, sitters = men.wide, men.called("centre-backs"), men.called("midfielders")
     striker = them.men.of("strikers") or f"{them.whose} front line"
     behind = them.men.of("behind the striker")
-    why, support = rests_on(us, them, end_keys(us, them, "defence"))
-    if {"shots_for", "xg_for", "shots_against"} <= set(us.ratings) & set(them.ratings) and them.is_("shots_for", "strong") \
+    keys = end_keys(us, them, "defence")
+    why, support = rests_on(us, them, keys)
+    building = keys[0] in us.leads and us.agrees(keys[0]) and us.defence == "middling"
+    if building and them.attack != "weak" and keys[0] in ("shots_against", "target_against"):
+        return (block_shots(us, them), why, support, Board(24, 28, 45, 1) if them.attack == "strong" else Board(32, 32, 52, 2))
+    if not (keys[0] in us.leads) and {"shots_for", "xg_for", "shots_against"} <= set(us.ratings) & set(them.ratings) and them.is_("shots_for", "strong") \
             and them.rank("shots_for") - them.rank("xg_for") >= 0.25 and not them.attack == "strong":
         support = [(us, "shots_against"), (them, "shots_for")]
         return ([f"Let {name} shoot from distance. Hold the edge of the box, with {backs} staying on their feet.",
@@ -61,7 +69,7 @@ def without_the_ball(us, them, careful):
     if them.attack == "strong" and us.defence == "weak" and not careful:
         return (["Attack, but be ready to run back: once the ball is lost, everyone except the front line gets behind it at once.",
                  f"Never leave the back line alone. Keep {sitters} in front of it in every attack, close to {striker}.",
-                 f"Leave {backs} at home for every attack, so that {striker} never gets a free run.",
+                 f"Leave {backs} at home for every attack, so that {name} find nobody missing when they break.",
                  f"Lose it, then slow it: the nearest man delays {name} while {wide} get back."],
                 why, support, Board(28, 34, 52, 3))
     if them.attack == "strong" and us.defence == "weak":
@@ -76,7 +84,7 @@ def without_the_ball(us, them, careful):
         return ([f"Keep the usual line. {us.name} defend well enough not to retreat, so stay together and make {name} find a way through.",
                  f"Trust the back line and help it early: have {sitters} drop in whenever {name} get near the box.",
                  f"Leave {striker} to {backs} and keep the rest in their places, so that one pass never opens the whole side.",
-                 f"No need to follow {striker} around: pass him on from one defender to the next, and keep the line where it is."],
+                 f"No need to follow {striker} around. Pass runners on from one defender to the next, and keep the line where it is."],
                 why, support, Board(33, 33, 55, 3))
     if them.attack == "strong" and state == "favourite":
         return ([f"Guard against the quick attack: keep {sitters} behind the ball every time {us.name} go forward.",
@@ -92,13 +100,9 @@ def without_the_ball(us, them, careful):
                 f"Hold {striker} up, don't dive in: one defender delays, the next one covers behind him."]
         if behind:
             ways.append(f"Put {sitters} on {behind}, and let {backs} worry only about {striker}.")
-        if us.asset and us.asset.key in ("shots_against", "target_against"):
-            ways = [f"Make every shot a hard one: {backs} stay on {striker}, and {wide} don't leave them until the ball is safe.",
-                    f"Keep a body between the ball and the goal at all times: {sitters} at the edge of the box, {backs} in the middle of it.",
-                    f"Block first, tackle second. Keep {wide} level with {men.of('centre-backs') or 'the centre-backs'} and give {striker} no clear sight of goal."]
         return ways, why, support, Board(24, 28, 45, 1)
     if them.attack == "weak" and us.defence == "weak":
-        return ([f"Don't drop off out of habit. Meet {name} around halfway and make them prove they can play through.",
+        return ([f"There is no need to drop off. Meet {name} around halfway and make them prove they can play through.",
                  f"Keep it simple at the back: {backs} clear first and build later. This attack needs help to score, so don't provide any.",
                  f"Stand up to {striker} early, well away from goal, and keep {sitters} close behind the ball.",
                  f"Defend forwards, not backwards: {backs} step up to {striker} instead of backing off into the box."],
@@ -141,7 +145,35 @@ def without_the_ball(us, them, careful):
             why, support, Board(37, 34, 58, 3))
 
 
+def block_shots(us, them):
+    """For a side whose plan is to keep shots down."""
+    men, striker = us.men, them.men.of("strikers") or f"{them.whose} front line"
+    wide, backs, sitters = men.wide, men.called("centre-backs"), men.called("midfielders")
+    return [f"Make every shot a hard one: {backs} stay on {striker}, and {wide} don't leave them until the ball is safe.",
+            f"Keep a body between the ball and the goal at all times: {sitters} at the edge of the box, {backs} in the middle of it.",
+            f"Block first, tackle second. Keep {wide} level with {men.of('centre-backs') or 'the centre-backs'} and give {striker} no clear sight of goal.",
+            f"Count shots, not possession. {them.name} may have the ball, as long as {sitters} and {backs} are in the way of the finish."]
+
+
 # ---------------------------------------------------------------- With the ball
+
+def keep_shooting(us, them, key):
+    """For a side whose plan is to use its own shots or chances, average as they are."""
+    men, name = us.men, them.name
+    striker, supply = men.of("strikers") or "the front line", men.of("wide men") or men.of(men.wide_job) or men.wide
+    if key == "shots_for":
+        return [f"End every attack with a shot. Bring {supply} close enough to {striker} to finish before {name} are back in numbers.",
+                f"Don't pass up the shot. When the box opens, {us.name} take it, and {supply} follow in for the rebound.",
+                f"Get the ball to {striker} quickly and shoot early: more shots are the plan, not more passes."]
+    if key == "target_for":
+        return [f"Make {them.whose} goalkeeper work. Get the ball to {striker} inside the box, and keep the shots low.",
+                f"Shoot from where the goal is easy to hit: {supply} carry it into the box, {striker} in the middle.",
+                f"Aim for the goalkeeper's corners, not the roof of the net, and send {supply} in after every shot at {name}."]
+    return [f"Make the good attacks count: get {supply} up with {striker}, and wait for a chance close to goal.",
+            f"Work the ball to {striker} near {them.whose} goal, with {supply} on either side of the pass.",
+            f"Look for {striker} first and the long shot last. {us.name} need chances close to goal here."]
+
+
 
 def with_the_ball(us, them, careful):
     men, recent, state, name = us.men, us.recent, situation(us, them), them.name
@@ -153,14 +185,17 @@ def with_the_ball(us, them, careful):
     keys = end_keys(us, them, "attack")
     why, support = rests_on(us, them, keys)
     counted = COUNTERPART[us.attack_key]
-    if recent.harmless >= 3 and not careful:
+    building = keys[0] in us.leads  # then the plan's own number decides, not a count of recent matches
+    if building and us.agrees(keys[0]) and us.attack == "middling":
+        return keep_shooting(us, them, keys[0]), why, support, Board(34, 46, 60, 4) if careful else Board(44, 42, 66, 5)
+    if recent.harmless >= 3 and not careful and not building:
         return ([f"Turn down the early shot. One more pass, into {striker}, is worth more than three efforts from outside the box.",
                  f"Wait for the better shot: work it to {striker} inside the box instead of shooting on sight.",
                  f"Shoot less, and from closer. Have {sitters} look for a pass into the box before anything else."],
                 with_count(us, them, f"in {recent.harmless} of the {us.span} {us.name} shot as often as an average side or more but had below-average chances",
                            them, counted),
                 [f"{recent.harmless} of {recent.played} matches with enough shots and too little xG", (them, counted)], Board(42, 42, 58, 5))
-    if recent.wasted >= 3 and us.attack != "weak" and not careful:
+    if recent.wasted >= 3 and us.attack != "weak" and not careful and not building:
         return ([f"Don't change the way in. Put an extra body beside {striker} for the rebound and keep making the same chances.",
                  f"Keep getting to the same places against {name}, and choose placement over power when the chance comes.",
                  "Trust the chances to come, and practise the finish: low, across the goalkeeper, one touch fewer.",
@@ -235,7 +270,7 @@ def with_the_ball(us, them, careful):
                  f"Take the shot when a clear one comes to {striker}: against {name} there may not be many.",
                  f"Get {help_men} closer to {striker}, because it will take more than one man to get through {name}."],
                 why, support, Board(38, 48, 70, 4))
-    if us.attack == "weak" and recent.blanks >= OFTEN:
+    if us.attack == "weak" and recent.blanks >= OFTEN and not building:
         return ([f"Put on {us.extra_forward}, or push a midfielder right up into the front line. The usual way has not been bringing goals.",
                  f"Change something in attack: {us.extra_forward}, or a midfielder told to stay in the box."],
                 with_count(us, them, f"{us.name} failed to score in {recent.blanks} of the {us.span}", them, counted),
@@ -266,13 +301,16 @@ def with_the_ball(us, them, careful):
 
 def corners(us, them, careful):
     """None when corners look ordinary for both."""
-    attacking, defending = corner_chance(us, them), corner_chance(them, us)
+    lead = us.lead("corners_for", "corners_against") if {"corners_for", "corners_against"} <= set(them.ratings) else None
+    attacking = corner_chance(us, them) and lead != "corners_against" or lead == "corners_for"
+    defending = corner_chance(them, us) or lead == "corners_against"
     men, name = us.men, them.name
     backs, target = men.called("centre-backs"), them.men.of("centre-backs") or "their tallest players"
     if attacking and defending:
         return ([f"Expect corners at both ends. Send {backs} up for {us.whose}, and have them back at once for {them.whose}.",
                  f"Prepare both kinds: a rehearsed routine to attack with, and a marker each for {target} when {name} have one.",
-                 f"Work on both boxes this week: one set routine of your own, and who stands where when {name} take theirs."],
+                 f"Work on both boxes this week: one set routine of your own, and who stands where when {name} take theirs.",
+                f"Win them and defend them: {backs} go up for every corner, and two men stay back for the break from {name}."],
                 *rests_on(us, them, ("corners_for", "corners_for")), Board(46, 46, 42, 6))
     if attacking:
         why, support = rests_on(us, them, ("corners_for", "corners_against"))
@@ -283,6 +321,9 @@ def corners(us, them, careful):
         if us.is_("corners_for", "strong"):
             ways += [f"Vary the delivery. With this many corners, {name} will soon know the one that never changes.",
                      f"Leave a player on the edge of {them.whose} box for the clearance, so that one corner becomes two."]
+        if them.is_("corners_against", "strong"):
+            ways = [f"Corners against {name} are hard to come by, so prepare for the few: {backs} up, one rehearsed routine, no short ones.",
+                    f"Keep playing for corners, and send {backs} up for each one. {name} give few away, so none may be wasted."]
         return ways, why, support, Board(50, 44, 40, 8) if them.is_("corners_against", "weak") else Board(48, 44, 42, 7)
     if defending:
         why, support = rests_on(us, them, ("corners_against", "corners_for"))
@@ -291,9 +332,14 @@ def corners(us, them, careful):
                      f"Spend time on defending {them.whose} corners: decide who takes {target}, and put a player on each post.",
                      f"Everyone back for {them.whose} corners: {backs} in the middle of the goal area, the rest man for man.",
                      f"Bring all eleven back when {name} have a corner. {upper(backs)} attack the ball, and nobody jogs out until it is clear.",
-                     f"Practise the second ball as well: when {name} have a corner, {men.called('midfielders')} wait at the edge of the box for the clearance.",
+                     f"Practise the second ball as well: when {name} have a corner, keep {men.called('midfielders')} at the edge of the box for the clearance.",
                      f"Keep {men.wide} from giving corners away cheaply: show {name} back inside instead of blocking behind for one."],
                     why, support, Board(8, 20, 35, 0))
+        if lead == "corners_against":
+            return ([f"Keep the corners down: {men.wide} show {name} inside, and {backs} head clear up the pitch, not behind.",
+                     f"Give {name} throw-ins, not corners. If one does come, {backs} go to {target} and one man stays up.",
+                     f"Turn {name} away from the goal line early, so that {target} have little reason to come forward."],
+                    why, support, Board(20, 40, 45, 1))
         return ([f"Pick the markers for {target} before kick-off and leave one player up to keep {name} honest.",
                  f"Don't let one {name} corner become three: attack the first ball and push out together.",
                  f"Give {backs} the middle of the box at {them.whose} corners, and leave {men.of('strikers') if men.front == 1 and men.players else 'one forward'} up for the clearance.",
@@ -316,6 +362,18 @@ def first_half(us, them, careful):
     wide, striker = us.men.wide, us.men.of("strikers") or "the front line"
     trailed = f"Behind at half-time: {us.name} in {ours.behind} of {ours.halves} matches, {name} in {theirs.behind} of {theirs.halves}"
     why = half_time_counts(us, "were behind at half-time", ours.behind, them, "led at the break", theirs.led)
+    if us.lead("first_half_for") and "first_half_for" in them.ratings:
+        why, support = rests_on(us, them, ("first_half_for", "first_half_for"))
+        if careful:
+            return ([f"Attack in the first quarter of an hour, while {name} are still settling, then drop back into shape.",
+                     f"Put the strongest front line out from the start and look for {striker} early. The careful part comes after that.",
+                     f"Use the opening spell: one of {us.men.of(us.men.wide_job) or wide} goes forward each time, and the first ball is for {striker}.",
+                     f"Take the early chances to attack {name}, with {us.men.called('midfielders')} behind the ball in case it breaks down."],
+                    why, support, Board(36, 42, 60, 4))
+        return ([f"Go for the early goal. Put the strongest front line out from the start against {name} instead of saving anyone.",
+                 f"Set the pace straight from kick-off, with {us.men.one_wide(0)} up to support {striker}.",
+                 f"Make the opening half-hour count: ball to {striker}, men forward, and one extra player back while {name} are fresh."],
+                why, support, Board(46, 42, 66, 5))
     if ours.behind >= OFTEN and not careful:
         return (["Go forward from the start, but keep an extra player back at every attack until the first half-hour is done.",
                  f"Concentrate at the back in the opening spell. The plan is to attack, and an early goal for {name} would spoil it.",
@@ -355,7 +413,12 @@ def after_half_time(us, them, careful):
     state, striker = situation(us, them), men.of("strikers") or "the front line"
     sitters, wide = men.called("midfielders"), men.wide
     push, hold = rests_on(us, them, ("second_half_for", "second_half_against")), rests_on(us, them, ("second_half_against", "second_half_for"))
-    if finishers and leaky:
+    lead = us.lead("second_half_for", "second_half_against")
+    if lead == "second_half_for" and not them.is_("second_half_against", "weak"):
+        return after_break_attack(us, them, careful, finishers), *push, Board(36, 42, 60, 4) if careful else Board(42, 42, 62, 5)
+    if lead == "second_half_against" and not leaky:
+        return after_break_defence(us, them), *hold, Board(32, 36, 56, 3) if finishers else Board(38, 38, 58, 4)
+    if finishers and leaky and lead != "second_half_for":
         return (["Have two changes ready before the hour, in midfield and out wide, and make them while it is still level.",
                  f"Plan for the last half-hour: fresh legs in place of {sitters} by minute 60, and a deeper line against {name} for the last twenty.",
                  f"Slow the game down after the break. Every stoppage and every calm spell on the ball takes time from {name}.",
@@ -394,7 +457,7 @@ def after_half_time(us, them, careful):
         return ([f"Have two changes ready before the hour. If {name} are on top after the break, act at once.",
                  "Come out for the second half in a tight shape and get through the first fifteen minutes before opening up.",
                  f"Keep a fresh forward for the last half-hour: if {name} push up, there will be room behind them.",
-                 f"Change {sitters} before they tire, not after {name} have scored.",
+                 f"Bring on fresh legs for {sitters} around the hour, not after {name} have scored.",
                  f"Take the first ten minutes after the restart as seriously as kick-off, with {wide} back and {striker} up alone." if men.front == 1 else
                  f"Take the first ten minutes after the restart as seriously as kick-off, with {wide} back.",
                  f"Get to the hour as you are, then replace {striker} with fresh legs to chase what {name} leave behind."],
@@ -405,21 +468,12 @@ def after_half_time(us, them, careful):
                  f"Use the first two changes on defensive legs unless the score against {name} demands otherwise.",
                  f"Hold {wide} back from the hour on, and let {striker} do the running up front."], *hold, Board(30, 33, 52, 3))
     if us.is_("second_half_for", "strong") or us.best == "second_half_for" and us.asset.level == "middling":
-        return ([f"Level at the break is fine. Keep the same plan and add a forward to {striker} for the last twenty-five minutes.",
-                 f"Hold back one attacking change for the last half-hour, when it is most likely to pay against {name}.",
-                 f"Come out after the break looking for a goal, and make {name} deal with two fresh forwards by minute 65.",
-                 f"Make the second half the busy one: {wide} higher, {striker} closer to goal, {name} kept in their half."],
-                *push, Board(42, 42, 62, 5))
+        return after_break_attack(us, them, careful, finishers), *push, Board(42, 42, 62, 5)
     if us.is_("second_half_against", "strong") or us.best == "second_half_against" and us.asset.level == "middling":
-        return ([f"Keep the back line and {sitters} together until the end, and make any changes further forward.",
-                 f"Spend the changes on attack, because the defence has earned the right to stay as it is against {name}." if
-                 us.is_("second_half_against", "strong") else f"Leave the defence alone at half-time and freshen up the men around {striker}.",
-                 f"Trust the back line after the break and use a fresh forward to ask {name} something new.",
-                 f"Stay patient. With {men.called('centre-backs')} still in place, {us.name} can wait for {name} to tire."],
-                *hold, Board(38, 38, 58, 4))
+        return after_break_defence(us, them), *hold, Board(38, 38, 58, 4)
     if us.is_("second_half_for", "weak"):
         return ([f"Don't leave it late. If it is level with {name} after an hour, make the attacking change then, not in the last ten minutes.",
-                 f"Try something new at half-time if it isn't working. Waiting has not brought {us.name} many goals.",
+                 f"Try something new at half-time if it isn't working, such as a second man beside {striker}.",
                  f"Give {striker} a new partner by the hour, before {name} have settled for what they have."], *push, Board(44, 44, 64, 5))
     if them.is_("second_half_for", "weak"):
         return ([f"Be brave with the changes. {name} are less likely than most to punish it in the second half.",
@@ -434,6 +488,36 @@ def after_half_time(us, them, careful):
              f"Get to the hour in touch with {name}, then use two changes together to lift the pace.",
              f"Replace {striker} around minute 65, so that {name} have to start again with a new problem."])
     return ways, *push, Board(38, 38, 58, 4)
+
+
+def after_break_attack(us, them, careful, finishers):
+    """For a side that builds on its goals after half-time."""
+    men, name = us.men, them.name
+    striker, wide = men.of("strikers") or "the front line", men.wide
+    ways = [f"Level at the break is fine. Add a forward to {striker} for the last twenty-five minutes and go for {name} then.",
+            f"Hold back one attacking change for the last half-hour, and use it to push {name} back.",
+            f"Come out after the break looking for a goal, and make {name} deal with two fresh forwards by minute 65.",
+            f"Raise the risk after the break: one of {men.of(men.wide_job) or wide} higher, and fresh legs near {striker} on the hour."]
+    if not careful:
+        ways.append(f"Make the second half the busy one: {wide} higher, {striker} closer to goal, {name} kept in their half.")
+    if finishers:  # they score then too, so somebody has to stay
+        ways = [f"Go for it after the break, but keep {men.called('midfielders')} behind the ball: {name} score then as well.",
+                f"Bring on a forward beside {striker} on the hour, and leave two men in midfield for what {name} send back.",
+                f"Attack in the second half with one of {men.of(men.wide_job) or wide} at a time, because {name} are strong then too."]
+    return ways
+
+
+def after_break_defence(us, them):
+    """For a side that builds on what it concedes after half-time."""
+    men, name = us.men, them.name
+    striker, sitters = men.of("strikers") or "the front line", men.called("midfielders")
+    ways = [f"Keep the back line and {sitters} together until the end, and make any changes further forward.",
+            f"Leave the defence alone at half-time and freshen up the men around {striker}.",
+            f"Trust the back line after the break and use a fresh forward to ask {name} something new.",
+            f"Stay patient. With {men.called('centre-backs')} still in place, {us.name} can let {name} take the risks."]
+    if us.is_("second_half_against", "strong"):
+        ways.append(f"Spend the changes on attack, because the defence can stay as it is against {name}.")
+    return ways
 
 
 def supply_of(men):

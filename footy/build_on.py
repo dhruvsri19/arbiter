@@ -62,7 +62,8 @@ def meets(us, them):
 
 def aim(us, key, them, their_key):
     """What a good day would look like: the match ending nearer our usual number than theirs."""
-    if not their_key or overruled(us, key) or overruled(them, their_key):
+    # Goals come in whole numbers, so "nearer 0.8 than 0.6" would mean nothing for one match.
+    if not their_key or "goals" in SAYING[key][1] or overruled(us, key) or overruled(them, their_key):
         return ""
     ours, theirs = us.ratings[key]["exact"], them.ratings[their_key]["exact"]
     if (ours - theirs) * (1 if key.endswith("_for") else -1) < AIM_GAP * ours:
@@ -116,7 +117,8 @@ def best_point(us, them):
     if situation(us, them) == "underdog" and faced > 1 and not us.upsets.taken:
         lost = {2: "both matches"}.get(faced, f"all {faced} matches")
         text += f" {us.name} lost {lost} against sides rated clearly above them{'' if faced >= WEAK_SAMPLE else f' (only {faced}, so weak evidence)'}."
-    return point(us, them, us.choose([f"Their best measure: {doing}", f"What they do best: {doing}", f"Their highest rank: {doing}"], them, "own title"),
+    return point(us, them, us.choose([f"Their best measure: {doing}", f"Their highest rank: {doing}",
+                                      *([f"What they do best: {doing}"] if grade == "middling" else [])], them, "own title"),
                  text, evidence, BEST, [key] + ([their_key] if their_key else []), us.team["rated"])
 
 

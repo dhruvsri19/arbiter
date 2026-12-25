@@ -122,6 +122,12 @@ def test_the_time_of_goals_steers_nothing():
     assert plans[0] == plans[1] and plans[0][0] != "Stay in it, then go late"
 
 
+def test_no_text_compares_part_goals():
+    for key in ("second_half_for", "first_half_for"):
+        both, _ = sides({key: 3})
+        assert " nearer " not in own_points(both["home"], both["away"], [])[0]["text"]
+
+
 def test_every_plan_names_both_teams():
     for table in RULES.values():
         for _, _, wordings in table.values():

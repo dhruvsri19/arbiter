@@ -104,8 +104,50 @@ def words_and_board(team):
             if entry["phase"] == "If ahead" and entry["board"]["line"] < 32 and re.search(PUSH_ON, entry["do"])]
 
 
+PHASE_OF = {"first_half_for": "First half", "second_half_for": "After half-time", "second_half_against": "After half-time",
+            "corners_for": "Corners", "corners_against": "Corners"}
+WAITS = {  # words that leave the strength unused in its own phase
+    "first_half_for": r"safely|Nothing clever|more careful of|Weather the start|Take the speed out|dull",
+    "second_half_for": r"back from then on|deeper line|Slow the game down|Take fewer risks|defensive legs|tight shape|back from the hour",
+    "corners_for": r"^(Clear it|Spend time on defending|Everyone back|Bring all eleven|Practise the second ball|Pick the markers|Don't let one|Settle it)",
+}
+
+
+def unused_strengths(team):
+    """What the plan builds on has to come back in the instruction for that phase, in the reason and in what to do."""
+    found, cards = [], {entry["phase"]: entry for entry in team["tactics"]["instructions"]}
+    taken = {}
+    for point in team["plan"]:
+        if point["basis"] not in ("our strength", "our best measure"):
+            continue
+        key = point["measures"][0]
+        phase = PHASE_OF.get(key, "With the ball" if key.endswith("_for") else "Without the ball")
+        if taken.setdefault(phase, key) != key or {"Corners", "First half"} <= {phase, *taken}:
+            continue  # a phase has room for one number, and the card for one of these two phases
+        entry = cards.get(phase)
+        if not entry or key not in entry["measures"]:
+            found.append(f"{team['name']}: the plan builds on {key}, but {phase!r} doesn't use it")
+        elif key in WAITS and re.search(WAITS[key], entry["do"]):
+            found.append(f"{team['name']}: the plan builds on {key}, but {phase!r} says {entry['do']!r}")
+        elif key == "corners_for" and entry["board"]["forward"] < 5:
+            found.append(f"{team['name']}: the plan builds on corners, but the board keeps everyone back")
+    return found
+
+
+PLURAL = "wait|stay|deal|step|close(?! to| enough| behind)|attack|head|go|drop|block|take|are|hold|follow|carry|start|get|need|have"
+JOB = "central midfielder|centre-back|striker|full-back|wing-back"
+
+
+def bad_grammar(text, names):
+    """One man with a plural verb, or two with a singular one."""
+    name = rf"(?:{'|'.join(map(re.escape, sorted(names, key=len, reverse=True)))})(?: \([^)]*\))?"
+    one = re.compile(rf"(?<!have )(?<!let )(?<!Have )(?<!Let )(?<!make )\b(?:{JOB}) {name} (?:{PLURAL})\b", re.I)
+    several = re.compile(rf"(?<!one of )(?<!One of )\b{name} and {name} (?:never |always )?(?:waits|gets|needs|stays|is|goes|has|takes|holds)\b")
+    return [match.group() for pattern in (one, several) if (match := pattern.search(text))]
+
+
 # Said about the time of goals, which doesn't repeat, or about what a team wants, which no file shows.
-NOT_KNOWN = r"like to test|do their scoring|Watch the clock|goals in the last \d+ .{1,40} came after half-time"
+NOT_KNOWN = r"by waiting|Waiting (for it to turn|has not)|gets its way|out of habit|usual caution has|like to test|do their scoring|Watch the clock|goals in the last \d+ .{1,40} came after half-time"
 
 
 # ---------------------------------------------------------------- Both teams, and something to build on
@@ -122,7 +164,7 @@ def balance(plan):
         for entry in team["tactics"]["instructions"]:
             if entry["phase"] in MAIN and not (team["name"] in entry["because"] and other["name"] in entry["because"]):
                 found.append(f"{team['name']}, {entry['phase']}: only one team in {entry['because']!r}")
-        found += words_and_board(team)
+        found += words_and_board(team) + unused_strengths(team)
         if claim := re.search(NOT_KNOWN, texts(team)):
             found.append(f"{team['name']}: {claim.group()!r} is nothing the data supports")
         own = [point for point in team["plan"] if point["basis"] in OWN]
@@ -166,6 +208,7 @@ def named_wrongly(team, eleven):
     found, players = [], eleven["players"]
     short, last = short_names(players), max(player["line"] for player in players)
     for entry in team["tactics"]["instructions"]:
+        found += [f"grammar: {bad!r}" for bad in bad_grammar(entry["do"], short.values())]
         for player in players:
             name, slots = short[player["name"]], [other["slot"] for other in players if other["line"] == player["line"]]
             for match in re.finditer(rf"(?<!\w){re.escape(name)}(?!\w)( \(a doubt| \(if he starts)?", entry["do"]):

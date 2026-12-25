@@ -73,6 +73,7 @@ class Side:
         # Rounded as shown, so that a sentence never disagrees with the number in it.
         self.expected, self.expected_against = round(expected_goals, 1), round(expected_against, 1)
         self.approach = self.asset = None  # set once both teams are known
+        self.leads = []  # the ratings its plan builds on, most important first: the instructions have to use them
         self.men = Eleven(lineup)
         self.back, self.front = self.men.back, self.men.front
         self.used, self.said, self.forms = Counter(), set(), Counter()  # wordings used on the page so far, and in this match by either team
@@ -177,6 +178,10 @@ class Side:
         if self._upsets is None:
             self._upsets = against_stronger(self.team)
         return self._upsets
+
+    def lead(self, *keys):
+        """The first of these ratings that the plan builds on, or None."""
+        return next((key for key in self.leads if key in keys), None)
 
     @property
     def best(self):
