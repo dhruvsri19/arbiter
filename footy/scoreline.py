@@ -72,7 +72,7 @@ def if_ahead(us, them, careful):
                  f"Keep {sitters} in front of the defence and wait for {name} to overreach, because the second goal can come from that.",
                  f"Win the ball and keep it for a while: every quiet minute makes {name} more hurried.",
                  f"Stay awake at the restart. Have {sitters} close the middle for the next ten minutes, when {name} may push hardest.",
-                 f"Put fresh legs beside {striker} and go for a second goal, so that one from {name} doesn't undo the work."],
+                 f"Hold the block where it is, and use {striker} as the way out whenever {name} send too many forward."],
                 *deficits(them, "their"), Board(28, 42, 55, 2))
     if ours.led >= 3 and not ours.slipped:
         return ([f"Trust the usual routine: keep the shape, slow the game, and add to the lead only when {name} leave a gap.",
@@ -94,7 +94,7 @@ def if_ahead(us, them, careful):
                  f"Keep {sitters} home, use the ball to rest, and let {name} be the side that takes the risks."],
                 expected(us, them), detail, Board(30, 40, 56, 2))
     if them.goals == "many":
-        return ([f"Stay switched on against {name}: the block tight and {striker} high, because {name} should still get chances.",
+        return ([f"Stay switched on against {name}: the block tight and {striker if men.front == 1 else 'one player'} high, because {name} should still get chances.",
                  f"Protect the middle first and the lead will look after itself; give {name} the flanks if they want them.",
                  f"Close ranks around {men.called('centre-backs')}, and use every clearance to get up the pitch, because {name} should still get chances."],
                 expected(us, them), detail, Board(28, 34, 48, 1))

@@ -11,7 +11,7 @@ team's best numbers in assets.py and the players' places in people.py.
 from collections import Counter
 
 from footy.assets import find_asset
-from footy.phases import GO_LATE, OPEN_PLAY, PHASES, STARTS_FAST, corners, without_the_ball  # noqa: F401
+from footy.phases import OPEN_PLAY, PHASES, STARTS_FAST, corners, without_the_ball  # noqa: F401
 from footy.ratings import whole_percents
 from footy.scoreline import loses_leads, some  # noqa: F401
 from footy.side import (CLOSE_GAME, FAVOURITE, LEVEL, OFTEN, OPEN_GAME, Side, corner_chance, gap, situation, stronger_late,  # noqa: F401
@@ -26,8 +26,8 @@ def choose_approach(us, them):
     if state == "underdog":
         if us.attack == "strong" or (us.attack != "weak" and them.defence == "weak"):
             return "Take the game to them in bursts"
-        if stronger_late(us, them) or us.scores_late and us.best:
-            return GO_LATE
+        if stronger_late(us, them):
+            return "Stay in it, then go late"
         if us.defence == "strong":
             return "Stand firm and pick your moments"
         if corner_chance(us, them):
@@ -68,12 +68,12 @@ APPROACHES = {
         "Sitting back for ninety minutes would waste {our} attack. Pick spells to go forward in numbers, then get everyone back behind the ball.",
         "{us} are less likely to win but have enough going forward to hurt {them}. Attack in short, committed spells instead of chasing the whole match."],
         "attack", "defence"),
-    GO_LATE: ([
+    "Stay in it, then go late": ([
         "The first aim is to reach half-time level or one behind. The second half is where {us} have their best chance, so save legs and ideas for it.",
         "Nothing has to be won early. Keep the score small and make the last half-hour the time to take risks.",
-        "Stay level with {them} to the break, then go. The risks belong in the second half, where {us} do their scoring.",
+        "Stay level with {them} to the break, then go. The risks belong in the second half.",
         "Two matches in one: an hour of giving {them} nothing, then half an hour of going for it.",
-        "{us} should want a dull first half. Get to the break level, and the match starts to look like one of theirs."],
+        "{us} can live with a dull first half. Reach the break level, and there are forty-five minutes left to win it."],
         "second_half_for", "second_half_against"),
     "Stand firm and pick your moments": ([
         "{our} defence can carry this one, so let the match be about it. A low score suits them.",
@@ -140,7 +140,7 @@ APPROACHES = {
         "Think of it as a match decided by one goal. Keep the shape and wait for a clear opening."],
         "defence", "defence"),
 }
-WAITING = {GO_LATE, "Stand firm and pick your moments", "Keep it close and use the corners", "Protect the box first",
+WAITING = {"Stay in it, then go late", "Stand firm and pick your moments", "Keep it close and use the corners", "Protect the box first",
            "Stay compact and break", "Stay level, then push", "Win the patient game"}
 
 
@@ -168,12 +168,6 @@ def twists(us, them):
                f"of their {them.span}.")
     if ours.unrewarded >= 3:
         yield f"{us.name} were clearly on top without winning in {ours.unrewarded} of the {us.span}, so there is no need to tear anything up."
-    if theirs.after_for >= 2 * max(theirs.before_for, 1):
-        yield (f"Watch the clock: {theirs.after_for} of {them.whose} {theirs.after_for + theirs.before_for} goals in their {them.span} "
-               "came after half-time.")
-    if ours.after_against >= 2 * max(ours.before_against, 1):
-        yield (f"{ours.after_against} of the {ours.after_against + ours.before_against} goals {us.name} let in over the {us.span} "
-               "came after half-time, so keep fresh legs for it.")
     if us.win < them.win:
         return  # what follows is about the match, so one side saying it is enough
     if total <= 2.3:

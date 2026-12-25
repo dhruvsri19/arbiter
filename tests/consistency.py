@@ -94,6 +94,20 @@ def misfits(team, formation):
     return [f"{team['name']} ({formation}): {pattern}" for pattern, bad in wrong.items() if bad and re.search(pattern, text.replace("behind the wing-backs", ""))]
 
 
+PUSH_ON = r"[Gg]o for the second goal|Put fresh legs|Keep attacking and stay up|as if it were still level|where they are, up the pitch"
+
+
+def words_and_board(team):
+    """When ahead, the words may not send men forward while the board keeps them deep."""
+    return [f"{team['name']}, {entry['phase']}: the board stands at {entry['board']['line']}, but {entry['do']!r}"
+            for entry in team["tactics"]["instructions"]
+            if entry["phase"] == "If ahead" and entry["board"]["line"] < 32 and re.search(PUSH_ON, entry["do"])]
+
+
+# Said about the time of goals, which doesn't repeat, or about what a team wants, which no file shows.
+NOT_KNOWN = r"like to test|do their scoring|Watch the clock|goals in the last \d+ .{1,40} came after half-time"
+
+
 # ---------------------------------------------------------------- Both teams, and something to build on
 
 MAIN = {"Without the ball", "With the ball", "Corners", "After half-time"}
@@ -108,6 +122,9 @@ def balance(plan):
         for entry in team["tactics"]["instructions"]:
             if entry["phase"] in MAIN and not (team["name"] in entry["because"] and other["name"] in entry["because"]):
                 found.append(f"{team['name']}, {entry['phase']}: only one team in {entry['because']!r}")
+        found += words_and_board(team)
+        if claim := re.search(NOT_KNOWN, texts(team)):
+            found.append(f"{team['name']}: {claim.group()!r} is nothing the data supports")
         own = [point for point in team["plan"] if point["basis"] in OWN]
         if not own:
             found.append(f"{team['name']}: nothing to build on")
