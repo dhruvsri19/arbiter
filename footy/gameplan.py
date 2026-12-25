@@ -36,6 +36,7 @@ DEFAULT_OUT = PREDICTIONS.with_name("gameplans.json")
 LINEUPS = PREDICTIONS.with_name("lineups.json")
 MAX_POINTS = 3
 MIN_POINTS = 2
+SMALL_POINTS = 2   # where all ranks rest on a few Champions League matches
 MAX_PROBLEMS = 2   # points about our own troubles, for a side that has enough of them already
 CLOSE = 0.15   # duel: the ranks are even if they differ by less than this share of the league
 
@@ -175,6 +176,7 @@ def make_plan(us, them):
     are about its troubles.
     """
     side, other = us["side"], them["side"]
+    most = SMALL_POINTS if us["competition"] == LEAGUE_NAMES[CL] else MAX_POINTS
     best = {}
     for attacking in (True, False):
         for score, name, ours, theirs in candidates(us, them, attacking):
@@ -198,12 +200,12 @@ def make_plan(us, them):
     own = own_points(side, other, points)
     points = [point for point in points if point["slot"] not in {taken["slot"] for taken in own}]
     if situation(side, other) == "favourite" and not side.best:
-        points = points[:MAX_POINTS - len(own)] + own
+        points = points[:most - len(own)] + own
         points = sorted(points, key=lambda point: -point["score"])
     else:
         problems = [point for point in points if point["basis"] == PROBLEM][:MAX_PROBLEMS]
         rest = [point for point in points if (point["basis"] != PROBLEM or point in problems)]
-        points = own + rest[:MAX_POINTS - len(own)]
+        points = own + rest[:most - len(own)]
         if len(own) > 1:  # the results already tell of real matches
             points = own + [{**point, "text": point["plain"]} for point in points[len(own):]]
     return points + fallback_points(us, them, points)

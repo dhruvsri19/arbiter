@@ -15,7 +15,6 @@ LEVEL = 4            # percentage points between the two chances of winning, to 
 # uses these, so that the two sides of a match can't be told opposite things.
 HARDLY_ANY, FEW_GOALS, USUAL, MANY_GOALS, PLENTY = 0.9, 1.1, 1.3, 1.6, 2.2
 CLOSE_GAME, OPEN_GAME = 2.8, 3.2     # forecast goals for both together
-ENOUGH_GOALS = 5     # before the time of a team's goals is worth a sentence
 OFTEN = 4            # times in the last ten, to call something frequent
 
 # rating -> how to state it as a fact, and the short form for the evidence
@@ -180,17 +179,6 @@ class Side:
         return self._upsets
 
     @property
-    def scores_late(self):
-        """Did at least five goals of the last ten matches come after half-time, and two thirds of all of them?"""
-        return self.recent.after_for >= ENOUGH_GOALS and self.recent.after_for >= 2 * self.recent.before_for
-
-    @property
-    def late_share(self):
-        """"7 of Everton's 10", or "all 5 of Getafe's": the goals after half-time out of all in the last ten."""
-        late, early = self.recent.after_for, self.recent.before_for
-        return f"{late} of {self.whose} {late + early}" if early else f"all {late} of {self.whose}"
-
-    @property
     def best(self):
         """The key of its best measure if that is no league strength, else None."""
         return self.asset.key if self.asset and self.asset.level != "strong" else None
@@ -221,17 +209,11 @@ def situation(us, them):
     return "favourite" if lead >= FAVOURITE else "underdog" if lead <= -FAVOURITE else "even"
 
 
-def leans_on(us, key, them, counterpart):
-    """Is this average number the best we have, and not up against one of their strengths?"""
-    return bool(us.asset) and us.asset == (key, "middling") and not them.is_(counterpart, "strong")
-
-
 def stronger_late(us, them):
     """We score after half-time and they concede there, one of the two clearly, and they are not strong then."""
     return not them.is_("second_half_for", "strong") and (
         us.is_("second_half_for", "strong") and not them.is_("second_half_against", "strong")
-        or them.is_("second_half_against", "weak") and not us.is_("second_half_for", "weak")
-        or leans_on(us, "second_half_for", them, "second_half_against"))
+        or them.is_("second_half_against", "weak") and not us.is_("second_half_for", "weak"))
 
 
 def corner_chance(us, them):
@@ -239,4 +221,4 @@ def corner_chance(us, them):
         return False  # a league may lack corners even when the opponent's has them
     return (us.is_("corners_for", "strong") and not them.is_("corners_against", "strong")
             or them.is_("corners_against", "weak") and not us.is_("corners_for", "weak")
-            or leans_on(us, "corners_for", them, "corners_against"))
+            or us.asset == ("corners_for", "middling") and not them.is_("corners_against", "strong"))  # average, but our best

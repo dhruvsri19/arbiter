@@ -126,7 +126,7 @@ sides' levels pick the rule. For example, a weak defence against a strong attack
 gives "Cut off the chances". Average against average says nothing, so it gives no point.
 
 - **Order.** Each rank's distance from the middle of the league, times "matters". Then add
-  the two sides. At most three are kept, one per kind and end of the pitch. One of them is about what works for
+  the two sides. At most three are kept (two where every rank rests on a few Champions League matches), one per kind and end of the pitch. One of them is about what works for
   the team itself (next section), and it comes first for a side that isn't the favourite. Such a side gets at most two points
   about its own troubles.
 - **If shots and chances disagree** (one strong, one weak), only xG is used.
@@ -153,15 +153,18 @@ Every team gets at least one point about itself, so that an outsider's plan is n
    third) or "low" (bottom third), always with the rank, and never a strength.
 3. If even that is low, the text says once that there is little to build on.
 
-**How the wins and goals came.** A team without a league strength starts with this instead of a rank, if there is something to tell. An
+**What the wins had in common.** A team without a league strength starts with this instead of a rank, if there is something to tell. An
 outsider with a strength gets it second, when it has no result against a stronger side.
 
 - With at least 3 wins: what the team did better in them than in its average match, by the test described below.
-- If at least 5 goals of the last ten matches, and two thirds of all of them, came after half-time: that. An outsider without a
-  strength then also gets the approach "Stay in it, then go late".
-- If neither the wins nor the goals say anything: its clean sheets, from 3 in the last ten matches.
+- Otherwise its clean sheets, from 3 in the last ten matches.
 
-Then the opponent's matching number says how hard it is to do again.
+Then comes the opponent's matching number. This point is history: it says what was the case in those matches, not why they were won, and it
+chooses neither the approach nor an instruction.
+
+**When goals were scored steers nothing.** The share of a team's goals that came after half-time does not repeat between half-seasons (-0.06,
+n = 160), and 56-57% is normal. "Stay in it, then go late" therefore needs a rating: a strong attack after
+half-time, or an opponent that is weak then.
 
 "The aim is a match nearer 13.9 than 18.1" compares the two teams' usual numbers. It appears only if ours is better by 20% or more.
 
@@ -228,8 +231,6 @@ not used in the plan. Statements about how many goals to expect share the same l
 one team can't be told that a comeback is likely while the other hears that the opponent will
 hardly score. `tests/consistency.py` looks for such pairs over random teams
 and forecasts, and can check the real file.
-
-**Late goals.** A careful side whose goals came late (see above) is told to save its risks for the last half-hour. Those are counts, so this is "judgement".
 
 **Formations.** If `lineups.json` has a predicted formation, the wording fits it: "two
 banks of four" only with four at the back, wing-backs with three or five. Without

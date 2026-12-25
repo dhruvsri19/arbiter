@@ -15,7 +15,6 @@ from footy.reasons import both, fact, finish, upper, with_count
 from footy.scoreline import if_ahead, if_behind
 from footy.side import OFTEN, Board, corner_chance, situation
 
-GO_LATE = "Stay in it, then go late"
 STARTS_FAST = {"Take charge early", "Pin them back", "Go at their defence", "Outscore them", "Attack with cover behind"}
 
 
@@ -290,7 +289,10 @@ def corners(us, them, careful):
         if us.is_("corners_against", "weak"):
             return ([f"Clear it up the pitch or out for a throw before giving {name} a corner. When one comes, everyone is back.",
                      f"Spend time on defending {them.whose} corners: decide who takes {target}, and put a player on each post.",
-                     f"Everyone back for {them.whose} corners: {backs} in the middle of the goal area, the rest man for man."],
+                     f"Everyone back for {them.whose} corners: {backs} in the middle of the goal area, the rest man for man.",
+                     f"Bring all eleven back when {name} have a corner. {upper(backs)} attack the ball, and nobody jogs out until it is clear.",
+                     f"Practise the second ball as well: when {name} have a corner, {men.called('midfielders')} wait at the edge of the box for the clearance.",
+                     f"Keep {men.wide} from giving corners away cheaply: show {name} back inside instead of blocking behind for one."],
                     why, support, Board(8, 20, 35, 0))
         return ([f"Pick the markers for {target} before kick-off and leave one player up to keep {name} honest.",
                  f"Don't let one {name} corner become three: attack the first ball and push out together.",
@@ -346,16 +348,13 @@ def first_half(us, them, careful):
 # ---------------------------------------------------------------- After half-time
 
 def after_half_time(us, them, careful):
-    ours, theirs, men, name = us.recent, them.recent, us.men, them.name
+    men, name = us.men, them.name
     if not {"second_half_for", "second_half_against"} <= set(us.ratings) & set(them.ratings):
         return second_half_counts(us, them)
     leaky, finishers = us.is_("second_half_against", "weak"), them.is_("second_half_for", "strong")
     state, striker = situation(us, them), men.of("strikers") or "the front line"
     sitters, wide = men.called("midfielders"), men.wide
     push, hold = rests_on(us, them, ("second_half_for", "second_half_against")), rests_on(us, them, ("second_half_against", "second_half_for"))
-    late = careful and us.scores_late
-    if late and us.approach == GO_LATE and not us.is_("second_half_for", "strong"):
-        return late_goals(us, them)
     if finishers and leaky:
         return (["Have two changes ready before the hour, in midfield and out wide, and make them while it is still level.",
                  f"Plan for the last half-hour: fresh legs in place of {sitters} by minute 60, and a deeper line against {name} for the last twenty.",
@@ -372,16 +371,12 @@ def after_half_time(us, them, careful):
                  f"Let the match reach the hour, then send {men.one_wide(0)} up with {striker} and go at {name}.",
                  f"Keep one attacking change back for minute 65 and use it even if {name} are ahead."], *push, Board(36, 42, 60, 4))
     if them.is_("second_half_against", "weak"):
-        late = theirs.after_against > theirs.before_against
         return ([f"Put on {us.extra_forward} with half an hour left if it is level. {name} are worth testing then.",
-                 f"Keep attacking late, whatever the score. This is when {name} have been easiest to score against." if late else
                  f"Don't settle after the break. {name} are still there to be scored against.",
                  f"Use the bench to add pace against {name}, not to protect what you have.",
                  f"Give {striker} fresh company by the hour and keep the ball near {them.whose} box.",
                  f"Restart as if it were 0-0: {wide} high, {striker} on the last defender, and {name} never allowed out for long."],
                 *push, Board(44, 44, 66, 5))
-    if late:
-        return late_goals(us, them)
     if finishers and (them.attack == "weak" or them.goals == "few"):
         if careful:
             return ([f"Stay as organised after the break as before it. This is when {name} have done well.",
@@ -439,22 +434,6 @@ def after_half_time(us, them, careful):
              f"Get to the hour in touch with {name}, then use two changes together to lift the pace.",
              f"Replace {striker} around minute 65, so that {name} have to start again with a new problem."])
     return ways, *push, Board(38, 38, 58, 4)
-
-
-def late_goals(us, them):
-    """For a side that waits and has scored most of its goals after half-time."""
-    men, ours, name = us.men, us.recent, them.name
-    striker, wide = men.of("strikers") or "the front line", men.wide
-    key = "second_half_for" if them.is_("second_half_for", "strong") else "second_half_against"
-    return ([f"Be level, or only one behind, after an hour. Then bring on a forward to join {striker} and go for the goal.",
-             f"Get to minute 60 still in it, then change {supply_of(men)} and push up: this is when {us.name} score.",
-             f"Save the risks for the last half-hour. Until then {wide} stay back, and {striker} waits for one ball to run on to." if men.front == 1 else
-             f"Save the risks for the last half-hour. Until then {wide} stay back.",
-             f"Send {wide} forward from the hour on, with fresh legs near {striker}, and make {name} defend the end of the match.",
-             f"Hold the two attacking changes for minute 60, then play the last half-hour in {them.whose} half."],
-            with_count(us, them, f"{us.late_share} goals in the {us.span} came after half-time", them, key),
-            [f"{us.name} before half-time: {ours.before_for} scored, {ours.before_against} conceded. After it: {ours.after_for} scored, "
-             f"{ours.after_against} conceded", (them, key)], Board(32, 38, 56, 3))
 
 
 def supply_of(men):

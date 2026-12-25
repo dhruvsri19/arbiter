@@ -125,10 +125,10 @@ RULES = {
             "Level at the break would be no bad thing. {us} are {our_rank} for {made}, and {them} are {their_rank} for {allowed}.",
             "There should be goals in the second half for {us}: they are {our_rank} for {made}, and {them} are {their_rank} for {allowed}."]),
         ("strong", "strong"): (OURS, "The second half could settle it", [
-            "Both sides are good after the break. {us} are {our_rank} for {made}, {them} {their_rank} for {allowed}.",
+            "{us} and {them} are both good after the break: {our_rank} for {made} against {their_rank} for {allowed}.",
             "{us} are {our_rank} for {made}, but {them} are {their_rank} for {allowed}. One of those has to slip.",
             "After the break {us} are {our_rank} for {made}. {them} are {their_rank} for {allowed}, so it should be the harder half for both.",
-            "{them} are {their_rank} for {allowed}, and that is just what {us} like to test: {our_rank} for {made}."]),
+            "{them} are {their_rank} for {allowed}. They now meet {us}, {our_rank} for {made}."]),
         ("middling", "weak"): (THEIRS, "Keep going after the break", [
             "{them} are {their_rank} for {allowed}. Being behind at half-time need not be the end of it.",
             "Whatever the score at the break, {them} have been vulnerable after it: {their_rank} for {allowed}."]),

@@ -180,6 +180,8 @@ def test_the_checks_do_find_contradictions(plans):
     eleven["players"] = [{**player, "doubt": player["line"] == 5, "starts": 5} for player in eleven["players"]]
     first["tactics"]["instructions"][0]["do"] = "Two banks of four, with striker Player21 up front."
     assert "is no striker" in str(named_wrongly(first, eleven))
+    first["tactics"]["instructions"][-2] |= {"phase": "If ahead", "do": "Put fresh legs on.", "board": {"line": 28}}
+    assert "the board stands at 28" in str(balance(plan))
     assert repetition([plan] * 6, {}) and not repetition([plan], {})
     assert "banks of four" in str(misfits(first, "5-3-2")) and "banks of four" not in str(misfits(first, "4-4-2"))
 

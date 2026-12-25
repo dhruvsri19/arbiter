@@ -109,6 +109,19 @@ def test_without_a_strength_the_plan_starts_with_how_the_wins_came():
     assert "lost all 4 matches" in points[1]["text"]
 
 
+def test_the_time_of_goals_steers_nothing():
+    """Every goal after half-time, but average ratings: neither the approach nor the plan may follow from it."""
+    plans = []
+    for early in (0, 1):
+        both, teams = sides({"shots_against": 9})
+        for played in teams[0]["rows"]:
+            played |= {"goals_for": 1, "half_for": early, "goals_against": 1, "half_against": 0}
+        match = {"expected_goals": {"home": 1.2, "away": 1.5}, "probs": {"home": 0.25, "draw": 0.25, "away": 0.5}}
+        us, them = make_sides(*teams, match).values()
+        plans.append((us.approach, [point["text"] for point in own_points(us, them, [])]))
+    assert plans[0] == plans[1] and plans[0][0] != "Stay in it, then go late"
+
+
 def test_every_plan_names_both_teams():
     for table in RULES.values():
         for _, _, wordings in table.values():

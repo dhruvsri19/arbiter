@@ -1,7 +1,7 @@
 """The points of a plan that are about what works for the team itself.
 
 Every team gets one: a league strength if it has one, else its own best number,
-called average or low as it is, after how its goals and wins have come. A side that isn't
+called average or low as it is, after what its wins had in common. A side that isn't
 the favourite also gets its results against clearly stronger sides, if it has any (see assets.py).
 """
 from footy.assets import COUNTERPART, DOING, MATCH_NUMBERS, NOW, clearly_stronger, score_line, stood_out
@@ -27,8 +27,8 @@ RULE = "Clearly above: a third of the league or more, on chances made minus allo
 def own_points(us, them, found):
     """What the plan starts from. found: the points the ratings gave already, one of which may be about a strength of ours.
 
-    With a league strength, that comes first, then results against stronger sides. Without one, how the team's
-    goals and wins came, then those results, then its best measure.
+    With a league strength, that comes first, then results against stronger sides. Without one, what the
+    team's wins had in common, then those results, then its best measure.
     """
     strong = [entry for entry in found if level(us.ratings[entry["measures"][0]]) == "strong"]
     strong.sort(key=lambda entry: entry["basis"] != OURS)  # stable: the strongest first within each kind
@@ -120,10 +120,10 @@ def best_point(us, them):
                  text, evidence, BEST, [key] + ([their_key] if their_key else []), us.team["rated"])
 
 
-# ---------------------------------------------------------------- How the goals and wins came
+# ---------------------------------------------------------------- What the wins had in common
 
 def came_from(us, them):
-    """[one point] on what the wins had in common and when the goals came, or [] if neither says anything. History, not a cause."""
+    """[one point] on what the wins had in common, else on clean sheets, or [] if neither says anything. History, not a cause."""
     wins, usual, recent = us.upsets.wins, us.upsets.usual, us.recent
     shared = stood_out(wins, usual) if len(wins) >= MIN_WINS else None
     count, text, evidence = len(wins), [], []
@@ -137,39 +137,37 @@ def came_from(us, them):
                                f"{us.name} {said} than usual ({average}) in {in_all} wins{few}."], them, "wins"))
         evidence.append(f"{upper(SAYING[key][1])} {'made' if key.endswith('_for') else 'allowed'} in the wins, latest first: "
                         + ", ".join(f"{shown(key, row[key])} ({row['opponent']})" for row in reversed(wins)))
-    late = us.scores_late and us.asset.key != "second_half_for"  # if it is, another point says so
-    if late or us.scores_late and us.best and not shared:
-        text.append(f"{upper(us.late_share)} goals in the {us.span} came after half-time.")
-        evidence.append(f"Goals in the {us.span}: {recent.before_for} before half-time, {recent.after_for} after")
-    elif not shared and recent.shut_out >= CLEAN_SHEETS:
+    elif recent.shut_out >= CLEAN_SHEETS:
         text.append(f"{us.name} kept {recent.shut_out} clean sheets in the {us.span}.")
         evidence.append(f"Matches without conceding in the {us.span}: {recent.shut_out}")
     if not text:
         return []
-    key = shared[0] if shared else "second_half_for" if us.scores_late else us.defence_key
-    text.append(can_they_again(us, them, key))
+    key = shared[0] if shared else us.defence_key
+    text.append(can_they_again(us, them, key, bool(shared)))
     their_key = COUNTERPART[key]
     if their_key in them.ratings:
         evidence.append(them.show(their_key, us.league != them.league))
     else:
         evidence.append(f"{us.name} against {them.name}: {us.percent} to win")
-    titles = (["Get to the break, then go", "The goals come late", "Late goals are the way"] if len(text) > 1 and us.scores_late and not shared else
-              [f"How the wins came: {GOING[shared[0]]}", f"What the wins had in common: {GOING[shared[0]]}"] if shared else
+    titles = ([f"In the wins: {GOING[shared[0]]}", f"What the wins had in common: {GOING[shared[0]]}"] if shared else
               ["Start with a clean sheet", "Keep it at nil first"])
     return [point(us, them, us.choose(titles, them, "came title"), " ".join(text), ". ".join(evidence), RESULTS, [],
                   count if shared else recent.played)]
 
 
-def can_they_again(us, them, key):
-    """What the opponent's matching number says about doing it again."""
+def can_they_again(us, them, key, wins):
+    """What the opponent's matching number says about reaching ours again. wins: is it from the wins, or a clean sheet?"""
     their_key = COUNTERPART[key]
     if their_key not in them.ratings:
         return f"{them.name} are the next side to try it on."
     strong = shape(them, their_key) == 1 or their_key == them.attack_key and them.goals == "many"
     low = fact(them, their_key)
-    ends = (["so it takes patience and one good spell", "so there won't be many openings to waste", "so every opening counts"] if key.endswith("_for") else
-            ["so this is the hardest place to do it", "so it will take all eleven", "so the whole side has to help"]) if strong else \
-           ["so there is a way to do it again", "so it can be done here too", "so that is worth aiming for again", "so nothing rules out more of the same"]
+    # About the number only: that it won the matches is not something the files can show.
+    ends = ["so that will be harder here", "so don't count on the same here", "so getting there again will take more"] if strong else \
+           ["so that number is within reach here", "so the same is possible here", "so nothing in the numbers rules that out here"]
+    if not wins:
+        ends = ["so another clean sheet will be hard to get", "so another one would take a big effort"] if strong else \
+               ["so another clean sheet is possible", "so there is no reason to give up on another"]
     return us.choose([f"{upper(low)}, {end}." for end in ends], them, "again")
 
 
