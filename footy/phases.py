@@ -366,7 +366,7 @@ def first_half(us, them, careful):
         why, support = rests_on(us, them, ("first_half_for", "first_half_for"))
         if careful:
             return ([f"Attack in the first quarter of an hour, while {name} are still settling, then drop back into shape.",
-                     f"Put the strongest front line out from the start and look for {striker} early. The careful part comes after that.",
+                     f"Send one extra man up to {striker} in the opening spell. The careful part comes after that.",
                      f"Use the opening spell: one of {us.men.of(us.men.wide_job) or wide} goes forward each time, and the first ball is for {striker}.",
                      f"Take the early chances to attack {name}, with {us.men.called('midfielders')} behind the ball in case it breaks down."],
                     why, support, Board(36, 42, 60, 4))
