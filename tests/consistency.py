@@ -254,6 +254,8 @@ def main(plans, lineups=None):
             else:
                 seen_questions[full] = plan["id"]
         for team in plan["teams"]:
+            if not any(len(point["measures"]) == 2 for point in team["plan"]):
+                found.append(f"{team['name']}: no point meets a number of the opponent")
             eleven = elevens.get(plan["id"], {}).get(team["side"])
             if eleven:
                 found += misfits(team, eleven["formation"]) + named_wrongly(team, eleven)

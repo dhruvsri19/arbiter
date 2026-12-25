@@ -198,6 +198,8 @@ def make_plan(us, them):
                                     side.choose(WEAK_DEFENCE, other, "weak defence"), score)
     points = sorted(best.values(), key=lambda point: -point["score"])
     own = own_points(side, other, points)
+    if len(own) >= most and not any(len(point["measures"]) == 2 for point in own):
+        own = own[:most - 1]  # one point must meet the opponent's numbers
     points = [point for point in points if point["slot"] not in {taken["slot"] for taken in own}]
     if situation(side, other) == "favourite" and not side.best:
         points = points[:most - len(own)] + own

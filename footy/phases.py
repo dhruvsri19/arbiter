@@ -76,7 +76,7 @@ def without_the_ball(us, them, careful):
         return ([f"Keep the usual line. {us.name} defend well enough not to retreat, so stay together and make {name} find a way through.",
                  f"Trust the back line and help it early: have {sitters} drop in whenever {name} get near the box.",
                  f"Leave {striker} to {backs} and keep the rest in their places, so that one pass never opens the whole side.",
-                 f"Stand where {us.name} always stand. Pass {striker} on from one defender to the next instead of following."],
+                 f"No need to follow {striker} around: pass him on from one defender to the next, and keep the line where it is."],
                 why, support, Board(33, 33, 55, 3))
     if them.attack == "strong" and state == "favourite":
         return ([f"Guard against the quick attack: keep {sitters} behind the ball every time {us.name} go forward.",
