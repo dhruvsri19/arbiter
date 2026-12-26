@@ -20,6 +20,7 @@ if str(ROOT) not in sys.path:
 
 from footy.pack import with_full_names
 from footy.people import short_names
+from footy.preview import match_id
 
 # Said by anyone about the match as a whole.
 TIGHT = r"one goal could be worth a lot|decided by one goal|Chances should be few|expect a slow start|one goal (might|could) be enough|might settle it"
@@ -244,6 +245,22 @@ def repetition(plans, lineups):
             for text, count in counts.items() if count > limit]
 
 
+LOW, HIGH = 1.1, 1.6   # forecast goals that speak against a good attack, and against a good defence
+
+
+def false_doubts(plan, goals):
+    """Places where the forecast is said to doubt a number that it doesn't. goals: the forecast, {"home": 1.5, "away": 1.2}."""
+    found, goals = [], {side: round(value, 1) for side, value in goals.items()}
+    for team, other in zip(plan["teams"], plan["teams"][::-1]):
+        against = {"for": goals[team["side"]] <= LOW, "against": goals[other["side"]] >= HIGH}
+        said = [(point["measures"][0], point["text"]) for point in team["plan"] if "The forecast doubts" in point["text"]]
+        said += [("for" if words == "gives them only" else "against", entry["because"]) for entry in team["tactics"]["instructions"]
+                 for words in re.findall(r"but the forecast (gives them only|has them conceding)", entry["because"])]
+        found += [f"{team['name']}: the forecast is {goals}, no reason to doubt in {text!r}" for key, text in said
+                  if not against[key.split("_")[-1]]]
+    return found
+
+
 # Question checks: short pub-chat hook, no banned words, no invented scores.
 BANNED_QUESTION = re.compile(
     r"\b(?:how\b.+\bcan win|deep dive|finally|ever|bet|bets|betting|odds|bookie|bookies|bookmaker|bookmakers|"
@@ -284,11 +301,17 @@ def main(plans, lineups=None):
     elevens = {}
     if lineups.exists():
         elevens = {entry["id"]: {team["side"]: team for team in entry["teams"]} for entry in json.loads(lineups.read_text())["lineups"]}
+    forecasts, goals = Path(plans).with_name("predictions.json"), {}
+    if forecasts.exists():
+        goals = {match_id(league["code"], match): match["expected_goals"]
+                 for league in json.loads(forecasts.read_text())["leagues"] for match in league["fixtures"]}
     plans = json.loads(Path(plans).read_text())["plans"]
     problems = 0
     seen_questions = {}
     for plan in plans:
         found = contradictions(plan) + against_the_forecast(plan) + question_problems(plan) + balance(plan)
+        if plan["id"] in goals:
+            found += false_doubts(plan, goals[plan["id"]])
         question = plan.get("question")
         if isinstance(question, str) and question.strip():
             full = with_full_names(question)

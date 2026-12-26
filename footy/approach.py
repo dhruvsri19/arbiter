@@ -185,8 +185,8 @@ def describe_approach(us, them, forecast, mixed):
         text += f" {us.choose(special, them, 'twist')}"
     early = name in WAITING and us.lead("first_half_for") and "first_half_for" in them.ratings
     if early:  # the first-half instruction attacks, so the overall idea must leave room for it
-        text += " " + us.choose(["The exception is the opening spell, because goals before half-time are their best number.",
-                                 "Only the opening spell is different: goals before half-time are what they do best, so attack then."],
+        text += " " + us.choose([f"The exception is the opening spell, because goals before half-time are {us.whose} best number.",
+                                 f"Only the opening spell is different: goals before half-time are what {us.name} do best, so attack then."],
                                 them, "early")
     elif name in WAITING and other in WAITING:
         text += " " + us.choose([f"{them.name} have reasons to wait too, so the first goal may change both plans.",

@@ -96,7 +96,7 @@ def strength_point(us, them):
     ways = [f"{us.name} {SAYING[key][0]} {amount(us, key)} {SAYING[key][1]} a match, {place} in {league}, {joined} {low}.",
             f"One thing {us.name} do well is {doing}: {number}, {place} in {league}. {against}.",
             f"{upper(doing)} is a strength of {us.name}, who are {place} in {league} with {number}. {against}."]
-    doubt = "" if us.agrees(key) else " The forecast doubts that it will show as much in this match."
+    doubt = "" if not us.doubted(key) else " The forecast doubts that it will show as much in this match."
     return point(us, them, us.choose(titles, them, "own title"), us.choose(ways, them, "own") + aim(us, key, them, their_key) + doubt,
                  numbers(us, them, their_key, against), OURS, [key] + ([their_key] if their_key else []), us.team["rated"])
 

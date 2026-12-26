@@ -146,8 +146,8 @@ A duel's edge goes to the better rank, unless the two are within 15% of a league
 Every team gets at least one point about itself, so that an outsider's plan is not only about surviving.
 
 1. **A strength**: a measure in the top third of its league. With several, the one where our rank is high and the
-   opponent's matching rank is low. A strength at making or preventing chances that the forecast for this match doubts is
-   used only if there is no other.
+   opponent's matching rank is low. A strength at making or preventing chances that doesn't fit how the rest of the page rates that
+   end of the team (see "One story per match") is used only if there is no other.
 2. **Else its best measure**: the one with its own highest rank, on this list: chances, shots, shots on target and corners at both
    ends, goals before half-time, goals after it at both ends. Goals replace chances where there is no xG. It is called "average" (middle
    third) or "low" (bottom third), always with the rank, and never a strength.
@@ -214,7 +214,8 @@ it takes the place of xG at that end, provided it agrees with the one classifica
 
 **The plan comes first.** The strength or best measure that a plan builds on returns in the instruction for its phase: in `because`, in
 what to do, and on the board. An outsider that scores early attacks early and then drops back; one that wins corners prepares its own,
-even if it also has to defend some. If the forecast doubts the strength, `because` says so. Counts such as wasted chances
+even if it also has to defend some. If the forecast doubts the strength, `because` says so: a top-third attack expected to score 1.1 or
+fewer, a top-third defence expected to concede 1.6 or more, or an average attack expected to score 0.9 or fewer. Counts such as wasted chances
 step aside for it. A card has room for corners or the first half, so the point that stands first in the plan decides.
 
 `kind` is "measured" if every part of the reason is a rating that passed the repeatability test, and

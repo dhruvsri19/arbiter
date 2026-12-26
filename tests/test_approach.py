@@ -7,7 +7,8 @@ from collections import Counter
 import pytest
 
 from footy import approach, gameplan, ratings
-from consistency import against_the_forecast, bad_grammar, balance, contradictions, misfits, named_wrongly, repetition
+from footy.reasons import both
+from consistency import against_the_forecast, bad_grammar, balance, contradictions, false_doubts, misfits, named_wrongly, repetition
 from test_gameplan import TEAMS, fixture, predictions, season
 
 ALWAYS = ["Without the ball", "With the ball", "After half-time", "If ahead", "If behind"]
@@ -153,9 +154,22 @@ def test_no_plan_contradicts_itself():
         assert plan, reason
         assert not contradictions(plan) and not against_the_forecast(plan) and len(plan["headline"]) <= 110
         assert not [problem for team in plan["teams"] for problem in misfits(team, shapes[team["side"]])]
-        assert not balance(plan)
+        assert not balance(plan) and not false_doubts(plan, goals)
         assert not [problem for team in plan["teams"] for problem in named_wrongly(team, elevens[team["side"]])]
         assert any("Player" in entry["do"] for team in plan["teams"] for entry in team["tactics"]["instructions"])
+
+
+def test_the_forecast_only_doubts_what_it_speaks_against():
+    shots = side(expected=1.5, against=1.0, target_for="strong", target_against="strong")  # better at shots than at chances
+    assert not shots.agrees("target_for") and not shots.doubted("target_for") and not shots.doubted("target_against")
+    low = side(expected=1.1, against=1.6, target_for="strong", target_against="strong", corners_for="strong")
+    assert low.doubted("target_for") and low.doubted("target_against") and not low.doubted("corners_for")
+    kind = side(expected=2.4, target_for="middling")
+    kind.leads, them = ["target_for"], side(name="Them", target_against="middling")
+    assert "but the forecast" not in " ".join(both(kind, "target_for", them, "target_against"))
+    better = side(expected=1.7, xg_for="weak")
+    better.leads = ["xg_for"]
+    assert all("Us create 1.5 xG" in way and "and the forecast gives Us 1.7 goals" in way for way in both(better, "xg_for", them, "xg_against"))
 
 
 def test_the_checks_do_find_contradictions(plans):
@@ -166,6 +180,8 @@ def test_the_checks_do_find_contradictions(plans):
                                              "One goal is unlikely to be the end of it.")
     first["tactics"]["approach"]["name"], first["plan"][0]["title"] = "Protect the box first", "Take a few more risks"
     assert len(contradictions(plan)) == 3
+    second["tactics"]["instructions"][1]["because"] = "They shoot a lot, but the forecast gives them only 1.5 goals."
+    assert "no reason to doubt" in str(false_doubts(plan, {"home": 1.5, "away": 1.5})) and not false_doubts(plan, {"home": 1.5, "away": 1.1})
     first["tactics"]["instructions"][0]["do"] = f"Leave only two or three back and crowd {second['name']} high up the pitch."
     first["tactics"]["instructions"][-1]["do"] = f"Keep two midfielders back, because {second['name']} can still score."
     second["tactics"]["approach"]["text"], first["plan"][0]["title"] = "", ""

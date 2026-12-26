@@ -48,7 +48,7 @@ def find_asset(us, them):
     """The strength that fits this opponent best; without one, the measure where our own rank is highest. us and them are Sides."""
     ranks = {key: quality(us.ratings[key]) for key in comparable(us.ratings)}
     strong = [key for key in ranks if level(us.ratings[key]) == "strong"]
-    # A strength the forecast doubts is only used if there is no other.
+    # A strength that the forecast or the other numbers for that end speak against is only used if there is no other.
     strong = [key for key in strong if us.agrees(key)] or strong
 
     def fit(key):

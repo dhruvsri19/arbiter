@@ -15,6 +15,7 @@ LEVEL = 4            # percentage points between the two chances of winning, to 
 # uses these, so that the two sides of a match can't be told opposite things.
 HARDLY_ANY, FEW_GOALS, USUAL, MANY_GOALS, PLENTY = 0.9, 1.1, 1.3, 1.6, 2.2
 CLOSE_GAME, OPEN_GAME = 2.8, 3.2     # forecast goals for both together
+CHANCES = ("xg", "shots", "target", "goals")   # the kinds of number that a goal forecast can speak for or against
 OFTEN = 4            # times in the last ten, to call something frequent
 
 # rating -> how to state it as a fact, and the short form for the evidence
@@ -168,9 +169,22 @@ class Side:
         Only the numbers for chances can be overruled by the forecast. The two ends
         are the attack ("..._for") and the defence; corners and halves stand alone.
         """
-        if key.split("_")[0] not in ("xg", "shots", "target", "goals"):
+        if key.split("_")[0] not in CHANCES:
             return True
         return level(self.ratings[key]) == (self.attack if key.endswith("_for") else self.defence)
+
+    def doubted(self, key):
+        """Does the forecast for this match speak against this number? Only then may a sentence say so.
+
+        Not the same as "not agrees": shots can rank higher than chances while the forecast is fine with both.
+        """
+        kind, end = key.split("_")[0], key.split("_")[-1]
+        if kind not in CHANCES:
+            return False
+        rank = level(self.ratings[key])
+        if end == "for":
+            return rank == "strong" and self.expected <= FEW_GOALS or rank == "middling" and self.expected <= HARDLY_ANY
+        return rank == "strong" and self.expected_against >= MANY_GOALS
 
     @property
     def upsets(self):
