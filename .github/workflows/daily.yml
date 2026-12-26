@@ -2,7 +2,9 @@ name: Daily predictions
 
 on:
   schedule:
-    - cron: "17 6 * * *"
+    # GitHub starts this 6.5 to 7.5 hours late, so it runs at about 13:00 IST. The hour
+    # is just after the free request limits reset, in case it ever starts on time.
+    - cron: "17 0 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -107,6 +109,24 @@ jobs:
         env:
           FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
         run: python -m footy.gameplan
+
+      # Another extra: the plans as they stood before kickoff, and how well they read
+      # the matches played since. A missed day is made up for: a match is saved from three days ahead.
+      - name: Save and mark game plans
+        continue-on-error: true
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+        run: |
+          python -m footy.plan_ledger
+          for file in ledger/plans.jsonl ledger/plan_marks.csv; do
+            if [ -f "$file" ]; then git add "$file"; fi
+          done
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Record game plans and their marks"
+            git push
+          fi
 
       # Not an extra: without these files the pages have nothing to show, so a
       # failure here stops the job and leaves the published site as it was.

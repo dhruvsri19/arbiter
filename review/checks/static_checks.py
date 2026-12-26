@@ -26,7 +26,7 @@ def B8_order_and_isolation():
 @check
 def B8_secrets():
     "each step gets only the secrets it needs, no step prints one, the raw answers are cached encrypted"
-    allowed = {r"-m footy\.build": {"FOOTBALL_DATA_KEY"}, r"-m footy\.gameplan": {"FOOTBALL_DATA_KEY"}, r"-m footy\.collect_lineups": {"HIGHLIGHTLY_KEY", "API_FOOTBALL_KEY"}, "openssl": {"HIGHLIGHTLY_KEY"}}
+    allowed = {r"-m footy\.build": {"FOOTBALL_DATA_KEY"}, r"-m footy\.gameplan": {"FOOTBALL_DATA_KEY"}, r"-m footy\.plan_ledger": {"FOOTBALL_DATA_KEY"}, r"-m footy\.collect_lineups": {"HIGHLIGHTLY_KEY", "API_FOOTBALL_KEY"}, "openssl": {"HIGHLIGHTLY_KEY"}}
     for s in JOB:
         keys, run = set(s.get("env", {})), s.get("run", "")
         assert keys <= next((v for k, v in allowed.items() if re.search(k, run)), set()), f"{s['name']} gets {keys}"

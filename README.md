@@ -20,6 +20,7 @@ python3 -m footy.build              # forecasts
 python3 -m footy.gameplan           # what went wrong lately, and tactics
 python3 -m footy.collect_lineups    # lineups and injuries; needs free keys, see below
 python3 -m footy.lineups            # who should play
+python3 -m footy.plan_ledger        # optional: saves the plans and marks the old ones
 python3 -m footy.pack               # splits the data into one small file per page
 python3 -m http.server -d site      # then open http://localhost:8000
 ```
@@ -117,7 +118,10 @@ the ledger is read for scoring only and never written.
 
 `.github/workflows/daily.yml` runs the tests, makes the forecasts, commits new
 ones to `ledger/predictions.csv`, downloads lineups and injuries, builds the
-plans and publishes `site/` to GitHub Pages every day at 06:17 UTC (11:47 IST).
+plans and publishes `site/` to GitHub Pages every day. It is set for 00:17 UTC (05:47 IST),
+but GitHub has been starting it 6.5 to 7.5 hours late, so expect it around 13:00 IST.
+It also commits the game plans and their marks (`ledger/plans.jsonl` and
+`ledger/plan_marks.csv`, see "Marking the plans" in `docs/gameplan.md`).
 If lineups or plans fail, the forecasts are still published. If the forecasts
 fail, the site stays as it was. To turn it on:
 
