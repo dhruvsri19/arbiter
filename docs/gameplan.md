@@ -14,7 +14,13 @@ teams need one request to football-data.org (see below).
 | `footy/postmortem.py` | Verdict on each match, recurring problems, what beat them |
 | `footy/gameplan.py` | Sets the two teams against each other and writes the file |
 | `footy/gameplan_words.py` | The wording of the plan, kept away from the calculations |
-| `footy/approach.py` | The tactics card: an approach, then what to do in each phase |
+| `footy/build_on.py` | The points about what works for the team itself |
+| `footy/assets.py` | A team's best numbers, and its results against clearly stronger sides |
+| `footy/approach.py` | The tactics card: chooses an approach and puts the card together |
+| `footy/phases.py`, `footy/scoreline.py` | What to do in each phase, and once somebody has scored |
+| `footy/reasons.py` | Joins a fact about each team into one sentence |
+| `footy/people.py` | Who holds which job in our predicted eleven |
+| `footy/side.py` | One team as all these rules see it |
 | `footy/teaser.py` | Two or three sentences per match, for the match page and its description in search and shared links |
 | `footy/headline.py` | One sentence per match, for the card and the top of the match page |
 
@@ -120,18 +126,76 @@ sides' levels pick the rule. For example, a weak defence against a strong attack
 gives "Cut off the chances". Average against average says nothing, so it gives no point.
 
 - **Order.** Each rank's distance from the middle of the league, times "matters". Then add
-  the two sides. The strongest four are kept, at most one per kind and end of the pitch.
+  the two sides. At most three are kept (two where every rank rests on a few Champions League matches), one per kind and end of the pitch. One of them is about what works for
+  the team itself (next section), and it comes first for a side that isn't the favourite. Such a side gets at most two points
+  about its own troubles.
 - **If shots and chances disagree** (one strong, one weak), only xG is used.
 - **At least two.** If too few rules fit, the best remaining number is used, and the
   text says it is a small one.
-- **The last sentence** ties the point to real matches: a recurring problem if one
+- **The last sentence** of a point that isn't about our own strength ties it to real matches: a recurring problem if one
   belongs there, else how often our own trouble has shown lately, else a recent example.
   It adds to a point that the ratings already support and never creates one.
 
-`basis` says what a point rests on. "Our problem" includes a strong opponent facing
+`basis` says what a point rests on: "our strength", "our best measure", "our results", "their weakness" or "our problem". "Our problem" includes a strong opponent facing
 an average side: the difficulty is ours to solve.
 
 A duel's edge goes to the better rank, unless the two are within 15% of a league.
+
+## Something to build on
+
+Every team gets at least one point about itself, so that an outsider's plan is not only about surviving.
+
+1. **A strength**: a measure in the top third of its league. With several, the one where our rank is high and the
+   opponent's matching rank is low. A strength at making or preventing chances that doesn't fit how the rest of the page rates that
+   end of the team (see "One story per match") is used only if there is no other.
+2. **Else its best measure**: the one with its own highest rank, on this list: chances, shots, shots on target and corners at both
+   ends, goals before half-time, goals after it at both ends. Goals replace chances where there is no xG. It is called "average" (middle
+   third) or "low" (bottom third), always with the rank, and never a strength.
+3. If even that is low, the text says once that there is little to build on.
+
+**What the wins had in common.** A team without a league strength starts with this instead of a rank, if there is something to tell. An
+outsider with a strength gets it second, when it has no result against a stronger side.
+
+- With at least 3 wins: what the team did better in them than in its average match, by the test described below.
+- Otherwise its clean sheets, from 3 in the last ten matches.
+
+Then comes the opponent's matching number. This point is history: it says what was the case in those matches, not why they were won, and it
+chooses neither the approach nor an instruction.
+
+**When goals were scored steers nothing.** The share of a team's goals that came after half-time does not repeat between half-seasons (-0.06,
+n = 160), and 56-57% is normal. "Stay in it, then go late" therefore needs a rating: a strong attack after
+half-time, or an opponent that is weak then.
+
+"The aim is a match nearer 13.9 than 18.1" compares the two teams' usual numbers. It appears only if ours is better by 20% or more, and never for goals, which come in whole numbers.
+
+**Results against clearly stronger sides.** The rule, fixed before any plan used it:
+
+- Before each match day, the teams of a league are ranked by **xG created minus xG allowed per match** (goals where the league has no xG),
+  using only matches **before** that day. A team needs 5 matches, and the league 10 such teams.
+- An opponent was **clearly stronger** if its rank was better than ours by **at least one third of the number of ranked teams**
+  (7 places of 20).
+- So the first weeks count for nothing, and it doesn't matter who was at home.
+
+Wins and draws from those matches are told, with their date and score, to an outsider, or to a side whose present opponent is clearly
+stronger by the same rule. Then comes what was different from the team's own average match this season, among xG, shots,
+shots on target and corners at both ends. After one match, a number must be 1 standard deviation away. After several, at least
+three quarters of them must differ in the same direction, by 0.5 on average. Only what the team did **better** counts: more of
+its own, or less for the opponent. The number that differs most is told, and corners only if chances and shots say nothing.
+A single match with nothing better, but at least 0.5 xG fewer than the opponent, is described as one in which the team was
+outplayed. Otherwise the score stands alone.
+Fewer than 5 such matches are called weak evidence. This is history: the text never says that it caused the result.
+
+An outsider without a strength that took nothing from stronger sides is told so after its best measure, from 2 such matches.
+
+## Players
+
+A job is named with the men who hold it in our predicted eleven: full-backs or wing-backs, centre-backs, central
+midfielders, wide men, the man behind the striker, strikers. It comes only from the line and the slot in `lineups.json`, so nothing is
+said about skill, form or speed. The opponent's players are named in the same way. Surnames are shortened as on the board.
+
+- "(a doubt)" follows a player with an injury doubt, with the next in line if the lineup data names one.
+- "(if he starts)" follows a player who started fewer than half of the recent matches.
+- If the players don't fit the formation, or there is no lineup, only the job is named.
 
 ## The tactics card
 
@@ -144,8 +208,22 @@ Each instruction has two halves, and they are different kinds of statement:
 - **`because` and `evidence` are facts** from the results or our own forecast.
   Nothing says that a team already presses, crosses or plays long.
 
-`kind` is "measured" if the reason is a rating that passed the repeatability test, and
-"judgement" if it is only a count from recent matches, such as leads lost, or the forecast.
+**Two facts for every instruction.** Without the ball, with the ball, at corners and after half-time, `because` joins one number of the
+team's own to the opponent's number that meets it, such as shots allowed and shots taken. If a team's best number is about shots,
+it takes the place of xG at that end, provided it agrees with the one classification below.
+
+**The plan comes first.** The strength or best measure that a plan builds on returns in the instruction for its phase: in `because`, in
+what to do, and on the board. An outsider that scores early attacks early and then drops back; one that wins corners prepares its own,
+even if it also has to defend some. Counts such as wasted chances
+step aside for it. A card has room for corners or the first half, so the point that stands first in the plan decides.
+
+**When the forecast doubts it.** The plan and `because` both say so if a strong or average attack is expected to score 1.1 or fewer,
+or a strong or average defence to concede 1.6 or more. An opponent is called a good side to use a strength against only in the lower
+half of its league for the number that meets ours, and never when the forecast doubts us. A good number from the wins is "within reach"
+if the opponent's usual number allows it (5% either way counts as level) and the forecast doesn't speak against it, else harder.
+
+`kind` is "measured" if every part of the reason is a rating that passed the repeatability test, and
+"judgement" if a part of it is a count from recent matches, such as leads lost, or the forecast.
 
 **Choosing the approach.** The forecast says who has to take risks: a side at least 10
 points more likely to win than its opponent is the favourite. The ratings then say
@@ -157,7 +235,7 @@ opponent. A weak attack expected to score 1.3 or more counts as average, as does
 one expected to score 1.1 or fewer. At 2.2 or more it counts as strong, and at 0.9 or
 fewer as weak.
 
-**One story per match.** Each team has one classification (`Side` in `approach.py`), and
+**One story per match.** Each team has one classification (`Side` in `side.py`), and
 the plan, tactics, teaser and headline all use it. Shots that disagree with it are
 not used in the plan. Statements about how many goals to expect share the same limits. So
 one team can't be told that a comeback is likely while the other hears that the opponent will
@@ -171,6 +249,10 @@ one, no shape is named.
 **Phases.** Without the ball, with the ball, after half-time, if ahead and if behind are
 always there. Corners or the first half joins them if there is something to say. In each phase, the
 first rule that fits is used. The two teams never get the same sentence.
+
+**Wording.** Each rule has several ways to say the same thing, and the one the page has used least is taken. The aim is no sentence
+in more than 5 team plans, or in more than 8 if only names differ. `tests/consistency.py` counts them. It also checks that each main reason names both
+teams, that no average number is called a strength, and that players are named for the place they hold.
 
 **The board** is for the pitch drawing: `line` is how far up the back line stands (0 is
 the team's own goal; 15 deep, 35 normal, 55 high), `length` runs from there to the furthest forward, `width` goes from
@@ -202,6 +284,7 @@ shown. This needs `FOOTBALL_DATA_KEY`; without it these fixtures go to `left_out
 ## What this cannot tell you
 
 - Where, how or by whom chances came. There are no locations, players or pressing.
+- Why a team did well against a stronger side. The files show what was different, not what made the difference.
 - Whether advice works, in the plan or on the card. A repeatable number describes a team; that acting on it
   changes a result has not been tested.
 - How strong the opponents so far were, or who was at home. Averages mix them.

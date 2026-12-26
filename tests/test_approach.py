@@ -7,7 +7,8 @@ from collections import Counter
 import pytest
 
 from footy import approach, gameplan, ratings
-from consistency import against_the_forecast, contradictions, misfits
+from footy.reasons import both
+from consistency import against_the_forecast, bad_grammar, balance, contradictions, false_doubts, misfits, named_wrongly, out_of_reach, repetition, wrong_targets
 from test_gameplan import TEAMS, fixture, predictions, season
 
 ALWAYS = ["Without the ball", "With the ball", "After half-time", "If ahead", "If behind"]
@@ -97,6 +98,24 @@ def test_boards_are_in_range_and_fit_together(plans):
                     assert b["line"] + b["length"] <= 102 - a["line"]
 
 
+def test_new_checks_find_false_hope_and_wrong_targets(plans):
+    plan = json.loads(json.dumps(plans[0]))
+    team = plan["teams"][0]
+    team["plan"][0] |= {"basis": "our results", "text": "In all 4 they created more xG than usual (1.4), so that number is within reach here."}
+    assert "no reason for hope" in str(false_doubts(plan, {"home": 1.1, "away": 1.2})) and "hope" not in str(false_doubts(plan, {"home": 1.5, "away": 1.2}))
+    leeds = "In all 7 matches they allowed less xG than their average of 1.1. Aston Villa create {} xG a match, mid-table, so that number is within reach here."
+    team["plan"][0]["text"] = leeds.format(1.6)
+    assert "no reason for hope" in str(out_of_reach(plan))
+    team["plan"][0]["text"] = leeds.format(1.0)
+    assert not out_of_reach(plan)
+    team["plan"][0]["text"] = leeds.format(1.0).replace("that number is within reach here", "that will be harder here")
+    assert "no reason to expect less" in str(out_of_reach(plan))
+    team["plan"][0] |= {"text": "Blue are the sort of side to use that against.", "evidence": "Us (9th of 20); Blue (7th of 20)"}
+    assert "no good target" in str(wrong_targets(plan))
+    team["plan"][0]["evidence"] = "Us (9th of 20); Blue (15th of 20)"
+    assert "Blue (15th" not in str(wrong_targets(plan)) and not wrong_targets(plan)
+
+
 def test_two_teams_never_get_the_same_sentence(plans):
     for plan in plans:
         first, second = ({entry["phase"]: entry["do"] for entry in team["tactics"]["instructions"]} for team in plan["teams"])
@@ -128,6 +147,16 @@ def made_up_team(name, chance):
             "league_rows": rows, "averages": averages, "spreads": {key: 1.0 for key in averages}}
 
 
+def made_up_eleven(formation, chance, surname="Player"):
+    """A lineup entry with a doubt and a man who rarely starts."""
+    rows = [1, *map(int, formation.split("-"))]
+    players = [{"name": f"{chance.choice('ABC')}. {surname}{line}{slot}", "position": "GD"[line > 1] if line < 3 else "F" if line == len(rows) else "M",
+                "line": line, "slot": slot, "starts": chance.choice((1, 4, 5)), "of": 5}
+               for line, count in enumerate(rows, 1) for slot in range(1, count + 1)]
+    chance.choice(players)["doubt"] = True
+    return {"formation": formation, "players": players, "contests": [{"position": "D", "pick": players[2]["name"], "other": "Z. Other"}]}
+
+
 def test_no_plan_contradicts_itself():
     """Ranks and forecasts at random, extremes included, with every kind of formation."""
     chance, used = random.Random(7), Counter()
@@ -136,11 +165,31 @@ def test_no_plan_contradicts_itself():
         lean = max(0.03, min(0.75, 0.37 + 0.22 * (goals["home"] - goals["away"])))
         match = {"date": "2026-12-26", "home": "Reds", "away": "Blue", "expected_goals": goals, "likely_score": {"home": 1, "away": 1},
                  "probs": {"home": lean, "draw": 0.22, "away": 0.78 - lean}}
-        shapes = {side: chance.choice(("4-3-3", "4-2-3-1", "3-5-2", "5-3-2", "3-4-3", "4-4-2")) for side in ("home", "away")}
-        plan, reason = gameplan.make_gameplan("SP1", match, made_up_team("Reds", chance), made_up_team("Blue", chance), used, shapes)
+        shapes = {side: chance.choice(("4-3-3", "4-2-3-1", "3-5-2", "5-3-2", "3-4-3", "4-4-2", "3-4-2-1", "4-1-4-1", "5-4-1"))
+                  for side in ("home", "away")}
+        elevens = {side: made_up_eleven(shape, chance, {"home": "Player", "away": "Rival"}[side]) for side, shape in shapes.items()}
+        plan, reason = gameplan.make_gameplan("SP1", match, made_up_team("Reds", chance), made_up_team("Blue", chance), used, elevens)
         assert plan, reason
         assert not contradictions(plan) and not against_the_forecast(plan) and len(plan["headline"]) <= 110
         assert not [problem for team in plan["teams"] for problem in misfits(team, shapes[team["side"]])]
+        assert not balance(plan) and not false_doubts(plan, goals) and not wrong_targets(plan) and not out_of_reach(plan)
+        assert not [problem for team in plan["teams"] for problem in named_wrongly(team, elevens[team["side"]])]
+        assert any("Player" in entry["do"] for team in plan["teams"] for entry in team["tactics"]["instructions"])
+
+
+def test_the_forecast_only_doubts_what_it_speaks_against():
+    shots = side(expected=1.5, against=1.0, target_for="strong", target_against="strong")  # better at shots than at chances
+    assert not shots.agrees("target_for") and not shots.doubted("target_for") and not shots.doubted("target_against")
+    low = side(expected=1.1, against=1.6, target_for="strong", target_against="strong", corners_for="strong")
+    assert low.doubted("target_for") and low.doubted("target_against") and not low.doubted("corners_for")
+    average = side(expected=0.9, against=1.8, target_for="middling", target_against="middling")
+    assert average.doubted("target_for") and average.doubted("target_against") and not side(expected=0.9, xg_for="weak").doubted("xg_for")
+    kind = side(expected=2.4, target_for="middling")
+    kind.leads, them = ["target_for"], side(name="Them", target_against="middling")
+    assert "but the forecast" not in " ".join(both(kind, "target_for", them, "target_against"))
+    better = side(expected=1.7, xg_for="weak")
+    better.leads = ["xg_for"]
+    assert all("Us create 1.5 xG" in way and "and the forecast gives Us 1.7 goals" in way for way in both(better, "xg_for", them, "xg_against"))
 
 
 def test_the_checks_do_find_contradictions(plans):
@@ -151,12 +200,27 @@ def test_the_checks_do_find_contradictions(plans):
                                              "One goal is unlikely to be the end of it.")
     first["tactics"]["approach"]["name"], first["plan"][0]["title"] = "Protect the box first", "Take a few more risks"
     assert len(contradictions(plan)) == 3
+    second["tactics"]["instructions"][1]["because"] = "They shoot a lot, but the forecast gives them only 1.5 goals."
+    assert "no reason to doubt" in str(false_doubts(plan, {"home": 1.5, "away": 1.5})) and "no reason" not in str(false_doubts(plan, {"home": 1.5, "away": 1.1}))
     first["tactics"]["instructions"][0]["do"] = f"Leave only two or three back and crowd {second['name']} high up the pitch."
     first["tactics"]["instructions"][-1]["do"] = f"Keep two midfielders back, because {second['name']} can still score."
     second["tactics"]["approach"]["text"], first["plan"][0]["title"] = "", ""
     found = str(contradictions(plan))
     assert "can still score" in found and "Leave only two or three back" in found
     first["tactics"]["instructions"][0]["do"] = "Two banks of four."
+    first["tactics"]["instructions"][1]["because"] = "Nothing about anyone."
+    first["plan"][0] |= {"basis": "our strength", "evidence": "X take 9.0 shots per match (15th of 20, average 12.0)"}
+    found = str(balance(plan))
+    assert "only one team" in found and "but the rank is 15 of 20" in found
+    eleven = made_up_eleven("4-4-2", random.Random(1))
+    eleven["players"] = [{**player, "doubt": player["line"] == 5, "starts": 5} for player in eleven["players"]]
+    first["tactics"]["instructions"][0]["do"] = "Two banks of four, with striker Player21 up front."
+    assert bad_grammar("Then central midfielder Player31 (a doubt) wait outside.", ["Player31"])
+    assert not bad_grammar("Then have central midfielder Player31 wait outside.", ["Player31"])
+    assert "is no striker" in str(named_wrongly(first, eleven))
+    first["tactics"]["instructions"][-2] |= {"phase": "If ahead", "do": "Put fresh legs on.", "board": {"line": 28}}
+    assert "the board stands at 28" in str(balance(plan))
+    assert repetition([plan] * 6, {}) and not repetition([plan], {})
     assert "banks of four" in str(misfits(first, "5-3-2")) and "banks of four" not in str(misfits(first, "4-4-2"))
 
 
