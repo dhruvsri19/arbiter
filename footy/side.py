@@ -181,10 +181,8 @@ class Side:
         kind, end = key.split("_")[0], key.split("_")[-1]
         if kind not in CHANCES:
             return False
-        rank = level(self.ratings[key])
-        if end == "for":
-            return rank == "strong" and self.expected <= FEW_GOALS or rank == "middling" and self.expected <= HARDLY_ANY
-        return rank == "strong" and self.expected_against >= MANY_GOALS
+        against = self.expected <= FEW_GOALS if end == "for" else self.expected_against >= MANY_GOALS
+        return against and level(self.ratings[key]) != "weak"
 
     @property
     def upsets(self):
