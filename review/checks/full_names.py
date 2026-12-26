@@ -1,0 +1,4 @@
+"""Club names as fans write them, typed from the plan's examples and common usage; the project has its own table."""
+FULL = {"Alaves": "Alavés", "Ath Bilbao": "Athletic Club", "Ath Madrid": "Atlético Madrid", "Betis": "Real Betis", "Celta": "Celta Vigo", "Espanol": "Espanyol", "La Coruna": "Deportivo La Coruña", "Malaga": "Málaga", "Santander": "Racing Santander",
+        "Sociedad": "Real Sociedad", "Vallecano": "Rayo Vallecano", "Nott'm Forest": "Nottingham Forest", "Man United": "Man Utd", "Bodo/Glimt": "Bodø/Glimt", "FK Shakhtar Donetsk": "Shakhtar Donetsk", "Fenerbahce": "Fenerbahçe", "Paris SG": "PSG",
+        "Sabah FK": "Sabah", "SK Slavia Praha": "Slavia Prague", "Sp Lisbon": "Sporting CP", "ŠK Slovan Bratislava": "Slovan Bratislava", "Ein Frankfurt": "Eintracht Frankfurt", "M'gladbach": "Mönchengladbach", "Sp Braga": "Braga", "Milan": "AC Milan"}
