@@ -2,8 +2,8 @@ name: Daily predictions
 
 on:
   schedule:
-    # GitHub starts this 6.5 to 7.5 hours late, so it runs at about 13:00 IST. The hour
-    # is just after the free request limits reset, in case it ever starts on time.
+    # At 06:17 UTC GitHub started this 6.5 to 7.5 hours late (23 to 26 December 2026), after the
+    # first kickoff. The request limits reset at 00:00 UTC, so starting on time is fine too.
     - cron: "17 0 * * *"
   workflow_dispatch:
 
@@ -117,7 +117,7 @@ jobs:
         env:
           FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
         run: |
-          python -m footy.plan_ledger
+          python -m footy.plan_ledger || echo "::warning::Saving or marking the plans failed"  # commit what was saved
           for file in ledger/plans.jsonl ledger/plan_marks.csv; do
             if [ -f "$file" ]; then git add "$file"; fi
           done

@@ -1,5 +1,6 @@
 """Saved plans must be fixed before kickoff, and marked only on what was said."""
 import json
+from datetime import date
 
 import pandas as pd
 import pytest
@@ -8,6 +9,11 @@ from footy import gameplan, plan_ledger, ratings
 from test_gameplan import fixture, predictions, results  # noqa: F401  (results is a fixture)
 
 MADE = "2026-12-25T07:00:00Z"
+
+
+@pytest.fixture(autouse=True)
+def before_the_match(monkeypatch):
+    monkeypatch.setattr(plan_ledger, "today", lambda: date(2026, 12, 25))
 
 
 def plan(day="2026-12-26", **changes):
@@ -43,6 +49,11 @@ def test_saves_one_to_three_days_ahead_and_the_first_plan_stays(tmp_path):
     assert path.read_bytes().startswith(before)
 
 
+def test_an_old_plans_file_is_not_saved_after_the_match(tmp_path, monkeypatch):
+    monkeypatch.setattr(plan_ledger, "today", lambda: date(2026, 12, 27))
+    assert plan_ledger.save(tmp_path / "plans.jsonl", {"generated_at": MADE, "plans": [plan()]}) == []
+
+
 def test_a_match_that_moves_gets_a_new_plan(tmp_path):
     path = tmp_path / "plans.jsonl"
     plan_ledger.save(path, {"generated_at": MADE, "plans": [plan()]})
@@ -62,13 +73,14 @@ def test_a_damaged_ledger_is_never_written_over(tmp_path):
     (reading(), "HxG", 1.8, ("more", "yes")),
     (reading(), "HxG", 1.2, ("more", "no")),
     (reading(expected=1.0), "HxG", 1.2, ("fewer", "yes")),
+    (reading(expected=0.9, average=1.0), "HxG", 0.8, ("fewer", "yes")),  # exactly 10% below
     (reading(expected=1.6), "HxG", 3.0, ("average", "")),
     (reading(team="Them", number="corners", expected=7.0, average=5.0), "AC", 8, ("more", "yes")),
     (reading(number="second half", expected=1.2, average=0.8), "FTHG", 2, ("more", "yes")),
 ])
 def test_marks_a_reading_against_the_match(said, column, value, verdict):
     [entry] = plan_ledger.mark([saved(readings=[said])], played(**{column: value}))
-    assert (entry["said"], entry["came_true"]) == verdict
+    assert (entry["expects"], entry["came_true"]) == verdict
 
 
 def test_only_a_played_match_with_the_number_is_marked():
@@ -98,7 +110,7 @@ def test_marks_survive_a_source_that_fails_and_follow_a_correction(tmp_path, mon
 
 def test_the_summary_admits_when_there_is_little_to_go_on():
     marks = plan_ledger.mark([saved()], played())
-    assert "1 of 1" in plan_ledger.summary(marks) and "weak evidence" in plan_ledger.summary(marks)
+    assert "1 of 1 times" in plan_ledger.summary(marks) and "weak evidence" in plan_ledger.summary(marks)
     assert "weak" not in plan_ledger.summary(marks * plan_ledger.ENOUGH)
     assert "No clear reading" in plan_ledger.summary([])
 

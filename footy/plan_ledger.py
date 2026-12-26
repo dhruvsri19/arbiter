@@ -6,16 +6,16 @@ Run it after footy.gameplan. It adds the plans of matches one to three days ahea
 ledger/plans.jsonl, one line per match, and never changes a line that is there. Then it
 marks every saved plan whose match has been played, in ledger/plan_marks.csv.
 
-What is marked is how well a plan read the match, for example "Brighton will have more
-chances than usual here". Whether the advice would have worked can't be measured: no
-team followed it. The rules are in docs/gameplan.md, under "Marking the plans".
+What is marked are the two averages behind a point, for example "Brighton should have more
+chances than usual here", not its wording, which can lean the other way. Whether the
+advice would have worked can't be measured: no team followed it. The rules are in docs/gameplan.md, under "Marking the plans".
 """
 import argparse
 import csv
 import io
 import json
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from footy.build import CURRENT_SEASON, ROOT, describe, write_atomically
@@ -27,15 +27,15 @@ PLANS = ROOT / "site" / "data" / "gameplans.json"
 LEDGER = ROOT / "ledger" / "plans.jsonl"
 MARKS = ROOT / "ledger" / "plan_marks.csv"
 FIRST_DAY, LAST_DAY = 1, 3   # days ahead, as for the forecasts in footy/build.py
-CLEAR = 0.1      # the expected number is this far from the average, as a share of it, or the plan says nothing we can mark
+CLEAR = 0.1      # the expected number is this far from the average, as a share of it, or there is nothing clear to mark
 ENOUGH = 100     # marked readings before the share that came true means much
-COLUMNS = ["date", "league", "home", "away", "team", "number", "expected", "average", "actual", "said", "came_true"]
+COLUMNS = ["date", "league", "home", "away", "team", "number", "expected", "average", "actual", "expects", "came_true"]
 
 
-# ---------------------------------------------------------------- What a plan says about the match
+# ---------------------------------------------------------------- What the numbers in a plan expect
 
 def readings(home, away, plans):
-    """The numbers a plan points to: [{"team", "number", "expected", "average"}], each once per match.
+    """What the numbers behind a plan expect: [{"team", "number", "expected", "average"}], each once per match.
 
     A point such as "Fulham allow a lot of chances and Brighton create a lot" expects many
     Brighton chances. Expected is Brighton's average plus Fulham's, minus the league's.
@@ -64,7 +64,7 @@ def read_ledger(path):
     if not path.exists():
         return []
     rows = []
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+    for number, line in enumerate(path.read_text(encoding="utf-8").removesuffix("\n").split("\n"), start=1):
         try:
             row = json.loads(line)
             key(row), row["readings"], date.fromisoformat(row["date"]), day_of(row["recorded_at"])
@@ -95,11 +95,19 @@ def to_save(plan, recorded_at):
         } for team in plan["teams"]]}
 
 
+def today():
+    return datetime.now(timezone.utc).date()
+
+
 def save(path, content):
-    """Append the plans of matches one to three days after they were made. The first plan saved stays."""
+    """Append the plans of matches one to three days after they were made. The first plan saved stays.
+
+    A match must also still be ahead today, or an old plans file could be saved after the result.
+    """
     made, saved = content["generated_at"], {key(row) for row in read_ledger(path)}
     new = [to_save(plan, made) for plan in content["plans"]
-           if FIRST_DAY <= (date.fromisoformat(plan["date"]) - day_of(made)).days <= LAST_DAY and key(plan) not in saved]
+           if FIRST_DAY <= (date.fromisoformat(plan["date"]) - day_of(made)).days <= LAST_DAY
+           and date.fromisoformat(plan["date"]) > today() and key(plan) not in saved]
     if new:
         before = path.read_text(encoding="utf-8") if path.exists() else ""
         if before and not before.endswith("\n"):
@@ -131,23 +139,23 @@ def mark(saved, results):
             happened = actual(row, reading["number"]) if row else None
             if happened is None or not reading["average"]:
                 continue
-            gap = (reading["expected"] - reading["average"]) / reading["average"]
-            said = "average" if abs(gap) < CLEAR else "more" if gap > 0 else "fewer"
-            came_true = "" if said == "average" else "yes" if (happened > reading["average"]) == (said == "more") else "no"
+            gap = round((reading["expected"] - reading["average"]) / reading["average"], 6)  # so that exactly 10% counts
+            expects = "average" if abs(gap) < CLEAR else "more" if gap > 0 else "fewer"
+            came_true = "" if expects == "average" else "yes" if (happened > reading["average"]) == (expects == "more") else "no"
             marks.append({**{field: plan[field] for field in ("date", "league", "home", "away")}, **reading,
-                          "actual": round(happened, 2), "said": said, "came_true": came_true})
+                          "actual": round(happened, 2), "expects": expects, "came_true": came_true})
     return marks
 
 
 def summary(marks):
-    """How often the plans read a match right, beside always guessing "fewer" or always "more", whichever did better."""
+    """How often the numbers behind the plans pointed the right way, beside always guessing "fewer" or always "more", whichever did better."""
     clear = [entry for entry in marks if entry["came_true"]]
     if not clear:
-        return f"No clear reading to mark yet ({len(marks)} said about average)."
+        return f"No clear reading to mark yet ({len(marks)} expected about the average)."
     right = sum(entry["came_true"] == "yes" for entry in clear)
     more = sum(entry["actual"] > entry["average"] for entry in clear)
     matches = len({(entry["date"], entry["home"]) for entry in clear})
-    text = (f"The plans read {right} of {len(clear)} numbers right ({right / len(clear):.0%}) in {matches} {'match' if matches == 1 else 'matches'}. "
+    text = (f"The numbers behind the plans pointed the right way {right} of {len(clear)} times ({right / len(clear):.0%}), in {matches} {'match' if matches == 1 else 'matches'}. "
             f"The same guess every time would get {max(more, len(clear) - more) / len(clear):.0%}.")
     return text if len(clear) >= ENOUGH else f"{text} That is weak evidence: fewer than {ENOUGH} so far."
 

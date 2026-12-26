@@ -300,12 +300,14 @@ shown. This needs `FOOTBALL_DATA_KEY`; without it these fixtures go to `left_out
 stays, and git shows when it was written. A match that moves to another day gets a new plan.
 
 **What can be marked.** No team followed our advice, so we can't know if it would have worked. We can check
-whether the plan read the match right. A point that sets one team's attack against the other's defence expects
-a number: the attack's average plus the defence's, minus the league's. The rules, fixed before the first look at any result:
+whether the numbers behind it pointed the right way. A point that sets one team's attack against the other's defence expects
+a number: the attack's average plus the defence's, minus the league's. The rules:
 
 - Expected at least 10% above the league average means "more than usual", 10% below means "fewer". Anything
   between is written down as "average" and not marked.
 - It came true if the match ended on that side of the league average.
+- Only the numbers are marked, not the wording. The two can disagree: a point may call a weak defence the way in
+  while the attack is so weak that the numbers still expect fewer shots than usual.
 - Both teams' plans often use the same number. It counts once per match.
 - Points with one number, results as history and the "if ahead" advice are saved but not marked. Champions
   League results have goals only, so little can be marked there.
@@ -314,7 +316,7 @@ a number: the attack's average plus the defence's, minus the league's. The rules
 single guess ("always more" or "always fewer").
 
 **A trial on matches already played** (26 December 2026): plans remade from what was known before each of 1,018 matches in
-11 leagues since October, with a simple stand-in for the forecast.
+11 leagues since 9 September, with a simple stand-in for the forecast.
 
 | Number | Came true | Same guess every time |
 |---|---|---|
@@ -322,7 +324,7 @@ single guess ("always more" or "always fewer").
 | Shots | 68% of 360 | 50% |
 | Shots on target | 64% of 344 | 53% |
 | Corners | 61% of 646 | 56% |
-| Goals after half-time | 55% of 810 | 51% |
-| **All** | **62% of 2,801** | **51%** |
+| Goals after half-time | 55% of 811 | 51% |
+| **All** | **62% of 2,802** | **53%**, with the best guess for each kind |
 
-So the points about chances and shots say something about the next match. Those about goals after half-time say little.
+So the numbers behind the points about chances and shots say something about the next match. Those about goals after half-time say little.
