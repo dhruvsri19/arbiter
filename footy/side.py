@@ -178,11 +178,13 @@ class Side:
 
         Not the same as "not agrees": shots can rank higher than chances while the forecast is fine with both.
         """
-        kind, end = key.split("_")[0], key.split("_")[-1]
-        if kind not in CHANCES:
+        return self.forecast_against(key) and level(self.ratings[key]) != "weak"
+
+    def forecast_against(self, key):
+        """Does the forecast expect a poor day at this end: few goals for us, or many against us?"""
+        if key.split("_")[0] not in CHANCES:
             return False
-        against = self.expected <= FEW_GOALS if end == "for" else self.expected_against >= MANY_GOALS
-        return against and level(self.ratings[key]) != "weak"
+        return self.expected <= FEW_GOALS if key.endswith("_for") else self.expected_against >= MANY_GOALS
 
     @property
     def upsets(self):

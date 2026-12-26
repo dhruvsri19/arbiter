@@ -215,7 +215,8 @@ it takes the place of xG at that end, provided it agrees with the one classifica
 **The plan comes first.** The strength or best measure that a plan builds on returns in the instruction for its phase: in `because`, in
 what to do, and on the board. An outsider that scores early attacks early and then drops back; one that wins corners prepares its own,
 even if it also has to defend some. If the forecast doubts the strength, `because` says so. It does if a strong or
-average attack is expected to score 1.1 or fewer, or a strong or average defence to concede 1.6 or more. Counts such as wasted chances
+average attack is expected to score 1.1 or fewer, or a strong or average defence to concede 1.6 or more.
+The plan says so too, and then doesn't call the opponent a good side to use it against. It says that only of an opponent in the lower half for the number that meets ours. Counts such as wasted chances
 step aside for it. A card has room for corners or the first half, so the point that stands first in the plan decides.
 
 `kind` is "measured" if every part of the reason is a rating that passed the repeatability test, and

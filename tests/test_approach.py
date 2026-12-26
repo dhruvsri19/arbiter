@@ -8,7 +8,7 @@ import pytest
 
 from footy import approach, gameplan, ratings
 from footy.reasons import both
-from consistency import against_the_forecast, bad_grammar, balance, contradictions, false_doubts, misfits, named_wrongly, repetition
+from consistency import against_the_forecast, bad_grammar, balance, contradictions, false_doubts, misfits, named_wrongly, repetition, wrong_targets
 from test_gameplan import TEAMS, fixture, predictions, season
 
 ALWAYS = ["Without the ball", "With the ball", "After half-time", "If ahead", "If behind"]
@@ -98,6 +98,17 @@ def test_boards_are_in_range_and_fit_together(plans):
                     assert b["line"] + b["length"] <= 102 - a["line"]
 
 
+def test_new_checks_find_false_hope_and_wrong_targets(plans):
+    plan = json.loads(json.dumps(plans[0]))
+    team = plan["teams"][0]
+    team["plan"][0] |= {"basis": "our results", "text": "In all 4 they created more xG than usual (1.4), so that number is within reach here."}
+    assert "no reason for hope" in str(false_doubts(plan, {"home": 1.1, "away": 1.2})) and "hope" not in str(false_doubts(plan, {"home": 1.5, "away": 1.2}))
+    team["plan"][0] |= {"text": "Blue are the sort of side to use that against.", "evidence": "Us (9th of 20); Blue (7th of 20)"}
+    assert "no good target" in str(wrong_targets(plan))
+    team["plan"][0]["evidence"] = "Us (9th of 20); Blue (15th of 20)"
+    assert "Blue (15th" not in str(wrong_targets(plan)) and not wrong_targets(plan)
+
+
 def test_two_teams_never_get_the_same_sentence(plans):
     for plan in plans:
         first, second = ({entry["phase"]: entry["do"] for entry in team["tactics"]["instructions"]} for team in plan["teams"])
@@ -154,7 +165,7 @@ def test_no_plan_contradicts_itself():
         assert plan, reason
         assert not contradictions(plan) and not against_the_forecast(plan) and len(plan["headline"]) <= 110
         assert not [problem for team in plan["teams"] for problem in misfits(team, shapes[team["side"]])]
-        assert not balance(plan) and not false_doubts(plan, goals)
+        assert not balance(plan) and not false_doubts(plan, goals) and not wrong_targets(plan)
         assert not [problem for team in plan["teams"] for problem in named_wrongly(team, elevens[team["side"]])]
         assert any("Player" in entry["do"] for team in plan["teams"] for entry in team["tactics"]["instructions"])
 
@@ -164,6 +175,8 @@ def test_the_forecast_only_doubts_what_it_speaks_against():
     assert not shots.agrees("target_for") and not shots.doubted("target_for") and not shots.doubted("target_against")
     low = side(expected=1.1, against=1.6, target_for="strong", target_against="strong", corners_for="strong")
     assert low.doubted("target_for") and low.doubted("target_against") and not low.doubted("corners_for")
+    average = side(expected=0.9, against=1.8, target_for="middling", target_against="middling")
+    assert average.doubted("target_for") and average.doubted("target_against") and not side(expected=0.9, xg_for="weak").doubted("xg_for")
     kind = side(expected=2.4, target_for="middling")
     kind.leads, them = ["target_for"], side(name="Them", target_against="middling")
     assert "but the forecast" not in " ".join(both(kind, "target_for", them, "target_against"))
@@ -181,7 +194,7 @@ def test_the_checks_do_find_contradictions(plans):
     first["tactics"]["approach"]["name"], first["plan"][0]["title"] = "Protect the box first", "Take a few more risks"
     assert len(contradictions(plan)) == 3
     second["tactics"]["instructions"][1]["because"] = "They shoot a lot, but the forecast gives them only 1.5 goals."
-    assert "no reason to doubt" in str(false_doubts(plan, {"home": 1.5, "away": 1.5})) and not false_doubts(plan, {"home": 1.5, "away": 1.1})
+    assert "no reason to doubt" in str(false_doubts(plan, {"home": 1.5, "away": 1.5})) and "no reason" not in str(false_doubts(plan, {"home": 1.5, "away": 1.1}))
     first["tactics"]["instructions"][0]["do"] = f"Leave only two or three back and crowd {second['name']} high up the pitch."
     first["tactics"]["instructions"][-1]["do"] = f"Keep two midfielders back, because {second['name']} can still score."
     second["tactics"]["approach"]["text"], first["plan"][0]["title"] = "", ""

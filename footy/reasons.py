@@ -44,13 +44,13 @@ def rank(side, key):
     return standing(rating, side.league)
 
 
-def fact(side, key, unit=True, forecast=True):
+def fact(side, key, unit=True, forecast=True, best=True):
     """"Leeds allow 1.1 xG a match, the best in the Premier League", or what the forecast says instead."""
     if forecast and overruled(side, key):
         return (f"the forecast gives {side.name} {side.expected:.1f} goals" if key == side.attack_key else
                 f"the forecast has {side.name} conceding {side.expected_against:.1f} goals")
     verb, what, _ = SAYING[key]
-    return f"{side.name} {verb} {amount(side, key)}{f' {what} a match' if unit else ''}, {rank(side, key)}"
+    return f"{side.name} {verb} {amount(side, key)}{f' {what} a match' if unit else ''}, {rank(side, key) if best else standing(side.ratings[key], side.league)}"
 
 
 def link(first, second):
@@ -75,8 +75,9 @@ def both(us, our_key, them, their_key):
     if our_key in us.leads and us.doubted(our_key) and not overruled(them, their_key):  # the plan builds on it, the forecast doubts it
         doubt = (f"the forecast gives them only {us.expected:.1f} goals" if our_key.endswith("_for") else
                  f"the forecast has them conceding {us.expected_against:.1f} goals")
-        return [finish(f"{fact(us, our_key, forecast=False)}, but {doubt}, and {fact(them, their_key)}", us, them),
-                finish(f"{fact(them, their_key)}, and {fact(us, our_key, forecast=False)}, but {doubt}", us, them)]
+        ours = fact(us, our_key, forecast=False, best=False)  # "but their best measure, but the forecast" would be one "but" too many
+        return [finish(f"{ours}, but {doubt}, and {fact(them, their_key)}", us, them),
+                finish(f"{fact(them, their_key)}, and {ours}, but {doubt}", us, them)]
     if our_key in us.leads and overruled(us, our_key):  # the forecast is kinder than the rank: both are said, and neither as a doubt
         return [finish(f"{fact(us, our_key, forecast=False)}, and {fact(us, our_key)}, and {fact(them, their_key)}", us, them),
                 finish(f"{fact(them, their_key)}, and {fact(us, our_key, forecast=False)}, and {fact(us, our_key)}", us, them)]

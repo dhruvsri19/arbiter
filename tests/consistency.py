@@ -258,6 +258,33 @@ def false_doubts(plan, goals):
                  for words in re.findall(r"but the forecast (gives them only|has them conceding)", entry["because"])]
         found += [f"{team['name']}: the forecast is {goals}, no reason to doubt in {text!r}" for key, text in said
                   if not against[key.split("_")[-1]]]
+    for team, other in zip(plan["teams"], plan["teams"][::-1]):
+        against = {"for": goals[team["side"]] <= LOW, "against": goals[other["side"]] >= HIGH}
+        doubted = {entry["measures"][0] for entry in team["tactics"]["instructions"] if entry["measures"] and "but the forecast" in entry["because"]}
+        for point in team["plan"]:
+            if point["basis"] == "our results":
+                said = IN_WINS.search(point["text"])
+                if said and re.search(HOPEFUL, point["text"]) and against["against" if said[1] in ("allowed", "conceded") else "for"]:
+                    found.append(f"{team['name']}: the forecast is {goals}, no reason for hope in {point['text']!r}")
+            elif point["measures"] and point["measures"][0] in doubted and "The forecast" not in point["text"]:
+                found.append(f"{team['name']}: an instruction doubts what the plan builds on in {point['text']!r}")
+    return found
+
+
+IN_WINS = re.compile(r"they (created|allowed|took|had|won|conceded) (?:more|less|fewer) (?:xG|shots)")
+HOPEFUL = r"that number is within reach here|the same is possible here|nothing in the numbers rules that out here"
+GOOD_TARGET = r"are the sort of side to use that against|Against .{1,30} it should count|It is worth trying on"
+
+
+def wrong_targets(plan):
+    """An opponent is a good side to use a strength against only if it is in the lower half for the number that meets it."""
+    found = []
+    for team in plan["teams"]:
+        for point in team["plan"]:
+            if re.search(GOOD_TARGET, point["text"]):
+                rank, of = map(int, RANK.findall(point["evidence"])[-1])
+                if rank <= of / 2:
+                    found.append(f"{team['name']}: the opponent is {rank} of {of}, no good target in {point['text']!r}")
     return found
 
 
@@ -309,7 +336,7 @@ def main(plans, lineups=None):
     problems = 0
     seen_questions = {}
     for plan in plans:
-        found = contradictions(plan) + against_the_forecast(plan) + question_problems(plan) + balance(plan)
+        found = contradictions(plan) + against_the_forecast(plan) + question_problems(plan) + balance(plan) + wrong_targets(plan)
         if plan["id"] in goals:
             found += false_doubts(plan, goals[plan["id"]])
         question = plan.get("question")

@@ -68,11 +68,25 @@ def aim(us, key, them, their_key):
     ours, theirs = us.ratings[key]["exact"], them.ratings[their_key]["exact"]
     if (ours - theirs) * (1 if key.endswith("_for") else -1) < AIM_GAP * ours:
         return " " + us.choose([f"{them.name} are the sort of side to use that against.", f"Against {them.name} it should count.",
-                                f"It is worth trying on {them.name}."], them, "use") if shape(them, their_key) < 1 else ""
+                                f"It is worth trying on {them.name}."], them, "use") if worse_than_most(them, their_key) and not us.doubted(key) else ""
     numbers = f"{ours:.1f} than {theirs:.1f}"
     return " " + us.choose([f"If this one ends nearer {numbers}, the plan is working.", f"The aim is a match nearer {numbers}.",
                             f"A match that ends nearer {numbers} would suit {us.name}.",
                             f"Whether it ends nearer {numbers} is a fair test of the plan."], them, "aim")
+
+
+def worse_than_most(side, key):
+    """Is this number in the lower half of the league and also on the wrong side of the average?"""
+    rating = side.ratings[key]
+    return side.rank(key) < 0.5 and (rating["exact"] - rating["average"]) * (1 if key.endswith("_for") else -1) < 0
+
+
+def doubt(us, key, them):
+    """A sentence if the forecast speaks against the number that the plan builds on, else nothing."""
+    if not us.doubted(key):
+        return ""
+    return " " + us.choose(["The forecast doubts that it will show as much in this match.", f"The forecast is less sure of it against {them.name}.",
+                            "The forecast speaks against it here, so it will take a good day."], them, "doubt")
 
 
 def what_we_do(us):
@@ -90,14 +104,15 @@ def numbers(us, them, their_key, against):
 def strength_point(us, them):
     key, doing, league = us.asset.key, DOING[us.asset.key], in_league(us.league)
     (place, number), (against, their_key) = what_we_do(us), meets(us, them)
+    if key.endswith("_against"):  # else "keeping shots off target: 3.4 shots on target" sounds like their own
+        number = number.replace(" a match", " conceded a match" if SAYING[key][0] == "concede" else " allowed a match")
     titles = [f"Build on {doing}", f"Use the strength: {doing}", f"A strength to lean on: {doing}"]
     joined = link(1, shape(them, their_key)) if their_key else "and"
     low = against[0].lower() + against[1:] if against.startswith("The forecast") else against
     ways = [f"{us.name} {SAYING[key][0]} {amount(us, key)} {SAYING[key][1]} a match, {place} in {league}, {joined} {low}.",
             f"One thing {us.name} do well is {doing}: {number}, {place} in {league}. {against}.",
             f"{upper(doing)} is a strength of {us.name}, who are {place} in {league} with {number}. {against}."]
-    doubt = "" if not us.doubted(key) else " The forecast doubts that it will show as much in this match."
-    return point(us, them, us.choose(titles, them, "own title"), us.choose(ways, them, "own") + aim(us, key, them, their_key) + doubt,
+    return point(us, them, us.choose(titles, them, "own title"), us.choose(ways, them, "own") + aim(us, key, them, their_key) + doubt(us, key, them),
                  numbers(us, them, their_key, against), OURS, [key] + ([their_key] if their_key else []), us.team["rated"])
 
 
@@ -112,7 +127,7 @@ def best_point(us, them):
             f"{us.name} are {place} in {league} for {what}, with {number}: {word}, but nothing of theirs ranks higher. {against}."]
     text, evidence = us.choose(ways, them, "own"), numbers(us, them, their_key, against)
     if grade == "middling":
-        text += aim(us, key, them, their_key)
+        text += aim(us, key, them, their_key) + doubt(us, key, them)
     faced = us.upsets.faced
     if situation(us, them) == "underdog" and faced > 1 and not us.upsets.taken:
         lost = {2: "both matches"}.get(faced, f"all {faced} matches")
@@ -164,6 +179,11 @@ def can_they_again(us, them, key, wins):
         return f"{them.name} are the next side to try it on."
     strong = shape(them, their_key) == 1 or their_key == them.attack_key and them.goals == "many"
     low = fact(them, their_key)
+    if us.forecast_against(key) and not strong:
+        if overruled(them, their_key):  # then the number we quote is that forecast
+            return us.choose([f"{upper(low)}, {end}." for end in ("so that will be harder here", "so don't count on the same here")], them, "again")
+        goals = f"gives {us.name} only {us.expected:.1f} goals" if key.endswith("_for") else f"has {us.name} conceding {us.expected_against:.1f} goals"
+        return f"{upper(low)}, but the forecast {goals}, so don't count on the same here."
     # About the number only: that it won the matches is not something the files can show.
     ends = ["so that will be harder here", "so don't count on the same here", "so getting there again will take more"] if strong else \
            ["so that number is within reach here", "so the same is possible here", "so nothing in the numbers rules that out here"]
