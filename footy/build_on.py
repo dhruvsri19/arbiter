@@ -15,6 +15,7 @@ from footy.side import situation
 
 MIN_WINS = 3   # before what they had in common is worth telling
 AIM_GAP = 0.2   # between the two usual numbers, as a share of ours, before "nearer this than that" says anything
+NEAR = 0.05   # their number may be this much on the wrong side of ours and still count as level with it
 CLEAN_SHEETS = 3   # in the last ten, before a plan starts from them
 GOING = {   # what was better in the wins -> a title
     "xg_for": "more chances", "xg_against": "fewer chances allowed", "shots_for": "more shots", "shots_against": "fewer shots allowed",
@@ -85,7 +86,7 @@ def doubt(us, key, them):
     """A sentence if the forecast speaks against the number that the plan builds on, else nothing."""
     if not us.doubted(key):
         return ""
-    return " " + us.choose(["The forecast doubts that it will show as much in this match.", f"The forecast is less sure of it against {them.name}.",
+    return " " + us.choose(["The forecast doubts that it will show as much in this match.", "For this match the forecast points the other way.",
                             "The forecast speaks against it here, so it will take a good day."], them, "doubt")
 
 
@@ -179,6 +180,8 @@ def can_they_again(us, them, key, wins):
         return f"{them.name} are the next side to try it on."
     strong = shape(them, their_key) == 1 or their_key == them.attack_key and them.goals == "many"
     low = fact(them, their_key)
+    if wins:  # the number itself decides, not its rank: is theirs on the right side of ours?
+        strong = not reachable(us, them, key, their_key)
     if us.forecast_against(key) and not strong:
         if overruled(them, their_key):  # then the number we quote is that forecast
             return us.choose([f"{upper(low)}, {end}." for end in ("so that will be harder here", "so don't count on the same here")], them, "again")
@@ -191,6 +194,12 @@ def can_they_again(us, them, key, wins):
         ends = ["so another clean sheet will be hard to get", "so another one would take a big effort"] if strong else \
                ["so another clean sheet is possible", "so there is no reason to give up on another"]
     return us.choose([f"{upper(low)}, {end}." for end in ends], them, "again")
+
+
+def reachable(us, them, key, their_key):
+    """Does the opponent's usual number allow ours: at least as much where we want more, no more where we want less?"""
+    usual, theirs = us.upsets.usual[key][0], them.ratings[their_key]["exact"]
+    return theirs >= usual * (1 - NEAR) if key.endswith("_for") else theirs <= usual * (1 + NEAR)
 
 
 def better(key):

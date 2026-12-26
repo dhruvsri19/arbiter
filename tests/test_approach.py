@@ -8,7 +8,7 @@ import pytest
 
 from footy import approach, gameplan, ratings
 from footy.reasons import both
-from consistency import against_the_forecast, bad_grammar, balance, contradictions, false_doubts, misfits, named_wrongly, repetition, wrong_targets
+from consistency import against_the_forecast, bad_grammar, balance, contradictions, false_doubts, misfits, named_wrongly, out_of_reach, repetition, wrong_targets
 from test_gameplan import TEAMS, fixture, predictions, season
 
 ALWAYS = ["Without the ball", "With the ball", "After half-time", "If ahead", "If behind"]
@@ -103,6 +103,13 @@ def test_new_checks_find_false_hope_and_wrong_targets(plans):
     team = plan["teams"][0]
     team["plan"][0] |= {"basis": "our results", "text": "In all 4 they created more xG than usual (1.4), so that number is within reach here."}
     assert "no reason for hope" in str(false_doubts(plan, {"home": 1.1, "away": 1.2})) and "hope" not in str(false_doubts(plan, {"home": 1.5, "away": 1.2}))
+    leeds = "In all 7 matches they allowed less xG than their average of 1.1. Aston Villa create {} xG a match, mid-table, so that number is within reach here."
+    team["plan"][0]["text"] = leeds.format(1.6)
+    assert "no reason for hope" in str(out_of_reach(plan))
+    team["plan"][0]["text"] = leeds.format(1.0)
+    assert not out_of_reach(plan)
+    team["plan"][0]["text"] = leeds.format(1.0).replace("that number is within reach here", "that will be harder here")
+    assert "no reason to expect less" in str(out_of_reach(plan))
     team["plan"][0] |= {"text": "Blue are the sort of side to use that against.", "evidence": "Us (9th of 20); Blue (7th of 20)"}
     assert "no good target" in str(wrong_targets(plan))
     team["plan"][0]["evidence"] = "Us (9th of 20); Blue (15th of 20)"
@@ -165,7 +172,7 @@ def test_no_plan_contradicts_itself():
         assert plan, reason
         assert not contradictions(plan) and not against_the_forecast(plan) and len(plan["headline"]) <= 110
         assert not [problem for team in plan["teams"] for problem in misfits(team, shapes[team["side"]])]
-        assert not balance(plan) and not false_doubts(plan, goals) and not wrong_targets(plan)
+        assert not balance(plan) and not false_doubts(plan, goals) and not wrong_targets(plan) and not out_of_reach(plan)
         assert not [problem for team in plan["teams"] for problem in named_wrongly(team, elevens[team["side"]])]
         assert any("Player" in entry["do"] for team in plan["teams"] for entry in team["tactics"]["instructions"])
 

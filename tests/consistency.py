@@ -266,14 +266,32 @@ def false_doubts(plan, goals):
                 said = IN_WINS.search(point["text"])
                 if said and re.search(HOPEFUL, point["text"]) and against["against" if said[1] in ("allowed", "conceded") else "for"]:
                     found.append(f"{team['name']}: the forecast is {goals}, no reason for hope in {point['text']!r}")
-            elif point["measures"] and point["measures"][0] in doubted and "The forecast" not in point["text"]:
+            elif point["measures"] and point["measures"][0] in doubted and "forecast" not in point["text"]:
                 found.append(f"{team['name']}: an instruction doubts what the plan builds on in {point['text']!r}")
     return found
 
 
 IN_WINS = re.compile(r"they (created|allowed|took|had|won|conceded) (?:more|less|fewer) (?:xG|shots)")
 HOPEFUL = r"that number is within reach here|the same is possible here|nothing in the numbers rules that out here"
+HARDER = r"that will be harder here|don't count on the same here|getting there again will take more"
 GOOD_TARGET = r"are the sort of side to use that against|Against .{1,30} it should count|It is worth trying on"
+
+
+def out_of_reach(plan):
+    """Whether a good number from the wins is called possible or harder has to follow from the opponent's number beside it."""
+    found = []
+    for team in plan["teams"]:
+        for point in team["plan"]:
+            said, hopeful = IN_WINS.search(point["text"]), re.search(HOPEFUL, point["text"])
+            if said and (hopeful or re.search(HARDER, point["text"]) and "forecast" not in point["text"]):
+                usual = float(re.search(r"(?:usual \(|average of )(\d+\.\d)", point["text"])[1])
+                theirs = float(re.findall(r"\d+\.\d", point["text"])[-1])
+                gap = usual - theirs if said[1] not in ("allowed", "conceded") else theirs - usual
+                if hopeful and gap > 0.05 * usual + 0.1:  # both numbers are rounded
+                    found.append(f"{team['name']}: {theirs} against {usual} is no reason for hope in {point['text']!r}")
+                elif not hopeful and gap < 0:
+                    found.append(f"{team['name']}: {theirs} against {usual} is no reason to expect less in {point['text']!r}")
+    return found
 
 
 def wrong_targets(plan):
@@ -336,7 +354,7 @@ def main(plans, lineups=None):
     problems = 0
     seen_questions = {}
     for plan in plans:
-        found = contradictions(plan) + against_the_forecast(plan) + question_problems(plan) + balance(plan) + wrong_targets(plan)
+        found = contradictions(plan) + against_the_forecast(plan) + question_problems(plan) + balance(plan) + wrong_targets(plan) + out_of_reach(plan)
         if plan["id"] in goals:
             found += false_doubts(plan, goals[plan["id"]])
         question = plan.get("question")
