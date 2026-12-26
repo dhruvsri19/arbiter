@@ -21,7 +21,7 @@
   from the number beside them, such as an opponent's 1.6 xG making "under 1.1" look within reach. `tests/consistency.py` now looks for those.
 - **Checks on the frozen matches at 2f52209:** plan 37, balance 26, synth 11 and static 8 all pass. `consistency.py` finds 0 problems in 63 matches.
 - **Browser checks:** site 124 pass at 2f52209. At 1cf4ec9, a few sentences earlier, back 38 pass and favourites 90 of 91, see below.
-- **Daily job:** its steps ran to the end at 1cf4ec9, on Python 3.13. Python 3.12, which the job uses, was not tried.
+- **Daily job:** its steps ran to the end at 1cf4ec9, on Python 3.13. The project tests also pass on 3.12, which the job uses.
 - Score 10 and stage 6 passed at 76ab9b8. Lineup 16 passed on e1d64c7, whose lineup code is the same.
 
 Known exceptions, neither caused by this work:
