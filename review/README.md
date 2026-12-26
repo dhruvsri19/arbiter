@@ -1,6 +1,6 @@
 # How this branch was reviewed
 
-**Status: not passed. Do not merge or publish yet.** No further repair round was run.
+**Status: passed on 26 December 2026.** Not published yet: the owner looks at it first.
 
 | File | What it is |
 |---|---|
@@ -17,10 +17,19 @@
 - **Judge:** each eval gets 0 (not met), 1 (partly) or 2 (met), with evidence. PASS needs a 2 on every `must` and at least 80% of the total. A serious bug, security problem or scope creep fails it too.
 
 ## Last results
-- **Verifier, at e1d64c7: FAIL on criterion 5 only.** Nottingham Forest v Fulham and v Hull say the forecast doubts a strength that it supports: `agrees()` in `footy/side.py` treats any difference in level as doubt. Criteria 1-4 and 6-8 pass; 9 passes as far as it was run.
-- Also reported there, as minor: for Santander and Sabah, "their best number" can be read as the opponent's (`footy/approach.py`). `balance_checks.py` fails on Santander's.
-- Not verified at e1d64c7: the back, favourites and site checks (they passed at 56fe02b), the daily job, Python 3.12, and Greek and Portuguese ranks on newer results.
-- **Judge, at 56fe02b: FAIL, 10 of 14.** Its required fixes went into fd7ef4a and e1d64c7. The judge has not scored those commits.
+- **Judge, at 2f52209: PASS, 14 of 14.** Two earlier passes the same day failed (12 and 13 of 14) on conclusions that didn't follow
+  from the number beside them, such as an opponent's 1.6 xG making "under 1.1" look within reach. `tests/consistency.py` now looks for those.
+- **Checks on the frozen matches at 2f52209:** plan 37, balance 26, synth 11 and static 8 all pass. `consistency.py` finds 0 problems in 63 matches.
+- **Browser checks:** site 124 pass at 2f52209. At 1cf4ec9, a few sentences earlier, back 38 pass and favourites 90 of 91, see below.
+- **Daily job:** its steps ran to the end at 1cf4ec9, on Python 3.13. Python 3.12, which the job uses, was not tried.
+- Score 10 and stage 6 passed at 76ab9b8. Lineup 16 passed on e1d64c7, whose lineup code is the same.
+
+Known exceptions, neither caused by this work:
+- Favourites: in Chromium 1243 the "Search teams" hint is cut off on screens 320 px wide or less. The pages in `site/` are unchanged by this branch.
+- `pack_checks` W1 wants a lineup for all 63 matches. The machine of this run had only part of the saved lineup answers, so it found 40.
+
+Open for the owner: Santander and Crystal Palace concede the most corners in their leagues but get no corner instruction when the
+first-half one takes its place on the card.
 
 ## The checks do not run from a fresh clone
 They need `checks/data/`: frozen results, fixtures, lineups and injuries from the data providers, and the plans from before this work. Raw provider answers never go in this public repository, so that folder is left out. They also read `site/data/gameplans.json` and `lineups.json`, which the build makes and git ignores.
