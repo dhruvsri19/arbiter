@@ -138,7 +138,9 @@ def download_order(matches, now):
     order = [job for start, stop in ((0, FIRST_PASS), (FIRST_PASS, MATCHES_PER_TEAM))
              for detail in ("lineups", "events") for job in jobs(detail, start, stop)]
     # Both teams of a match ask for it, so drop repeats but keep the order.
-    return list(dict.fromkeys(order + jobs("statistics", 0, MATCHES_PER_TEAM)))
+    # Ranks need every match of the season, not only the last ten.
+    most = max(map(len, played.values()), default=0)
+    return list(dict.fromkeys(order + jobs("statistics", 0, most)))
 
 
 def download(client, jobs):

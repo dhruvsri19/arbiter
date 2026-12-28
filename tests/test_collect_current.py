@@ -216,3 +216,10 @@ def test_the_daily_run_asks_for_days_first_and_lineups_before_single_lists(cache
     assert collect_lineups.run_api_football("key", 95, coming, NOW)
     assert client.asked == [("injuries", "2026-12-23"), ("fixtures/lineups", 9), ("injuries", 3), ("injuries", 2),
                             ("injuries", 4), ("fixtures/events", 9)]
+
+
+def test_statistics_are_wanted_for_the_whole_season():
+    season = [listed(n, f"2026-{9 + n // 28:02}-{n % 28 + 1:02}", 1, 2) for n in range(15)]
+    order = collect_current.download_order(season, NOW)
+    assert sum(detail == "lineups" for _, detail in order) == collect_current.MATCHES_PER_TEAM
+    assert sum(detail == "statistics" for _, detail in order) == 15
