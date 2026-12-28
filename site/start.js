@@ -27,7 +27,7 @@ try { glass = new Glass($("#gl"), calm); } catch (error) { console.warn("Plain g
 $("#gl").addEventListener("webglcontextlost", () => { plain(); if (shown) redraw(); });
 const look = glass?.look ?? { split: 0.5 };
 const stage = $(".stage"), slab = $(".slab"), pieces = [...document.querySelectorAll(".piece")];
-const narrow = () => innerWidth < 760;
+const narrow = () => innerWidth < 760 && (innerHeight >= 540 || innerWidth < 480); // the pieces on top of each other, as in start.css
 
 /** Places the glass between the two names, and prints the names to meet it. */
 function poster(m) {
@@ -38,8 +38,8 @@ function poster(m) {
   canvas.width = W * scale; canvas.height = H * scale;
   const ink = canvas.getContext("2d");
   ink.scale(scale, scale); ink.fillStyle = "#fff";
-  const slabH = small ? Math.min(Math.max(room * 0.46, 176), 320) : Math.min(Math.max(room * 0.3, 140), 184);
-  const each = (room - slabH) / 2, dip = !glass ? -8 : small ? Math.min(9, slabH * 0.03) : slabH * 0.2; // how far the names reach behind the glass
+  const slabH = small ? Math.min(Math.max(room * 0.46, Math.min(176, room)), 320) : Math.min(Math.max(room * 0.3, Math.min(140, room * 0.62)), 184);
+  const each = Math.max((room - slabH) / 2, 0), dip = !glass ? -8 : small ? Math.min(9, slabH * 0.03) : slabH * 0.2; // how far the names reach behind the glass
   // Long names stand condensed and short ones expanded, so each fills the line.
   const fit = (name, tail) => {
     let best = null;
@@ -57,12 +57,14 @@ function poster(m) {
     return best;
   };
   const slabTop = top + each;
+  if (each < 14) ink.globalAlpha = 0; // no room for names: only the crests say who plays
   const home = fit(m.home, 0.78);
   ink.textAlign = "left"; ink.fillText(m.home, pad - home.size * 0.05, slabTop + dip);
   const away = fit(m.away, /[gjpqyQ,]/.test(m.away) ? 0.95 : 0.78), foot = slabTop + slabH - dip + away.size * 0.735;
   ink.textAlign = "right"; ink.fillText(m.away, W - pad - away.size * 0.01, foot);
   if (!glass) { // the same names as plain words
     const [first, , second] = $("#names").children;
+    first.style.opacity = second.style.opacity = each < 14 ? 0 : 1;
     Object.assign(first.style, { left: `${pad}px`, top: `${slabTop + dip}px`, fontSize: `${home.size}px`, fontStretch: `${home.percent}%` });
     Object.assign(second.style, { right: `${pad}px`, top: `${foot}px`, fontSize: `${away.size}px`, fontStretch: `${away.percent}%` });
   }
@@ -75,7 +77,7 @@ function poster(m) {
 const splitOf = ([h, d]) => (h + d / 2) / 100;
 
 function setWords(m) {
-  $("#names").replaceChildren(...[m.home, " v ", m.away].map((text, i) => { const part = el("span", i === 1 ? "v" : null); part.textContent = text; return part; }));
+  $("#names").replaceChildren(...[m.home, " v ", m.away].map((text, i) => { const part = el("span", i === 1 ? "visually-hidden" : null); part.textContent = text; return part; }));
   [m.home, null, m.away].forEach((name, i) => {
     $(".in", pieces[i]).replaceChildren(...[name ? crest(name) : null, el("b"), el("span", "to", name ? spoken(`for ${name} `) : null, name ? "to win" : "to draw")].filter(Boolean));
   });
@@ -166,7 +168,7 @@ function buildSteps() {
   document.documentElement.style.setProperty("--steps", steps.length);
   document.documentElement.classList.toggle("many", many);
   pick.replaceChildren(drop, ...steps.map(({ name, match, own }, i) => {
-    const short = narrow() && !own && (many || name === "Champions League") ? SHORT[name] ?? name : name;
+    const short = innerWidth < 760 && !own && (many || name === "Champions League") ? SHORT[name] ?? name : name;
     const button = el("button", null, crest(match.home), crest(match.away), el("span", "league", short));
     if (own) button.className = "own";
     button.type = "button"; button.setAttribute("aria-label", name);
@@ -326,17 +328,20 @@ gsap.ticker.add((time) => {
   const busy = state !== drawn; drawn = state;
   odd = !odd;
   if (!busy && (calm.matches || odd)) { last = 0; return; } // at rest the cloth needs only half the frames
+  if (busy && last) glass.pace((time - last) * 1000); // before drawing, because a new size empties the picture
   glass.draw(time);
-  if (busy && last) glass.pace((time - last) * 1000);
   last = busy ? time : 0;
 });
-let size = `${innerWidth} ${innerHeight}`;
+let drawnFor = [innerWidth, innerHeight];
 addEventListener("resize", () => {
-  const now = `${innerWidth} ${innerHeight}`; if (now === size) return;
-  const wide = size.split(" ")[0] !== String(innerWidth); size = now;
-  glass?.size();
-  if (!shown || (!wide && narrow())) return; // a phone's address bar coming and going
-  redraw();
+  const [width, height] = drawnFor;
+  if (width === innerWidth && height === innerHeight) return;
+  glass?.size(); drawn = ""; // a new size empties the picture
+  if (!shown || (width === innerWidth && narrow() && Math.abs(height - innerHeight) < 120)) return; // a phone's address bar coming and going
+  drawnFor = [innerWidth, innerHeight];
+  const first = scrollY <= (steps.length - 1) * height + 1; // still on the first screen: stay at its match
+  redraw(); ScrollTrigger.refresh();
+  if (first) goTo(spotOf(step), true);
 });
 
 // ---------------------------------------------------------------- Start
@@ -357,7 +362,7 @@ async function start() {
     return;
   }
   fillList(); fillCrests(); setUpTouch(); setUpScroll(); buildSteps();
-  if (history.state?.y) { scrollTo({ top: history.state.y, behavior: "instant" }); ScrollTrigger.update(); }
+  if (history.state?.y) { scrollTo({ top: history.state.y, behavior: "instant" }); ScrollTrigger.update(); history.replaceState(null, ""); }
   const end = stage.parentElement.offsetHeight - innerHeight;
   atStep(Math.round(Math.min(scrollY / Math.max(end, 1), 1) * (steps.length - 1)), scrollY ? { still: true } : undefined);
   document.fonts.ready.then(() => moveDrop(step, true));
