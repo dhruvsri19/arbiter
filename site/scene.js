@@ -186,7 +186,7 @@ export function keepPlace(selector) {
     }, 120);
   }, { passive: true });
   return () => {
-    if (mark?.node.isConnected) goTo(scrollY + mark.node.getBoundingClientRect().top - Math.min(mark.top, innerHeight / 2), true);
+    if (mark?.node.isConnected && mark.node.offsetHeight) goTo(scrollY + mark.node.getBoundingClientRect().top - Math.min(mark.top, innerHeight / 2), true);
   };
 }
 
