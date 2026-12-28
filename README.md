@@ -127,9 +127,11 @@ fail, the site stays as it was. To turn it on:
    hand (`workflow_dispatch`) to publish right away.
 
 It uses three secrets (**Settings > Secrets and variables > Actions**), all free:
-`FOOTBALL_DATA_KEY` (football-data.org: fixtures and the Champions League),
-`HIGHLIGHTLY_KEY` (Premier League and La Liga lineups) and `API_FOOTBALL_KEY`
-(Champions League lineups and injuries). A missing key only leaves that part out.
+`FOOTBALL_DATA_KEY` (football-data.org: fixtures, this season's results and the
+Champions League), `HIGHLIGHTLY_KEY` (Premier League and La Liga lineups, shots and
+xG) and `API_FOOTBALL_KEY` (Champions League lineups and injuries). The first one is
+required: without it the job stops and the site stays as it was. Without one of the
+others, only that part is left out.
 Highlightly and API-Football each allow 100 requests a day, shared between this
 job and your computer, so don't also run the collector at home every day.
 

@@ -79,13 +79,14 @@ def test_an_unknown_club_is_reported(web, capsys):
     assert "unknown club 'New Club FC'" in capsys.readouterr().err
 
 
-def test_a_full_minute_is_waited_for_once(web, short_lists, monkeypatch):
+@pytest.mark.parametrize("code", [429, 500])
+def test_a_busy_service_is_asked_once_more(web, short_lists, monkeypatch, code):
     monkeypatch.setenv("FOOTBALL_DATA_KEY", "test")
-    web[0]["/SA/"] = [HTTPError("", 429, "", None, None)]  # raised once, then the list is empty
+    web[0]["/SA/"] = [HTTPError("", code, "", None, None)]  # raised once, then the list is empty
     assert results.read("2627", "I1").empty
     results.org_matches.cache_clear()
     results._read.cache_clear()
-    web[0]["/SA/"] = [HTTPError("", 429, "", None, None), HTTPError("", 429, "", None, None)]
+    web[0]["/SA/"] = [HTTPError("", code, "", None, None), HTTPError("", code, "", None, None)]
     with pytest.raises(HTTPError):
         results.read("2627", "I1")
 
@@ -180,3 +181,25 @@ def test_nothing_is_recorded_from_old_results(monkeypatch, tmp_path):
     monkeypatch.delenv("FOOTY_RESULTS_URL", raising=False)
     with pytest.raises(build.SourceError, match="FOOTBALL_DATA_KEY"):
         build._build_all(pd.Timestamp("2026-12-28"), 14, record=True, ledger_path=tmp_path / "ledger.csv")
+
+
+def test_negative_or_endless_values_are_unknown():
+    assert [results.as_number(value) for value in (-1, "nan", "inf", None, 0)] == [None, None, None, None, 0]
+
+
+def test_this_seasons_table_has_the_saved_numbers(web, short_lists, monkeypatch, tmp_path):
+    save_matches(tmp_path, saved=5)
+    monkeypatch.setattr(collect_current, "CACHE", tmp_path)
+    monkeypatch.setenv("FOOTBALL_DATA_KEY", "test")
+    web[0]["/PL/"] = [played("Arsenal FC", "Chelsea FC", (1, 0))]
+    row, = results.read("2627", "E0").to_dict("records")
+    assert (row["HxG"], row["AS"]) == (1.7, 6)
+
+
+def test_a_fixture_list_cut_short_is_refused(web, monkeypatch, capsys):
+    from footy import fixtures
+    monkeypatch.delenv("FOOTY_FIXTURES_URL", raising=False)
+    monkeypatch.setenv("FOOTBALL_DATA_KEY", "test")
+    monkeypatch.setattr(fixtures, "_rows_from_openfootball", lambda league, season: [])
+    web[0]["/PL/"] = [played("Arsenal FC", "Chelsea FC", (None, None), status="TIMED")]
+    assert fixtures.load_fixtures("E0").empty and "using openfootball" in capsys.readouterr().err

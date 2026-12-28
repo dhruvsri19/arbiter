@@ -102,8 +102,7 @@ def parse_champions_league(matches):
         home, away = match["homeTeam"]["name"], match["awayTeam"]["name"]
         if not home or not away:
             continue  # a knockout tie that is not drawn yet
-        # fullTime includes extra time and even penalties, so prefer regularTime.
-        score = match["score"].get("regularTime") or match["score"]["fullTime"]
+        score, _ = results.goals_after_90(match)
         played = match["status"] == "FINISHED"
         if played and (score["home"] is None or score["away"] is None):
             # One missing number would spoil the whole fit without any error.

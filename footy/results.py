@@ -29,8 +29,8 @@ CURRENT = "2627"
 TIMEOUT = 30
 PER_MINUTE = 9  # football-data.org allows 10 requests a minute
 
-# league -> (openfootball file, football-data.org code or None, time zone of its grounds)
-# Without a code there are no results for this season: the free plan leaves that league out.
+# league -> (openfootball file, football-data.org code, time zone of its grounds)
+# Only leagues that both sources have: smaller ones are missing from football-data.org's free plan.
 LEAGUES = {
     "E0": ("en.1", "PL", "Europe/London"), "SP1": ("es.1", "PD", "Europe/Madrid"),
     "I1": ("it.1", "SA", "Europe/Rome"), "D1": ("de.1", "BL1", "Europe/Berlin"),
@@ -99,10 +99,6 @@ SAME_NAME = {"Holstein Kiel", "Paris FC", "Boavista", "Gil Vicente", "AVS", "AZ 
              "Go Ahead Eagles", "NAC Breda", "PSV Eindhoven", "Sparta Rotterdam", "Vitesse"}
 
 
-class NoResults(Exception):
-    """This league has no results for this season in any source we may use."""
-
-
 # ---------------------------------------------------------------- football-data.org
 
 _asked = []  # when we asked, to stay below the limit per minute
@@ -126,9 +122,9 @@ def org_matches(code, year, key):
             with urlopen(request, timeout=TIMEOUT) as response:
                 return json.load(response)["matches"]
         except HTTPError as error:
-            if error.code != 429 or last_try:
+            if last_try or not (error.code == 429 or error.code >= 500):
                 raise
-            time.sleep(60)  # another step of the daily job used up this minute
+            time.sleep(60)  # this minute's requests are used up, or the service has a hiccup
 
 
 def org_season(league, year, key):
@@ -141,7 +137,7 @@ def org_season(league, year, key):
 
 
 def goals_after_90(match):
-    """(full time, half time) goals. fullTime can include extra time, so regularTime goes first."""
+    """(full time, half time) goals. fullTime can include extra time and even penalties, so regularTime goes first."""
     score = match["score"]
     return score.get("regularTime") or score["fullTime"], score.get("halfTime") or {}
 
@@ -206,8 +202,6 @@ def read(season, league):
     """One league's played matches of a season."""
     if template := os.environ.get("FOOTY_RESULTS_URL"):
         return pd.read_csv(template.format(season=season, league=league), encoding="latin-1", on_bad_lines="skip")
-    if league not in LEAGUES:
-        raise NoResults(league)
     return _read(season, league).copy()
 
 

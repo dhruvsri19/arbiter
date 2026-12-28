@@ -75,7 +75,7 @@ def load_champions_league():
 def champions_league_rows(matches):
     table = []
     for match in matches:
-        full, half = match["score"].get("regularTime") or match["score"]["fullTime"], match["score"].get("halfTime") or {}
+        full, half = results.goals_after_90(match)
         if match["status"] != "FINISHED" or full["home"] is None or full["away"] is None:
             continue
         home, away = (match[side]["name"] for side in ("homeTeam", "awayTeam"))
