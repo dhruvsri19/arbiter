@@ -136,5 +136,21 @@ def test_a_team_whose_league_failed_has_a_page_that_says_so():
     tables = [{"code": "SP1", "name": "La Liga", "rows": [{"team": "Celta", "position": 9, "played": 18, "points": 24}]}]
     celta = pack.pack_teams(schedule, [], tables, set())["Celta"]
     assert celta["matches"] == [] and celta["places"][0]["position"] == 9 and "La Liga" in celta["missing"]
-    assert pack.pack_teams(schedule, [], tables, set())["A"]["missing"] == ["Champions League"]  # La Liga is not its business
+    assert "Copa del Rey" in celta["missing"] and "FA Cup" not in celta["missing"]
+    arsenal = pack.pack_teams(schedule, [], tables, set())["A"]
+    assert "FA Cup" in arsenal["missing"] and not {"La Liga", "Copa del Rey"} & set(arsenal["missing"])
     assert pack.pack_teams([], [], tables, set()) == {}  # no schedule at all: no pages
+
+
+def test_cup_matches_are_told_from_each_side():
+    base = {"date": "2026-10-20", "kickoff": None, "status": "played", "home": "A", "away": "B"}
+    schedule = [{**base, "league": "E0", "score": [1, 0]},
+                {**base, "league": "LC", "score": [1, 1], "penalties": [6, 5]},
+                {**base, "league": "FAC", "score": [0, 2], "neutral": True, "extra_time": True}]
+    _, shootout, final = pack.pack_teams(schedule, [], [], set())["B"]["matches"]
+    assert (shootout["competition"], shootout["venue"], shootout["penalties"]) == ("Carabao Cup", "A", [5, 6])
+    assert (final["venue"], final["score"], final["extra_time"]) == ("N", [2, 0], True)
+
+
+def test_a_name_that_is_already_written_out_stays():
+    assert pack.with_full_names("AC Milan, Milan, Betis and Real Betis") == "AC Milan, AC Milan, Real Betis and Real Betis"

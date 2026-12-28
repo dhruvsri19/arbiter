@@ -3,7 +3,7 @@ import json
 import pandas as pd
 import pytest
 
-from footy import schedule
+from footy import collect, schedule
 
 
 def match(status="FINISHED", home="Arsenal FC", away="Manchester City FC", when="2026-12-20T16:30:00Z", **score):
@@ -44,10 +44,12 @@ def test_a_failing_league_leaves_the_others(tmp_path, monkeypatch, capsys):
         return {"matches": [match(**GOALS), match("TIMED", when="2027-01-02T15:00:00Z")]}
     monkeypatch.setenv("FOOTBALL_DATA_KEY", "secret-key")
     monkeypatch.setattr(schedule, "fetch", fetch)
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(schedule.cups, "season", lambda cache, now: [{"league": "LC", "date": "2026-12-15", "kickoff": None, "home": "A"}])
     out = tmp_path / "schedule.json"
     assert schedule.main(["--out", str(out)]) == 0
     found = json.loads(out.read_text())["matches"]
-    assert {entry["league"] for entry in found} == {"E0", "CL"}
+    assert {entry["league"] for entry in found} == {"E0", "CL", "LC"}
     assert [entry["date"] for entry in found] == sorted(entry["date"] for entry in found)
     assert "no SP1 matches" in capsys.readouterr().err
 

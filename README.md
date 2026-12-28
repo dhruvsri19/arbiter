@@ -17,11 +17,11 @@ Needs Python 3.10 or newer.
 ```sh
 python3 -m pip install -r requirements.txt
 python3 -m footy.build              # forecasts
-python3 -m footy.standings          # league tables; needs a free key, see below
-python3 -m footy.schedule           # the whole season's matches; same key
-python3 -m footy.gameplan           # what went wrong lately, and tactics
-python3 -m footy.collect_lineups    # lineups and injuries; needs free keys, see below
+python3 -m footy.collect_lineups    # lineups, injuries and cup matches; needs free keys, see below
 python3 -m footy.lineups            # who should play
+python3 -m footy.standings          # league tables; needs a free key, see below
+python3 -m footy.schedule           # the whole season's matches, cups included; same key
+python3 -m footy.gameplan           # what went wrong lately, and tactics
 python3 -m footy.pack               # splits the data into one small file per page
 python3 -m http.server -d site      # then open http://localhost:8000
 ```
@@ -219,6 +219,9 @@ great deal of betting money. Don't use this model to bet.
 - Fixtures: [openfootball](https://github.com/openfootball/football.json), public
   domain (CC0). It is updated by volunteers, so a rescheduled match can show its
   old date for a while.
+- Cups on the team pages (FA Cup, Carabao Cup, Copa del Rey, Europa League, Conference
+  League, Community Shield, Spanish Super Cup): Highlightly, with the lineups' key and at
+  most 10 requests a day (`footy/cups.py`). They are listed without a forecast or analysis.
 - Method: M. Dixon and S. Coles, "Modelling Association Football Scores and
   Inefficiencies in the Football Betting Market", *Applied Statistics*, 1997.
 

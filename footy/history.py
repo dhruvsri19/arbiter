@@ -15,6 +15,7 @@ from footy.build import describe, write_atomically
 from footy.postmortem import has, last_matches, league_averages
 from footy.preview import match_id
 from footy.ratings import MIN_MATCHES, STATISTICS, by_team, values
+from footy.standings import NAMES
 
 WITH_STATISTICS = {"E0", "SP1"}  # the others have goals and half-time goals only
 NUMBERS = [name for name in STATISTICS if name != "goals"]
@@ -102,7 +103,7 @@ def tell(code, rows, kickoffs):
 def make_history(schedule, read):
     """{"matches": [...]}. read(code) gives a league's statistics. One failing competition does not cost the others."""
     matches = []
-    for code in sorted({match["league"] for match in schedule}):
+    for code in sorted({match["league"] for match in schedule} & set(NAMES)):  # the cups are only listed
         try:
             played = [match for match in schedule if match["league"] == code and match["score"]]
             kickoffs = {(match["home"], match["away"], match["date"]): match["kickoff"] for match in played}

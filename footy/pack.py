@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 from data import LEAGUES
+from footy.cups import CUPS
 from footy.build import DEFAULT_OUT, ROOT, write_atomically
 from footy.preview import match_id
 from footy.standings import NAMES as LEAGUE_NAMES
@@ -37,8 +38,10 @@ FULL_NAMES = {
     "SK Slavia Praha": "Slavia Prague", "Sp Lisbon": "Sporting CP", "ŠK Slovan Bratislava": "Slovan Bratislava",
     "Ein Frankfurt": "Eintracht Frankfurt", "M'gladbach": "Mönchengladbach", "Sp Braga": "Braga", "Milan": "AC Milan",
 }
-# Longest first, and only whole words, so "Celta" never matches inside another name.
-SHORT_NAME = re.compile(r"(?<!\w)(" + "|".join(sorted(map(re.escape, FULL_NAMES), key=len, reverse=True)) + r")(?!\w)")
+# Longest first, and only whole words, so "Celta" never matches inside another name. The full
+# names are in it too, so that "AC Milan", which another source writes out, stays as it is.
+SHORT_NAME = re.compile(r"(?<!\w)(" + "|".join(sorted(map(re.escape, {*FULL_NAMES, *FULL_NAMES.values()}), key=len, reverse=True)) + r")(?!\w)")
+COMPETITIONS = {**LEAGUE_NAMES, **{code: cup.name for code, cup in CUPS.items()}}
 
 SITE = ROOT / "site"
 HOME_FIELDS = ("date", "time", "home", "away", "probs")
@@ -76,6 +79,13 @@ def team_id(name):
     return name.replace(" ", "-").replace("'", "").replace("/", "-")
 
 
+def concerns(code, league):
+    """Could a team of this league (None: neither of ours, or not known today) play in the competition?"""
+    if code in CUPS:
+        return league is not None and CUPS[code].league in (None, league)
+    return code not in LEAGUES or league in (None, code)
+
+
 def pack_teams(schedule, history, tables, forecasts):
     """{team id: everything its page shows}. forecasts: the ids of the matches that have a page of their own."""
     told = {(match["league"], match["date"], match["home"]): match for match in history}
@@ -84,12 +94,11 @@ def pack_teams(schedule, history, tables, forecasts):
     ours = {match[side] for match in schedule if match["league"] in LEAGUE_NAMES for side in ("home", "away")}
     ours |= {row["team"] for league in tables for row in league["rows"]}
     # A season always has matches, so a competition without any could not be downloaded today.
-    missing = {code for code in LEAGUE_NAMES if all(match["league"] != code for match in schedule)}
-    # A team in one country's league can't be in the other's.
-    at_home = {match[side] for match in schedule if match["league"] in LEAGUES for side in ("home", "away")}
-    teams = {name: {"id": team_id(name), "name": name, "places": [], "matches": [],
-                    "missing": [LEAGUE_NAMES[code] for code in LEAGUE_NAMES
-                                if code in missing and not (code in LEAGUES and name in at_home)]} for name in sorted(ours)}
+    missing = [code for code in COMPETITIONS if all(match["league"] != code for match in schedule)]
+    home = {row["team"]: league["code"] for league in tables if league["code"] in LEAGUES for row in league["rows"]}
+    home |= {match[side]: match["league"] for match in schedule if match["league"] in LEAGUES for side in ("home", "away")}
+    teams = {name: {"id": team_id(name), "name": name, "places": [], "matches": [], "ours": name in home,
+                    "missing": [COMPETITIONS[code] for code in missing if concerns(code, home.get(name))]} for name in sorted(ours)}
     for league in tables:
         for row in league["rows"]:
             teams[row["team"]]["places"].append({"code": league["code"], "league": league["name"],
@@ -101,9 +110,13 @@ def pack_teams(schedule, history, tables, forecasts):
             if match[side] not in teams:
                 continue
             entry = {**{key: match[key] for key in ("league", "date", "kickoff", "status")},
-                     "competition": LEAGUE_NAMES.get(match["league"]) or match["league"],
-                     "venue": "HA"[index], "opponent": match[other],
+                     "competition": COMPETITIONS.get(match["league"]) or match["league"],
+                     "venue": "N" if match.get("neutral") else "HA"[index], "opponent": match[other],
                      "score": match["score"][::1 - 2 * index] if match["score"] else None}
+            if match.get("extra_time"):
+                entry["extra_time"] = True
+            if match.get("penalties"):
+                entry["penalties"] = match["penalties"][::1 - 2 * index]
             if past:
                 entry |= {"verdict": past["sides"][index]["verdict"], "past": {"id": file_name(past["id"])[:-len(".json")]}}
             elif match["status"] == "to come" and ahead in forecasts:
@@ -178,7 +191,7 @@ def with_full_names(content):
     if isinstance(content, list):
         return [with_full_names(value) for value in content]
     if isinstance(content, str):
-        return SHORT_NAME.sub(lambda match: FULL_NAMES[match[0]], content)
+        return SHORT_NAME.sub(lambda match: FULL_NAMES.get(match[0], match[0]), content)
     return content
 
 

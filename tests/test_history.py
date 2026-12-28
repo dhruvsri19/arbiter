@@ -96,6 +96,10 @@ def test_europe_has_goals_only_and_two_meetings_stay_apart():
         ("CL_A_B_2026-10-09", "L", None, {}), ("CL_A_B_2026-10-01", "W", None, {})]
 
 
+def test_cups_have_no_analysis():
+    assert history.make_history([played(1, "A", "B", (1, 0), None, "LC")], None) == {"matches": []}
+
+
 def test_without_a_schedule_nothing_is_written(tmp_path):
     history.write_history(tmp_path / "schedule.json", tmp_path / "history.json", None)
     assert not list(tmp_path.iterdir())

@@ -6,13 +6,22 @@ const app = document.getElementById("app");
 const COMING_SHOWN = 6; // the rest of the season is one tap away
 const PLAYED_SHOWN = 10;
 const RESULTS = { W: "Won", D: "Drew", L: "Lost" };
-const OPEN = { "under way": "Under way", moved: "Postponed", off: "Cancelled" };
+const VENUES = { H: "Home", A: "Away", N: "Neutral ground" };
+const OPEN = { "no result": "Result to come", "under way": "Under way", moved: "Postponed", off: "Cancelled" };
 
 const shortDay = (date) => formatShortDate(date).replace(/ \d+$/, "");
 const resultOf = ([ours, theirs]) => (ours > theirs ? "W" : ours < theirs ? "L" : "D");
 
 /** Day and time in India. Before the time is fixed, the league's day is only the middle of the round. */
 const whenOf = (match) => (match.kickoff ? momentInIndia(match.kickoff) : { date: match.date, time: null });
+
+/** How a cup match was settled after 90 minutes, or null. The score is the one after extra time. */
+function endingOf({ penalties, extra_time: extraTime }) {
+  if (penalties) {
+    return `${penalties[0] > penalties[1] ? "Won" : "Lost"} ${penalties.join("–")} on penalties`;
+  }
+  return extraTime ? "After extra time" : null;
+}
 
 /** What stands at the end of a row: the result, the kickoff, or why there is none. */
 function renderEnd(match) {
@@ -32,7 +41,7 @@ function renderMatch(match, team) {
     el("span", "season-when", el("span", null, match.status === "moved" ? "New date to come" : shortDay(whenOf(match).date)), el("span", "quiet", match.competition)),
     crest(match.opponent),
     el("span", "season-opponent", el("strong", null, match.opponent),
-      el("span", "quiet", [match.venue === "H" ? "Home" : "Away", match.verdict, match.forecast ? "Forecast and game plan" : null].filter(Boolean).join(" · "))),
+      el("span", "quiet", [VENUES[match.venue], endingOf(match), match.verdict, match.forecast ? "Forecast and game plan" : null].filter(Boolean).join(" · "))),
     renderEnd(match));
   if (address) {
     row.href = address;
@@ -61,13 +70,13 @@ function renderTeam(team) {
   const coming = [...open.filter((match) => !undated(match)), ...open.filter(undated)];
   const head = el("div", "team-head", crest(team.name), el("div", null, el("h1", null, team.name),
     ...team.places.map((place) => el("p", null, placeOf(place))),
-    team.missing.length ? el("p", "quiet", `Not loaded today, so not in these lists: ${team.missing.join(", ")}.`) : null));
+    team.missing.length ? el("p", "quiet", `Not in these lists today: ${team.missing.join(", ")}.`) : null));
   return el("div", "page team-page", head, el("div", "sides",
-    renderList("Coming up", "Open a match with a forecast for its game plan and line-ups. The others get theirs when they are among the next ones, and their dates can still change.",
+    renderList("Coming up", "Open a match with a forecast for its game plan and line-ups. The other league and Champions League matches get theirs when they are among the next ones. Cup matches are only listed. Dates can still change.",
       coming, COMING_SHOWN, team, "No matches to come in our data."),
-    renderList("Played", played.some(({ past }) => past) ? "Open a match to see how both teams played." : "Only the scores are available today.",
+    renderList("Played", played.some(({ past }) => past) ? "Open a league or Champions League match to see how both teams played." : "Only the scores are available today.",
       played, PLAYED_SHOWN, team, team.missing.length ? "No played matches in our data today." : "No matches played yet this season.")),
-    el("p", "quiet", "League and Champions League matches only. Other cups and European competitions are not covered yet."));
+    el("p", "quiet", team.ours ? "Friendlies and the UEFA Super Cup are not covered." : "Only this team's Champions League matches are covered."));
 }
 
 async function start() {
