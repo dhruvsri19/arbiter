@@ -28,7 +28,7 @@ are the two clubs', meeting behind their crests. There is no light version.
   on `about.html`, behind one quiet link.
 - **The starting page** belongs to no single league (`showStart` in `site/home.js`). A new
   visitor reads what Arbiter does. Someone with favourite teams sees their next match instead,
-  whatever the competition. Below, each competition has a door: the closest of its next ten matches, the top four
+  whatever the competition. Below, each competition has a door: its closest match, the top four
   of its table, and the ways to all its matches and the full table. The three matches that
   start soonest close the page. The name Arbiter in the header leads here, and a league has its
   code in the address, as in `index.html#SP1`.

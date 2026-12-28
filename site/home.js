@@ -7,7 +7,6 @@ import { goTo, keepData, keptData, placeNow, rememberPlace, returnToPlace } from
 const app = document.getElementById("app");
 const DAYS_SHOWN = 3; // later match days are one tap away, so the page stays short
 const YOURS_SHOWN = 6; // the same for the matches of favourite teams
-const NEXT = 10; // the closest call is looked for among this many matches
 const START_SHOWN = 3; // and for each list on the starting page
 const NO_PLAN = "The forecast and both teams' recent matches. No game plan for this one yet.";
 
@@ -33,17 +32,12 @@ function renderCard(fixture, withDay = false, tag = "li") {
   return el(tag, "card-place", paintField(card, fixture, percents));
 }
 
-/** The closest of the next ten matches, or null while none of them has a game plan. */
+/** The closest of the next ten matches that have a game plan. */
 function closestCall(matches) {
   const gap = ({ probs }) => Math.abs(probs.home - probs.away);
-  const next = matches.slice(0, NEXT);
-  return next.some(({ headline }) => headline) ? next.reduce((best, other) => (gap(other) < gap(best) ? other : best)) : null;
+  const next = matches.filter((fixture) => fixture.headline).slice(0, 10);
+  return next.length ? next.reduce((best, other) => (gap(other) < gap(best) ? other : best)) : null;
 }
-
-/** What to write above the closest call: how many matches it was compared with. */
-const closestLabel = (matches) => (matches.length > 1 ? `The closest of the next ${Math.min(matches.length, NEXT)}` : "The next match");
-
-const toStart = (matches) => matches.filter(({ kickoff }) => !hasStarted(kickoff));
 
 function renderFeature(fixture, label) {
   const go = el("a", "button", "Step inside the match");
@@ -138,7 +132,7 @@ function renderDoor(league, matches) {
   links.forEach((link) => link.prepend(spoken(`${league.name}: `)));
   return el("section", "door",
     el("div", "door-head", el("h2", null, league.name),
-      el("p", "quiet", closest ? closestLabel(matches) : pick ? "The next match" : "Nothing coming up right now")),
+      el("p", "quiet", closest ? "The closest call coming up" : pick ? "The next match" : "Nothing coming up right now")),
     pick ? renderCard(pick, true, "div") : el("div"),
     league.leaders?.length ? renderLeaders(league) : el("div"),
     el("div", "door-links", ...links));
@@ -146,13 +140,13 @@ function renderDoor(league, matches) {
 
 /** All competitions on one page: the visitor's teams first, then a door into each league, then what is on soon. */
 function showStart(data, names) {
-  const leagues = data.leagues.map((league) => ({ league, matches: toStart(inOrder(league)) }));
+  const leagues = data.leagues.map((league) => ({ league, matches: inOrder(league).filter(({ kickoff }) => !hasStarted(kickoff)) }));
   const all = byKickoff(data.leagues.flatMap(inOrder));
   const yours = matchesOf(names, all);
   const shown = new Set([...yours, ...leagues.map(({ matches }) => closestCall(matches) ?? matches[0])].map((fixture) => fixture?.id));
-  const soon = toStart(all).filter(({ id }) => !shown.has(id)).slice(0, START_SHOWN);
+  const soon = all.filter(({ id, kickoff }) => !shown.has(id) && !hasStarted(kickoff)).slice(0, START_SHOWN);
   app.replaceChildren(...[
-    yours.length ? el("h1", "visually-hidden", "Your teams' matches") : renderWelcome(!names.length),
+    yours.length ? el("h1", "visually-hidden", "Upcoming matches") : renderWelcome(!names.length),
     yours.length ? renderFeature(yours[0], openingLabel(yours[0], names)) : null,
     el("div", "page", ...[
       renderYours(yours.slice(1), START_SHOWN),
@@ -186,11 +180,11 @@ function show(data, code) {
   }
   const matches = inOrder(league);
   const yours = matchesOf(names, matches);
-  const first = yours[0] ?? closestCall(toStart(matches));
+  const first = yours[0] ?? closestCall(matches);
   const rest = matches.filter((fixture) => fixture !== first && !yours.includes(fixture));
   app.replaceChildren(
     el("h1", "visually-hidden", `Upcoming ${league.name} matches`),
-    ...(first ? [renderFeature(first, yours.length ? openingLabel(first, names) : closestLabel(toStart(matches)))] : []),
+    ...(first ? [renderFeature(first, yours.length ? openingLabel(first, names) : "The closest call coming up")] : []),
     el("div", "page", ...[
       league.table ? renderTableLink(league) : null,
       renderYours(yours.slice(1)),
@@ -239,9 +233,7 @@ async function start() {
     markOpenLeague();
     addEventListener("hashchange", () => {
       if (location.hash === "#app") {
-        // The skip link: the page stays the same, and so does the league in its address.
-        history.replaceState(history.state, "", app.dataset.league ? `#${app.dataset.league}` : location.pathname);
-        return;
+        return; // the skip link: the page stays the same
       }
       update();
       scrollTo(0, 0);

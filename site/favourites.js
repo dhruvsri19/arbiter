@@ -81,10 +81,7 @@ export const matchesOf = (names, matches, now = Date.now()) =>
   matches.filter(playsFor(names)).filter(({ kickoff }) => toCome(kickoff, now));
 
 /** What to write above the first match. */
-export function openingLabel({ home, away, kickoff }, names, now = Date.now()) {
+export function openingLabel({ home, away }, names) {
   const mine = [home, away].filter((name) => names.includes(name));
-  if (hasStarted(kickoff, now)) {
-    return `${mine.length === 2 ? "Your teams" : mine[0]} have kicked off`;
-  }
   return mine.length === 2 ? "Your teams meet" : `Next for ${mine[0]}`;
 }
