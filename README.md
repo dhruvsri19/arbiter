@@ -127,6 +127,8 @@ fail, the site stays as it was. To turn it on:
    with **All Projects**, and save it as the secret `VERCEL_TOKEN`. The first run
    creates the Vercel project `arbiter-football`. When the token expires, the
    **vercel** job fails until you save a new one.
+   Don't import the repository into Vercel: it has no built site in it. `vercel.json`
+   turns off Vercel's own builds in case it is imported.
 3. Open the **Actions** tab and run the **Daily predictions** workflow once by
    hand (`workflow_dispatch`) to publish right away.
 
