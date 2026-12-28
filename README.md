@@ -3,7 +3,7 @@
 For every upcoming Premier League, La Liga and Champions League match: what went
 wrong in each team's last ten, what each side should do about it against this
 opponent, who should play and who is injured, next to the chance of each result
-and, inside each match, the likely score. Site: https://dhruvsri19.github.io/arbiter/
+and, inside each match, the likely score. Site: https://arbiter-football.vercel.app/
 
 The forecast is a Dixon-Coles goals model, compared in backtests with the
 bookmakers (or a simple baseline where there are no free odds). The tactics follow
@@ -117,16 +117,24 @@ the ledger is read for scoring only and never written.
 
 `.github/workflows/daily.yml` runs the tests, makes the forecasts, commits new
 ones to `ledger/predictions.csv`, downloads lineups and injuries, builds the
-plans and publishes `site/` to GitHub Pages every day at 06:17 UTC (11:47 IST).
+plans and publishes `site/` to Vercel every day. It is scheduled for 06:17 UTC
+(11:47 IST), but GitHub often starts it hours later.
 If lineups or plans fail, the forecasts are still published. If the forecasts
 fail, the site stays as it was. To turn it on:
 
 1. Create a GitHub repository and push this project.
-2. In **Settings > Pages > Source**, choose **GitHub Actions**.
+2. Create a [Vercel access token](https://vercel.com/account/tokens) for your team
+   with **All Projects**, and save it as the secret `VERCEL_TOKEN`. The first run
+   creates the Vercel project `arbiter-football`. When the token expires, the
+   **vercel** job fails until you save a new one.
 3. Open the **Actions** tab and run the **Daily predictions** workflow once by
    hand (`workflow_dispatch`) to publish right away.
 
-It uses three secrets (**Settings > Secrets and variables > Actions**), all free:
+While the repository is public, the same site also goes to GitHub Pages. That part
+skips itself once the repository is private, because GitHub's free plan has no
+Pages for private repositories.
+
+The data uses three more secrets (**Settings > Secrets and variables > Actions**), all free:
 `FOOTBALL_DATA_KEY` (football-data.org: fixtures and the Champions League),
 `HIGHLIGHTLY_KEY` (Premier League and La Liga lineups) and `API_FOOTBALL_KEY`
 (Champions League lineups and injuries). A missing key only leaves that part out.

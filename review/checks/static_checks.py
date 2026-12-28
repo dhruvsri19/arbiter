@@ -68,7 +68,7 @@ def site_loads_nothing_from_outside_but_crests():
     bad = []
     for f in [*(ROOT / "site").glob("*.html"), *(ROOT / "site").glob("*.js"), ROOT / "site/style.css"]:
         t = f.read_text(encoding="utf-8")
-        bad += [f"{f.name}: {u}" for u in re.findall(r"(?:src|(?<!<a )href)=\"([^\"#]+)\"|url\(\"([^\"]+)\"\)|from \"([^\"]+)\"", t) for u in u if u and (u.startswith("http") or not (ROOT / "site" / re.sub("^/arbiter/", "./", u).split("?")[0]).exists())]
+        bad += [f"{f.name}: {u}" for u in re.findall(r"(?:src|(?<!<a )href)=\"([^\"#]+)\"|url\(\"([^\"]+)\"\)|from \"([^\"]+)\"", t) for u in u if u and (u.startswith("http") or not (ROOT / "site" / re.sub("^/", "./", u).split("?")[0]).exists())]
         if re.search(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(", t): bad.append(f.name + " writes HTML from text")
     some(bad)
 

@@ -39,8 +39,8 @@ def make_site(root):
         encoding="utf-8",
     )
     (site / "404.html").write_text(
-        '<link rel="stylesheet" href="/arbiter/style.css">\n'
-        '<link rel="preload" href="/arbiter/fonts/font.woff2" as="font">\n',
+        '<link rel="stylesheet" href="/style.css">\n'
+        '<link rel="preload" href="/fonts/font.woff2" as="font">\n',
         encoding="utf-8",
     )
     return site
@@ -63,8 +63,8 @@ def test_rewrites_all_address_kinds_with_one_shared_version(tmp_path):
     assert f'href="fonts/font.woff2?v={version}"' in index
     assert f'href="style.css?v={version}"' in index
     assert f'src="app.js?v={version}"' in index
-    assert f'href="/arbiter/style.css?v={version}"' in not_found
-    assert f'href="/arbiter/fonts/font.woff2?v={version}"' in not_found
+    assert f'href="/style.css?v={version}"' in not_found
+    assert f'href="/fonts/font.woff2?v={version}"' in not_found
     assert f'from "./dep.js?v={version}"' in js
     assert f'import("./lazy.js?v={version}")' in js
     assert f'import "./side.js?v={version}"' in js
