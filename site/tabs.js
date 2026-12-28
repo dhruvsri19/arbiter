@@ -8,6 +8,9 @@ const WIDE = matchMedia("(min-width: 900px)"); // the same width as in style.css
 /** How many steps in the browser's history are tabs opened on this page. */
 export const openedTabs = () => history.state?.opened ?? 0;
 
+/** Opens a part from elsewhere on the page. On a wide screen all parts are open already. */
+export const openTab = (id) => { if (!WIDE.matches) document.getElementById(`tab-${id}`).click(); };
+
 /**
  * Puts the panels into the page in reading order. tabOrder lists their ids in
  * the order of the tabs. before: what stands above the tabs. The open tab is in the address, as in "#last-ten".

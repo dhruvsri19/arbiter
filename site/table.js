@@ -3,7 +3,7 @@ import { crest, el, loadData, markDrop, renderProblem, sheet, spoken, teamAddres
 import { savedTeams } from "./favourites.js";
 import { formatGeneratedAt } from "./format.js";
 import { flagsOf } from "./opening.js";
-import { openScene, startScene } from "./scene.js";
+import { goTo, openScene, startScene } from "./scene.js";
 
 const app = document.getElementById("app");
 
@@ -79,7 +79,7 @@ function renderTable(league, updated) {
       renderRow(row, names.includes(row.team), lines.some(({ after }) => after === i + 1), league.code))));
   table.setAttribute("aria-labelledby", "title");
   const notes = [...lines.map(({ text }) => text), ...league.rows.filter(({ deducted }) => deducted).map(deduction)];
-  return el("div", "page table-page", sheet(el("section", "part", table, el("p", "quiet", notes.join(" ")), el("p", "quiet", formatGeneratedAt(updated)))));
+  return el("div", "page", sheet(el("section", "part", table, el("p", "quiet", notes.join(" ")), el("p", "quiet", formatGeneratedAt(updated)))));
 }
 
 function markLeague(code) {
@@ -115,7 +115,7 @@ async function start() {
     show(data);
     addEventListener("hashchange", () => {
       show(data);
-      scrollTo(0, 0);
+      goTo(0, true);
     });
   } catch (error) {
     console.error(error);

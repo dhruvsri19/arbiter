@@ -172,7 +172,7 @@ summary::-webkit-details-marker{display:none}
 .card:focus-visible,.season-match:focus-visible{outline-offset:-2px;border-radius:26px}
 .card-crests{display:flex;gap:8px}
 .card-words{display:grid;gap:3px}
-.card strong{font-size:clamp(19px,1.7vw,23px);line-height:1.15;font-weight:600;letter-spacing:-.025em}
+.card h3{font-size:clamp(19px,1.7vw,23px);line-height:1.15;font-weight:600;letter-spacing:-.025em}
 .card-question{color:var(--soft);line-height:1.35;text-wrap:pretty}
 .card-when{display:grid;text-align:right;font-weight:550;line-height:1.3}
 .card-when span{font-weight:400;color:var(--soft);font-size:15px}
@@ -278,7 +278,7 @@ html:has(.picker){overflow:hidden}
   .chips{flex-wrap:nowrap;margin-inline:-20px;padding-inline:14px;overflow-x:auto;scrollbar-width:none}
   .player-name{font-size:11.5px}
 }
-@media (max-width:759px) and (min-height:540px),(max-width:479px){.place .in,.place .in:not(:has(.crest)){grid-template-columns:auto auto auto;justify-content:start;padding-inline:22px}.place{place-items:center stretch}.place .in .crest{grid-row:auto}}
+@media (max-width:759px) and (min-height:540px),(max-width:479px){.place .in,.place .in:not(:has(.crest)){grid-template-columns:auto auto auto;justify-content:start;padding-inline:22px}.place{place-items:center stretch;min-height:62px}.place .in .crest{grid-row:auto}}
 @media (max-width:359px){
   .page--words .main{padding:0 20px;font-size:16px}
   .tabs>*{padding:0 6px;font-size:14px}

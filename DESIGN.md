@@ -61,7 +61,7 @@ takes them on, and everything else is white, black or clear. There is no light v
   where a new visitor is asked once, in a dialog over the page
   (`site/picker.js`). On `matches.html` each league then opens with their next match, and their other
   matches follow before the rest. The names are kept in the browser only
-  (`site/favourites.js`). "Your teams" in the header changes them.
+  (`site/favourites.js`). "Your teams" beside the competitions changes them.
 - **All matches** (`matches.html`, `site/home.js`): one competition at a time. The favourites' next match or the
   closest call opens it, then a sheet for each day. A row has both crests, the question, the
   three chances as a small slab, and the time.

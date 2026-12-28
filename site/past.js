@@ -27,7 +27,7 @@ function renderSide(side) {
 
 /** The first screen: the score takes the place of the chances, and neither side gets more room. */
 function renderTop(match, from) {
-  const goals = (i, side) => piece(side, { name: match[side], value: String(match.score[i]), word: match.score[i] === 1 ? "goal" : "goals", share: 50 });
+  const goals = (i, side) => piece(side, { name: match[side], value: String(match.score[i]), word: match.score[i] === 1 ? "goal" : "goals", about: ` for ${match[side]}`, share: 50 });
   const line = (id, text) => { const node = el("p", null, text); node.id = id; return node; };
   const back = el("a", "press share", from ? `${from.name}: the season` : "League tables");
   back.id = "back";

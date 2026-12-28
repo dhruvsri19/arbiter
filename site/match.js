@@ -4,7 +4,7 @@ import { crest, dressIn, el, glassy, loadData, percentsOf, renderProblem, sheet,
 import { enDash, formatDate, formatShortDate, kickoffInIndia } from "./format.js";
 import { flagsOf } from "./opening.js";
 import { $, goTo, openScene, piece, renderStage, setUpTouch, startScene } from "./scene.js";
-import { arrange, openedTabs } from "./tabs.js";
+import { arrange, openedTabs, openTab } from "./tabs.js";
 
 const app = document.getElementById("app");
 const SIDES = ["home", "away"];
@@ -66,13 +66,14 @@ function renderShare(title) {
 /** The first screen, as on the starting page: flags, names, the three chances, and the question. */
 function renderTop(league, fixture, plan, pages) {
   const percents = percentsOf(fixture), kickoff = kickoffInIndia(league.code, fixture.date, fixture.time);
-  const chance = (i, side, word) => piece(side, { name: side === "draw" ? null : fixture[side], value: `${percents[i]}%`, word, share: percents[i],
+  const chance = (i, side, word) => piece(side, { name: side === "draw" ? null : fixture[side], value: `${percents[i]}%`, word, share: percents[i], lead: side === "draw" ? null : `for ${fixture[side]} `,
     href: teamAddress(pages[i / 2]), about: pages[i / 2] ? ", the team's season" : null });
   const line = (id, text) => { const node = el("p", null, text); node.id = id; return node; };
-  const go = el("a", "main press", plan ? "See both game plans" : "See the line-ups");
+  const go = el("a", "main press", plan ? "See both game plans" : "See the forecast");
   go.href = "#app";
   go.addEventListener("click", (event) => {
     event.preventDefault();
+    openTab("plan");
     const target = $(".page");
     goTo(target.getBoundingClientRect().top + scrollY - 84);
     target.tabIndex = -1; target.focus({ preventScroll: true });

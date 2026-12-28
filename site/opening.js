@@ -13,8 +13,8 @@ const parts = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 /**
  * The two flags. Each club flies its own first colour, unless they would look
- * the same. That is less strict than on a match page (see matchColours), because
- * here each club's name is written on its flag.
+ * the same. That is less strict than for shirts and bars (see matchColours),
+ * because each club's name is written on its flag.
  */
 export function flagsOf(home, away) {
   const [h, a] = [club(home).fields[0], club(away).fields[0]];

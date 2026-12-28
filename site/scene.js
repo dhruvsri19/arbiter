@@ -46,7 +46,8 @@ export function poster(m) {
   canvas.width = W * scale; canvas.height = H * scale;
   const ink = canvas.getContext("2d");
   ink.scale(scale, scale); ink.fillStyle = "#fff";
-  const slabH = small ? Math.min(Math.max(room * 0.46, Math.min(176, room)), 320) : Math.min(Math.max(room * 0.3, Math.min(140, room * 0.62)), 184);
+  const stack = slab.children.length * ((parseFloat(getComputedStyle(slab.firstElementChild).minHeight) || 0) + 8) - 8; // the least that pieces on top of each other need
+  const slabH = small ? Math.min(Math.max(room * 0.46, Math.min(Math.max(stack, 176), room)), 320) : Math.min(Math.max(room * 0.3, Math.min(140, room * 0.62)), 184);
   const each = Math.max((room - slabH) / (m.away ? 2 : 1), 0), dip = !glass ? -8 : small ? Math.min(9, slabH * 0.03) : slabH * 0.2; // how far the names reach behind the glass
   // Long names stand condensed and short ones expanded, so each fills the line.
   const fit = (name, tail) => {
@@ -69,11 +70,12 @@ export function poster(m) {
   const asWords = (node, side, y, { size, percent }) => { // without WebGL: the same names as plain words
     if (!glass) Object.assign(node.style, { opacity: each < 14 ? 0 : 1, [side]: `${pad}px`, top: `${y}px`, fontSize: `${size}px`, fontStretch: `${percent}%` });
   };
-  const home = fit(m.home, 0.78);
-  const spare = m.away ? 0 : Math.max(each + dip - home.size * 0.78, 0); // a short name alone: name and glass move to the middle
+  const hang = /[gjpqyQ]/.test(m.home) ? 0.2 : 0; // letters that hang below the line must not run behind the numbers
+  const home = fit(m.home, 0.78 + hang), line = -hang * home.size + dip;
+  const spare = m.away ? 0 : Math.max(each + dip - home.size * (0.78 + hang), 0); // a short name alone: name and glass move to the middle
   const slabTop = top + each - spare / 2;
-  ink.textAlign = "left"; ink.fillText(m.home, pad - home.size * 0.05, slabTop + dip);
-  asWords(first, "left", slabTop + dip, home);
+  ink.textAlign = "left"; ink.fillText(m.home, pad - home.size * 0.05, slabTop + line);
+  asWords(first, "left", slabTop + line, home);
   if (m.away) {
     const away = fit(m.away, /[gjpqyQ,]/.test(m.away) ? 0.95 : 0.78), foot = slabTop + slabH - dip + away.size * 0.735;
     ink.textAlign = "right"; ink.fillText(m.away, W - pad - away.size * 0.01, foot);
@@ -100,10 +102,13 @@ export function firstDrop(tl, slab, insides) {
     .set(slab, { clearProps: "transform" });
 }
 
+const touched = new WeakSet();
 /** Buttons give way under the finger; the white ones also lean after the pointer, and their light follows it. */
 export function setUpTouch() {
   if (calm.matches) return;
   document.querySelectorAll(".press").forEach((node) => {
+    if (touched.has(node)) return;
+    touched.add(node);
     const gel = { type: "spring", stiffness: 520, damping: 14 };
     node.addEventListener("pointerdown", () => Motion.animate(node, { scale: 0.93 }, { type: "spring", stiffness: 700, damping: 30 }));
     node.addEventListener("pointerup", () => Motion.animate(node, { scale: 1 }, gel));
@@ -125,7 +130,15 @@ export function setUpScroll() {
   addEventListener("pointermove", (e) => { lx((e.clientX / innerWidth - 0.5) * 1.8); ly(-0.55 - (1 - e.clientY / innerHeight) * 0.5); }, { passive: true });
   return lenis;
 }
-export const goTo = (y, now) => (lenis ? lenis.scrollTo(y, { immediate: now || calm.matches, duration: 1.1 }) : scrollTo({ top: y, behavior: now || calm.matches ? "instant" : "smooth" }));
+/** Every jump goes through here: a page that is still gliding would undo a plain scrollTo. */
+export function goTo(y, now = false) {
+  if (!lenis) {
+    scrollTo({ top: y, behavior: now || calm.matches ? "instant" : "smooth" });
+    return;
+  }
+  lenis.resize(); // the page may have grown a moment ago
+  lenis.scrollTo(y, { immediate: now, duration: 1.1 });
+}
 
 const bar = $(".bar");
 /** past: how far the page has moved on from its first screen. covered: words already slide under the bar, and only the browser's own blur can soften those. */
@@ -159,12 +172,30 @@ export function clock(before) {
 /** Whether a new window size is only a phone's address bar coming or going. */
 export const onlyBar = ([width, height]) => width === innerWidth && phone.matches && narrow() && Math.abs(height - innerHeight) < 120;
 
+/**
+ * Remembers what the reader has in view, among the elements of a selector.
+ * Returns a function that brings it back to the same height after the page got a new shape.
+ */
+export function keepPlace(selector) {
+  let mark = null, resting = 0;
+  addEventListener("scroll", () => {
+    clearTimeout(resting);
+    resting = setTimeout(() => {
+      const node = [...document.querySelectorAll(selector)].find((n) => n.offsetHeight && n.getBoundingClientRect().top >= 90);
+      mark = node && { node, top: node.getBoundingClientRect().top };
+    }, 120);
+  }, { passive: true });
+  return () => {
+    if (mark?.node.isConnected) goTo(scrollY + mark.node.getBoundingClientRect().top - Math.min(mark.top, innerHeight / 2), true);
+  };
+}
+
 // ---------------------------------------------------------------- The pages other than the starting one
 
-/** One piece of the slab. name: the club whose crest it carries. href: where it leads, if anywhere. */
-export function piece(side, { name = null, value, word, share, href = null, about = null }) {
+/** One piece of the slab. name: the club whose crest it carries. lead and about: what a screen reader says before and after the word. href: where it leads, if anywhere. */
+export function piece(side, { name = null, value, word, share, href = null, lead = null, about = null }) {
   const inside = el(href ? "a" : "p", "in", name ? crest(name) : null, el("b", null, value),
-    el("span", "to", name ? spoken(`for ${name} `) : null, word), about ? spoken(about) : null);
+    el("span", "to", lead ? spoken(lead) : null, word), about ? spoken(about) : null);
   if (href) inside.href = href;
   const node = glassy(el("div", `piece ${side}`, inside), { group: 1, r: 44 });
   node.style.flexGrow = share;
@@ -235,11 +266,14 @@ export function startScene() {
     // On the first screen only the printed names pass under the bar, until the slab comes.
     moveOn(past, top ? past > $(".slab").offsetTop - 84 : y > 4);
   });
+  const backToPlace = keepPlace(".page :is(h2, h3, h4, li, tr, .order, .result, summary)");
   addEventListener("resize", () => {
     if (size[0] === innerWidth && size[1] === innerHeight) return;
     resized();
     if (onlyBar(size)) return;
+    const first = $("#top") && scrollY < size[1] / 2; // still on the first screen
     size = [innerWidth, innerHeight];
-    redraw(); lenis?.resize();
+    redraw();
+    if (!first && scrollY > 0) backToPlace();
   });
 }

@@ -5,7 +5,7 @@ import { formatDate, groupByDate, kickoffInIndia } from "./format.js";
 import { flagsOf } from "./opening.js";
 import { askForTeams } from "./picker.js";
 import { goTo, keepData, keptData, placeNow, rememberPlace, returnToPlace } from "./return.js";
-import { openScene, setUpTouch, startScene } from "./scene.js";
+import { goTo as jumpTo, openScene, setUpTouch, startScene } from "./scene.js";
 
 const app = document.getElementById("app");
 const DAYS_SHOWN = 3; // later match days are one tap away, so the page stays short
@@ -29,7 +29,7 @@ function renderOdds(fixture) {
 function renderCard(fixture, withDay = false) {
   const { date, time } = fixture.kickoff;
   const card = el("a", "card", el("span", "card-crests", crest(fixture.home), crest(fixture.away)),
-    el("span", "card-words", el("strong", null, `${fixture.home} v ${fixture.away}`), el("span", "card-question", fixture.question ?? fixture.headline ?? NO_PLAN)),
+    el("div", "card-words", el("h3", null, `${fixture.home} v ${fixture.away}`), el("span", "card-question", fixture.question ?? fixture.headline ?? NO_PLAN)),
     renderOdds(fixture),
     el("span", "card-when", time ? `${time} IST` : "Time to come", withDay ? el("span", null, shortDay(date)) : null));
   card.href = matchAddress(fixture.id);
@@ -136,7 +136,7 @@ async function chooseTeams(latest) {
     const target = leagueToOpen([here, ...data.leagues], names).code;
     show(data, target);
     history.replaceState(null, "", `#${target}`);
-    scrollTo(0, 0);
+    jumpTo(0, true);
   }
   document.getElementById("teams").focus({ preventScroll: true });
 }
@@ -168,7 +168,7 @@ async function start() {
     markOpenLeague();
     addEventListener("hashchange", () => {
       update();
-      scrollTo(0, 0);
+      jumpTo(0, true);
     });
     app.addEventListener("click", rememberPlace);
     const teams = document.getElementById("teams");

@@ -6,7 +6,7 @@ import { crest, el, loadData, matchAddress, renderProblem, spoken } from "./dom.
 import { savedTeams, saveTeams } from "./favourites.js";
 import { enDash } from "./format.js";
 import { comingMatches, openingSteps } from "./opening.js";
-import { $, calm, clock, firstDrop, glass, goTo, lettersFor, lenis, look, moveOn, nameWords, narrow, onLost, onlyBar, poster, resized, setSlab, setSlim, setUpScroll, setUpTouch, splitOf } from "./scene.js";
+import { $, calm, clock, firstDrop, glass, goTo, keepPlace, lettersFor, lenis, look, moveOn, nameWords, narrow, onLost, onlyBar, poster, resized, setSlab, setSlim, setUpScroll, setUpTouch, splitOf } from "./scene.js";
 
 const { gsap, ScrollTrigger, Motion } = window;
 gsap.registerPlugin(ScrollTrigger);
@@ -232,15 +232,7 @@ function scrolled() {
   moveOn(past, past > 0 || empty);
 }
 clock(scrolled);
-// What the reader has in view below the first screen, to find it again when the phone is turned
-let mark = null, resting = 0;
-addEventListener("scroll", () => {
-  clearTimeout(resting);
-  resting = setTimeout(() => {
-    const node = [...document.querySelectorAll("#page h2, .row, .all, .table, #crests button")].find((n) => n.getBoundingClientRect().top >= 90);
-    mark = node && { node, top: node.getBoundingClientRect().top };
-  }, 120);
-}, { passive: true });
+const backToPlace = keepPlace("#page h2, .row, .all, .table, #crests button");
 let drawnFor = [innerWidth, innerHeight];
 addEventListener("resize", () => {
   const [width, height] = drawnFor;
@@ -250,8 +242,8 @@ addEventListener("resize", () => {
   drawnFor = [innerWidth, innerHeight];
   const first = scrollY <= (steps.length - 1) * height + 1; // still on the first screen: stay at its match
   turning = true; // the page's new length must not pass for scrolling
-  redraw(); lenis?.resize();
-  if (first) goTo(spotOf(step), true); else if (mark) goTo(scrollY + mark.node.getBoundingClientRect().top - Math.min(mark.top, innerHeight / 2), true);
+  redraw();
+  if (first) goTo(spotOf(step), true); else backToPlace();
   ScrollTrigger.refresh();
   turning = false;
 });
@@ -272,7 +264,10 @@ async function start() {
   }
   fillList(); fillCrests(); setUpTouch(); setUpScroll()?.on("scroll", ScrollTrigger.update); buildSteps();
   if (history.state?.y && performance.getEntriesByType("navigation")[0]?.type === "back_forward") { scrollTo({ top: history.state.y, behavior: "instant" }); ScrollTrigger.update(); }
-  else if (/^#(matches|tables|team)$/.test(location.hash)) { goTo(partTop($(location.hash)), true); ScrollTrigger.update(); } // from another page's bar
+  else if (/^#(matches|tables|team)$/.test(location.hash)) { // from another page's bar
+    goTo(partTop($(location.hash)), true); ScrollTrigger.update();
+    history.replaceState(null, "", location.pathname); // used up: a reload later on starts at the top
+  }
   const end = stage.parentElement.offsetHeight - innerHeight;
   atStep(Math.round(Math.min(scrollY / Math.max(end, 1), 1) * (steps.length - 1)), scrollY ? { still: true } : undefined);
   document.fonts.ready.then(() => moveDrop(step, true));
