@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hasStarted, leagueToOpen, matchesOf, matchesSearch, openingLabel, savedTeams, saveTeams, teamsByLeague } from "../site/favourites.js";
+import { leagueToOpen, matchesOf, matchesSearch, openingLabel, savedTeams, saveTeams, teamsByLeague } from "../site/favourites.js";
 import { TEAM_ALIASES, TEAM_CRESTS } from "../site/teams.js";
 
 const match = (home, away, date = "2026-12-26", time = "20:30") => ({ home, away, date, time, kickoff: { date, time } });
@@ -50,14 +50,6 @@ test("only the favourites' matches still to come are shown, in order", () => {
   assert.deepEqual(matchesOf(["Arsenal"], all, at("2026-12-26T21:00:00")), [all[0], all[2]], "being played");
   assert.deepEqual(matchesOf(["Arsenal"], all, at("2026-12-27T00:00:00")), [all[2]], "over");
   assert.deepEqual(matchesOf([], all, 0), []);
-});
-
-test("a match has started from its kickoff in Indian time, or after its day when the time is unknown", () => {
-  const at = (time) => Date.parse(`${time}+05:30`);
-  assert.equal(hasStarted({ date: "2026-12-30", time: "01:00" }, at("2026-12-30T00:59:00")), false);
-  assert.equal(hasStarted({ date: "2026-12-30", time: "01:00" }, at("2026-12-30T01:00:00")), true);
-  assert.equal(hasStarted({ date: "2026-12-30", time: null }, at("2026-12-30T22:00:00")), false);
-  assert.equal(hasStarted({ date: "2026-12-30", time: null }, at("2026-12-31T00:00:00")), true);
 });
 
 test("the opening says whose match it is", () => {

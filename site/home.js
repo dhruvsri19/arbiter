@@ -1,5 +1,5 @@
-import { crest, el, loadData, matchAddress, paintField, percentsOf, renderFace, renderHero, renderProblem, spoken, teamAddress } from "./dom.js";
-import { hasStarted, leagueToOpen, matchesOf, openingLabel, savedTeams, saveTeams, teamsByLeague } from "./favourites.js";
+import { el, loadData, matchAddress, paintField, percentsOf, renderFace, renderHero, renderProblem } from "./dom.js";
+import { leagueToOpen, matchesOf, openingLabel, savedTeams, saveTeams, teamsByLeague } from "./favourites.js";
 import { formatDate, groupByDate, kickoffInIndia } from "./format.js";
 import { askForTeams } from "./picker.js";
 import { goTo, keepData, keptData, placeNow, rememberPlace, returnToPlace } from "./return.js";
@@ -7,7 +7,6 @@ import { goTo, keepData, keptData, placeNow, rememberPlace, returnToPlace } from
 const app = document.getElementById("app");
 const DAYS_SHOWN = 3; // later match days are one tap away, so the page stays short
 const YOURS_SHOWN = 6; // the same for the matches of favourite teams
-const START_SHOWN = 3; // and for each list on the starting page
 const NO_PLAN = "The forecast and both teams' recent matches. No game plan for this one yet.";
 
 /** The question a match asks, and the fact behind it. Some matches have only the fact, or neither. */
@@ -21,7 +20,7 @@ function renderQuestion(fixture, heading) {
 const shortDay = (date) => formatDate(date).split(" ").slice(0, 3).map((part) => part.slice(0, 3)).join(" ");
 
 /** One match, as one link: when, the chances, and why to look inside. withDay is for cards without a day above them. */
-function renderCard(fixture, withDay = false, tag = "li") {
+function renderCard(fixture, withDay = false) {
   const percents = percentsOf(fixture);
   const { date, time } = fixture.kickoff;
   const note = [time ? "IST" : null, withDay ? shortDay(date) : null].filter(Boolean).join(", ");
@@ -29,7 +28,7 @@ function renderCard(fixture, withDay = false, tag = "li") {
     note ? el("span", "when-date", note) : null);
   const card = el("a", "card", renderFace(fixture, percents, when), renderQuestion(fixture, "h3"), el("span", "card-go"));
   card.href = matchAddress(fixture.id);
-  return el(tag, "card-place", paintField(card, fixture, percents));
+  return el("li", null, paintField(card, fixture, percents));
 }
 
 /** The closest of the next ten matches that have a game plan. */
@@ -47,15 +46,12 @@ function renderFeature(fixture, label) {
     renderQuestion(fixture, "h2"), go);
 }
 
-const byKickoff = (matches) => matches.sort((a, b) =>
-  `${a.date} ${a.kickoff.time ?? "~"}`.localeCompare(`${b.date} ${b.kickoff.time ?? "~"}`));
-
 /** The league's matches in order of kickoff, with date and time as they are in India. */
 function inOrder(league) {
-  return byKickoff(league.fixtures.map((fixture) => {
+  return league.fixtures.map((fixture) => {
     const kickoff = kickoffInIndia(league.code, fixture.date, fixture.time);
     return { ...fixture, kickoff, date: kickoff.date };
-  }));
+  }).sort((a, b) => `${a.date} ${a.kickoff.time ?? "~"}`.localeCompare(`${b.date} ${b.kickoff.time ?? "~"}`));
 }
 
 /** What does not fit on a short page, behind a button. */
@@ -64,13 +60,13 @@ function renderFold(count, word, ...content) {
 }
 
 /** The other matches of the visitor's teams, below the first one. */
-function renderYours(matches, shown = YOURS_SHOWN) {
+function renderYours(matches) {
   if (!matches.length) {
     return null;
   }
   const cards = (some) => el("ul", "cards", ...some.map((fixture) => renderCard(fixture, true)));
-  const more = matches.slice(shown);
-  return el("section", "day", el("h2", null, "More from your teams"), cards(matches.slice(0, shown)),
+  const more = matches.slice(YOURS_SHOWN);
+  return el("section", "day", el("h2", null, "More from your teams"), cards(matches.slice(0, YOURS_SHOWN)),
     more.length ? renderFold(more.length, "more", cards(more)) : null);
 }
 
@@ -85,78 +81,11 @@ function renderDays(matches) {
   return days;
 }
 
-function quietLink(text, address) {
-  const link = el("a", "button button--quiet table-link", text);
-  link.href = address;
+function renderTableLink({ code, name }) {
+  const link = el("a", "button button--quiet table-link", `${name} table`);
+  link.href = `table.html#${code}`;
   return link;
 }
-
-const renderTableLink = ({ code, name }) => quietLink(`${name} table`, `table.html#${code}`);
-
-// ---------------------------------------------------------------- The starting page
-
-/** What the site is, for a visitor without a team of their own on the page. */
-function renderWelcome(invite) {
-  const button = el("button", "button", "Choose your teams");
-  button.type = "button";
-  button.addEventListener("click", () => document.getElementById("teams").click());
-  return el("section", "welcome",
-    el("h1", null, "Every match asks a question"),
-    el("p", null, "Arbiter looks for the answer: who is likely to win, how each side can hurt the other, and who should play."),
-    invite ? button : null);
-}
-
-/** The top of a table, each club leading to its own page. */
-function renderLeaders({ code, name, leaders }) {
-  const rows = leaders.map(({ position, team, points, page }) => {
-    const club = el(page ? "a" : "span", "club", crest(team), el("span", null, team));
-    if (page) {
-      club.href = teamAddress(page, code);
-    }
-    return el("li", null, el("span", "leader-place", spoken("Place "), String(position)), club,
-      el("span", "leader-points", String(points), el("span", "quiet", points === 1 ? " point" : " points")));
-  });
-  const list = el("ol", "leaders", ...rows);
-  list.setAttribute("aria-label", `Top of the ${name} table`);
-  return list;
-}
-
-/** One competition: its closest match, the top of its table, and the ways to the rest. */
-function renderDoor(league, matches) {
-  const closest = closestCall(matches);
-  const pick = closest ?? matches[0]; // without any game plan, simply the next one
-  const count = league.fixtures.length;
-  const links = [
-    count ? quietLink(count === 1 ? "The match" : `All ${count} matches`, `#${league.code}`) : null,
-    league.table ? quietLink("Full table", `table.html#${league.code}`) : null].filter(Boolean);
-  links.forEach((link) => link.prepend(spoken(`${league.name}: `)));
-  return el("section", "door",
-    el("div", "door-head", el("h2", null, league.name),
-      el("p", "quiet", closest ? "The closest call coming up" : pick ? "The next match" : "Nothing coming up right now")),
-    pick ? renderCard(pick, true, "div") : el("div"),
-    league.leaders?.length ? renderLeaders(league) : el("div"),
-    el("div", "door-links", ...links));
-}
-
-/** All competitions on one page: the visitor's teams first, then a door into each league, then what is on soon. */
-function showStart(data, names) {
-  const leagues = data.leagues.map((league) => ({ league, matches: inOrder(league).filter(({ kickoff }) => !hasStarted(kickoff)) }));
-  const all = byKickoff(data.leagues.flatMap(inOrder));
-  const yours = matchesOf(names, all);
-  const shown = new Set([...yours, ...leagues.map(({ matches }) => closestCall(matches) ?? matches[0])].map((fixture) => fixture?.id));
-  const soon = all.filter(({ id, kickoff }) => !shown.has(id) && !hasStarted(kickoff)).slice(0, START_SHOWN);
-  app.replaceChildren(...[
-    yours.length ? el("h1", "visually-hidden", "Upcoming matches") : renderWelcome(!names.length),
-    yours.length ? renderFeature(yours[0], openingLabel(yours[0], names)) : null,
-    el("div", "page", ...[
-      renderYours(yours.slice(1), START_SHOWN),
-      el("div", "doors", ...leagues.map(({ league, matches }) => renderDoor(league, matches))),
-      soon.length ? el("section", "day", el("h2", null, "Also coming up"),
-        el("ul", "cards", ...soon.map((fixture) => renderCard(fixture, true)))) : null].filter(Boolean)),
-  ].filter(Boolean));
-}
-
-// ---------------------------------------------------------------- One league
 
 function markOpenLeague() {
   document.querySelectorAll("#competitions a").forEach((tab) => {
@@ -168,16 +97,11 @@ function markOpenLeague() {
   });
 }
 
-/** The league with this code, or the starting page if there is none. */
 function show(data, code) {
   const names = savedTeams() ?? [];
-  const league = data.leagues.find((entry) => entry.code === code);
-  app.dataset.league = league?.code ?? "";
+  const league = data.leagues.find((entry) => entry.code === code) ?? leagueToOpen(data.leagues, names);
+  app.dataset.league = league.code;
   markOpenLeague();
-  if (!league) {
-    showStart(data, names);
-    return;
-  }
   const matches = inOrder(league);
   const yours = matchesOf(names, matches);
   const first = yours[0] ?? closestCall(matches);
@@ -192,7 +116,7 @@ function show(data, code) {
         : [el("p", "status", `No ${league.name} matches in the next two weeks. New ones appear here as soon as they are close.`)])].filter(Boolean)));
 }
 
-/** Let the visitor choose teams, then show them. */
+/** Let the visitor choose teams, then show them. A new visitor is only asked once, whatever the answer. */
 async function chooseTeams(latest) {
   const names = await askForTeams(teamsByLeague(latest().leagues), savedTeams());
   const data = latest(); // newer forecasts can have come in while the dialog was open
@@ -200,9 +124,9 @@ async function chooseTeams(latest) {
     saveTeams(names);
     // Go where their teams play, if that is not the league on the screen.
     const here = data.leagues.find(({ code }) => code === app.dataset.league);
-    const target = here ? leagueToOpen([here, ...data.leagues], names).code : "";
+    const target = leagueToOpen([here, ...data.leagues], names).code;
     show(data, target);
-    history.replaceState(null, "", target ? `#${target}` : location.pathname);
+    history.replaceState(null, "", `#${target}`);
     scrollTo(0, 0);
   }
   document.getElementById("teams").focus({ preventScroll: true });
@@ -232,18 +156,17 @@ async function start() {
     }));
     markOpenLeague();
     addEventListener("hashchange", () => {
-      if (location.hash === "#app") {
-        return; // the skip link: the page stays the same
-      }
       update();
       scrollTo(0, 0);
-      returnToPlace(); // only when going back to a page left through a link on it
     });
     app.addEventListener("click", rememberPlace);
     const teams = document.getElementById("teams");
     teams.hidden = false;
     teams.addEventListener("click", () => chooseTeams(() => data));
     returnToPlace();
+    if (!savedTeams()) {
+      chooseTeams(() => data); // a new visitor
+    }
   }
 
   try {

@@ -75,7 +75,6 @@ def test_tables_are_packed_with_full_names_and_the_front_page_knows_which_exist(
     assert tables["generated_at"] == "2026-12-28T13:40:00Z"
     assert tables["leagues"][0]["rows"] == [{"position": 1, "team": "Atlético Madrid", "points": 18, "page": None}]
     assert [league["table"] for league in json.loads((data_dir / "home.json").read_text())["leagues"]] == [True, False]
-    assert [len(league["leaders"]) for league in json.loads((data_dir / "home.json").read_text())["leagues"]] == [1, 0]
 
 
 def test_without_standings_there_are_no_tables(tmp_path):

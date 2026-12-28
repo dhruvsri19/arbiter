@@ -123,7 +123,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 
 /* ---------- Page body */
 .page { max-width: 1288px; margin: 0 auto; padding: 8px 16px 48px; display: flex; flex-direction: column; gap: 44px; }
-.status, main > .page:not(.hero + .page, .welcome + .page) { padding-top: calc(var(--bar-height) + 40px); } /* no opening above it */
+.status, main > .page:not(.hero + .page) { padding-top: calc(var(--bar-height) + 40px); } /* no opening above it */
 .status { max-width: 1288px; margin: 0 auto; padding-inline: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; font-size: 17px; }
 .status h1 { font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -.035em; }
 .page .status { margin: 0; padding: 24px 0; }
@@ -137,7 +137,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .day { display: flex; flex-direction: column; gap: 16px; }
 .day h2 { font-size: 24px; line-height: 1.15; font-weight: 700; letter-spacing: -.025em; }
 .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.card-place { display: flex; min-width: 0; }
+.cards li { display: flex; min-width: 0; }
 .card {
   position: relative; isolation: isolate; flex: 1; min-width: 0; overflow: hidden; border-radius: 24px; padding: 20px 14px;
   display: flex; flex-direction: column; gap: 20px; text-decoration: none; transition: transform .25s cubic-bezier(.2, .8, .2, 1);
@@ -155,24 +155,6 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .later .day + .day { margin-top: 44px; }
 
 .table-link { align-self: flex-start; min-height: 44px; padding: 0 20px; font-size: 15px; }
-
-/* ---------- The starting page */
-.welcome { max-width: 1288px; margin: 0 auto; padding: calc(var(--bar-height) + 36px) 16px 36px; display: flex; flex-direction: column; gap: 18px; text-align: center; }
-.welcome h1 { font-size: clamp(44px, 13vw, 60px); line-height: 1; font-weight: 700; letter-spacing: -.045em; text-wrap: balance; }
-.welcome p { max-width: 620px; margin: 0 auto; font-size: 17px; line-height: 1.42; color: rgb(255 255 255 / .86); text-wrap: balance; }
-.welcome .button { margin-top: 10px; }
-.bar:has(+ main > .welcome) :is(.competitions, .tool) { background: rgb(255 255 255 / .1); } /* glass needs colour behind it */
-.doors { display: grid; grid-template-columns: minmax(0, 1fr); gap: 56px; }
-.door { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.door > div:empty { display: none; }
-.door-head { display: flex; flex-direction: column; gap: 4px; }
-.door h2 { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; }
-.leaders { margin: 0; padding: 0 8px; list-style: none; font-variant-numeric: tabular-nums; }
-.leaders li { display: flex; align-items: center; gap: 12px; min-height: 48px; }
-.leaders .club { flex: 1; min-width: 0; --crest: 30px; font-size: 15px; }
-.leader-place { width: 14px; font-size: 15px; color: var(--quiet); }
-.leader-points { font-size: 15px; font-weight: 700; white-space: nowrap; }
-.door-links { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* ---------- League tables */
 .table-page { gap: 24px; max-width: 928px; }
@@ -508,11 +490,6 @@ html:has(.picker) { overflow: hidden; }
   .later[open] summary { margin-bottom: 64px; }
   .later .day + .day { margin-top: 64px; }
 
-  .welcome { padding: calc(var(--bar-height) + 64px) 24px 56px; gap: 24px; }
-  .welcome h1 { font-size: clamp(60px, 7.4vw, 104px); }
-  .welcome p { font-size: 20px; }
-  .welcome .button { align-self: center; min-height: 56px; }
-
   .roomy { display: table-cell; }
   .table { font-size: 16px; }
   .table th, .table td { padding: 0 12px; }
@@ -534,9 +511,6 @@ html:has(.picker) { overflow: hidden; }
 
 /* ---------- Sections instead of tabs (the same width as in tabs.js) */
 @media (min-width: 900px) {
-  .doors { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-  .door { display: grid; grid-row: span 4; grid-template-rows: subgrid; } /* the same parts stand side by side */
-  .door > div:empty { display: block; }
   .inside .page, .panel { gap: 104px; }
   .panel { scroll-margin-top: 24px; }
   .inside .page { padding-top: 24px; padding-bottom: 72px; }
