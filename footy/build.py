@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import warnings
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from footy.model import (adjust_for_form, at_neutral_ground, expected_goals, fit
 
 ROOT = Path(__file__).resolve().parent.parent
 SCORE_MAP_SIZE = 6
+NEXT_MATCHES = 2  # every team has at least this many full match pages, however far away they are
 DEFAULT_OUT = ROOT / "site" / "data" / "predictions.json"
 DEFAULT_LEDGER = ROOT / "ledger" / "predictions.csv"
 CURRENT_SEASON = data.SEASONS[-1]
@@ -53,16 +55,24 @@ def read_results(code, today):
     return matches
 
 
-def read_fixtures(code, today, days):
-    """Load fixtures with today <= date < today + days, or raise SourceError."""
+def read_fixtures(code, today):
+    """Load the fixtures from today to the end of the season, or raise SourceError."""
     from footy.fixtures import load_fixtures
     try:
         fixtures = load_fixtures(code, CURRENT_SEASON)
-        dates = fixtures["date"].dt.normalize()
-        in_window = (dates >= today) & (dates < today + pd.Timedelta(days=days))
-        return fixtures[in_window].sort_values(["date", "time"])
+        return fixtures[fixtures["date"].dt.normalize() >= today].sort_values(["date", "time"])
     except Exception as error:
         raise SourceError(f"could not read {code} fixtures: {describe(error)}") from error
+
+
+def to_show(fixtures, today, days):
+    """Which fixtures (in order) get a forecast: those of the next days, and at least the next two of every team."""
+    soon = fixtures["date"].dt.normalize() < today + pd.Timedelta(days=days)
+    listed, next_ones = Counter(), []
+    for fixture in fixtures.itertuples():
+        next_ones.append(min(listed[fixture.home], listed[fixture.away]) < NEXT_MATCHES)
+        listed.update([fixture.home, fixture.away])
+    return fixtures[soon | pd.Series(next_ones, index=fixtures.index, dtype=bool)]
 
 
 def describe(error):
@@ -129,13 +139,12 @@ def build_league(code, matches, fixtures, today, days=14, existing_ledger=(), re
     history = form_history(form_matches)
 
     dates = fixtures["date"].dt.normalize()
-    display_fixtures = fixtures[dates < today + pd.Timedelta(days=days)]
+    unplayed = [(f.season, f.home, f.away) not in played for f in fixtures.itertuples()]
+    display_fixtures = to_show(fixtures[unplayed], today, days)
 
     predictions_by_match = {}
     fixture_entries = []
     for fixture in display_fixtures.itertuples():
-        if (fixture.season, fixture.home, fixture.away) in played:
-            continue
         prediction = predict_fixture(model, fixture, history, today)
         predictions_by_match[(prediction["date"], fixture.home, fixture.away)] = prediction
         fixture_entries.append({
@@ -200,9 +209,8 @@ def build_champions_league(today, days, **options):
 def _build_all(today, days, record=False, ledger_path=DEFAULT_LEDGER, recorded_at=None):
     # Read every source and the ledger before the slow part, so bad inputs fail at once.
     existing_ledger = read_ledger(ledger_path)
-    fixture_days = max(days, 4) if record else days
     sources = {
-        code: (read_results(code, today), read_fixtures(code, today, fixture_days))
+        code: (read_results(code, today), read_fixtures(code, today))
         for code in data.LEAGUES
     }
     leagues = []

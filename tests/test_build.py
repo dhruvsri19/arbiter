@@ -103,7 +103,9 @@ def test_fixture_window_order_and_played_pairings(results, fixtures):
     assert played.date < pd.Timestamp(TODAY)
     fixtures.rows = [
         ("2026-09-14", "20:00", "New", "last day"),
-        ("2026-09-15", "15:00", "New", "too late"),
+        ("2026-09-15", "15:00", "New", "last day"),
+        ("2026-09-20", "15:00", "New", "last day"),
+        ("2026-10-20", "15:00", "Far", "away"),
         ("2026-09-01", "20:00", "New", "today late"),
         ("2026-09-01", "12:30", "New", "today early"),
         ("2026-08-31", "15:00", "New", "yesterday"),
@@ -112,7 +114,9 @@ def test_fixture_window_order_and_played_pairings(results, fixtures):
     ]
     _, output = run(results)
     assert [f["away"] for f in output["leagues"][0]["fixtures"]] == [
-        "today early", "today late", played.home, "last day"]
+        "today early", "today late", played.home, "last day",
+        "last day",  # after the window, but only the second match of "last day"
+        "away"]      # weeks after it, but the first one of both teams
 
 
 def test_results_from_today_on_are_never_used(results, fixtures):
@@ -195,7 +199,8 @@ def test_record_window_edges_even_with_smaller_days_and_idempotency(results, fix
     ledger_path = results / "ledger" / "predictions.csv"
     # Use newcomer away teams so none of these pairings were already played in 2627.
     fixtures.rows = [
-        ("2026-09-01", "15:00", "A", "N0"),  # today: excluded from ledger
+        ("2026-09-01", "12:00", "A", "N0"),  # today: excluded from ledger
+        ("2026-09-01", "15:00", "A", "N0"),
         ("2026-09-02", "15:00", "A", "N1"),  # +1 day: recorded
         ("2026-09-03", "15:00", "B", "N2"),  # +2 days: recorded
         ("2026-09-04", "15:00", "C", "N3"),  # +3 days: recorded
@@ -203,8 +208,8 @@ def test_record_window_edges_even_with_smaller_days_and_idempotency(results, fix
     ]
     code, output = run(results, "--days", "1", "--record", "--ledger", str(ledger_path))
     assert code == 0
-    # Display obeys --days 1 (only 2026-09-01), while ledger still records +1..+3.
-    assert [f["away"] for f in output["leagues"][0]["fixtures"]] == ["N0"]
+    # The ledger records +1..+3 whatever is shown.
+    assert [f["away"] for f in output["leagues"][0]["fixtures"]] == ["N0", "N0", "N1", "N2", "N3", "N4"]
     assert output["leagues"][0]["track_record"]["recorded"] == 3
     assert output["leagues"][0]["track_record"]["since"] == TODAY
 

@@ -31,9 +31,14 @@ are the two clubs', meeting behind their crests. There is no light version.
   matches follow before the rest. The names are kept in the browser only
   (`site/favourites.js`). "Your teams" in the header changes them.
 - **League tables** have a page of their own (`site/table.js`), one quiet button away from
-  the matches. The favourite teams' rows are lighter. The lines that decide something
+  the matches. The favourite teams' rows are lighter and have a star. The lines that decide something
   (Champions League places, relegation, the knockouts) are thin, white and explained
   in words below the table, never coloured. A phone shows matches, goal difference and points.
+- **A team's page** (`site/team.js`) lists its whole season: what is coming up, then what
+  was played, latest first. The table leads there, and so do the crests and names in the
+  opening of a match. Only rows that lead somewhere are links. A match that is over
+  (`site/past.js`) keeps the field with the score where the chances were, and gives
+  neither colour more room, because it is no forecast.
 - **Crests** are the clubs' official ones on a white disc, linked from
   football-data.org. Without one the disc shows the club's first letter.
 - **The board**: both elevens on one striped pitch, upright on a phone. A phone

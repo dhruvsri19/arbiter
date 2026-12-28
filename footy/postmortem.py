@@ -230,10 +230,10 @@ def explain(row, verdict, turn=0):
     return text + "."
 
 
-def last_matches(rows, league):
+def last_matches(rows, league, count=RECENT):
     """The newest matches first, each with a verdict and a reason."""
     shown, used = [], {}
-    for row in reversed(rows[-RECENT:]):
+    for row in reversed(rows[-count:]):
         verdict = judge(row, league)
         turn = used.get(verdict, 0)
         used[verdict] = turn + 1

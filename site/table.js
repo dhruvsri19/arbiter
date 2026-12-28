@@ -1,5 +1,5 @@
 // The league tables, one competition at a time. The open one is in the address, as in "#SP1".
-import { crest, el, loadData, renderProblem, spoken } from "./dom.js";
+import { crest, el, loadData, renderProblem, spoken, teamAddress } from "./dom.js";
 import { savedTeams } from "./favourites.js";
 import { formatGeneratedAt } from "./format.js";
 
@@ -17,6 +17,8 @@ const LINES = {
     { after: 24, text: "Places 9 to 24 meet in the play-offs, and the rest are out." },
   ],
 };
+
+const COMPETITIONS = [["E0", "Premier League"], ["SP1", "La Liga"], ["CL", "Champions League"]];
 
 const signed = (number) => (number > 0 ? `+${number}` : number < 0 ? `−${-number}` : "0");
 
@@ -41,15 +43,27 @@ function renderHeading([short, full, , roomy]) {
   return cell;
 }
 
-function renderRow(row, mine, line) {
-  const team = el("th", "table-team", el("span", "club", crest(row.team), el("span", null, row.team, mine ? spoken(", your team") : null)));
+/** The mark of a favourite, so that the lighter row is not the only sign. */
+function star() {
+  const mark = el("span", "table-star", "★");
+  mark.setAttribute("aria-hidden", "true");
+  return mark;
+}
+
+function renderRow(row, mine, line, code) {
+  const club = el(row.page ? "a" : "span", "club", crest(row.team), el("span", null, row.team, mine ? spoken(", your team") : null), mine ? star() : null);
+  if (row.page) {
+    club.href = teamAddress(row.page, code);
+  }
+  const team = el("th", "table-team", club);
   team.scope = "row";
   const classes = [mine ? "table-mine" : null, line ? "table-line" : null].filter(Boolean).join(" ");
   return el("tr", classes, el("td", "table-place", String(row.position)), team,
     ...COLUMNS.map(([, , value, roomy]) => el("td", roomy ? "roomy" : null, String(value(row)))));
 }
 
-const deduction = ({ team, deducted }) => `${team} have had ${deducted} ${deducted === 1 ? "point" : "points"} deducted.`;
+/** We know the points and the results, not the reason why they differ. */
+const deduction = ({ team, deducted }) => `${team} have ${deducted} ${deducted === 1 ? "point" : "points"} fewer than their results alone would give.`;
 
 function renderTable(league, updated) {
   const names = savedTeams() ?? [];
@@ -60,7 +74,7 @@ function renderTable(league, updated) {
   const table = el("table", "table",
     el("thead", null, el("tr", null, place, team, ...COLUMNS.map(renderHeading))),
     el("tbody", null, ...league.rows.map((row, i) =>
-      renderRow(row, names.includes(row.team), lines.some(({ after }) => after === i + 1)))));
+      renderRow(row, names.includes(row.team), lines.some(({ after }) => after === i + 1), league.code))));
   table.setAttribute("aria-labelledby", "table-title");
   const title = el("h1", null, `${league.name} table`);
   title.id = "table-title";
@@ -70,27 +84,25 @@ function renderTable(league, updated) {
 }
 
 function show(data) {
-  const league = data.leagues.find(({ code }) => code === location.hash.slice(1)) ?? data.leagues[0];
-  document.title = `${league.name} table · Arbiter`;
-  document.getElementById("matches").href = `index.html#${league.code}`;
+  const [code, name] = COMPETITIONS.find(([known]) => known === location.hash.slice(1)) ?? COMPETITIONS[0];
+  const league = data?.leagues.find((entry) => entry.code === code);
+  document.title = `${name} table · Arbiter`;
+  document.getElementById("matches").href = `index.html#${code}`;
   document.querySelectorAll("#competitions a").forEach((tab) => {
-    if (tab.dataset.code === league.code) {
+    if (tab.dataset.code === code) {
       tab.setAttribute("aria-current", "page");
     } else {
       tab.removeAttribute("aria-current");
     }
   });
-  app.replaceChildren(renderTable(league, data.generated_at));
+  app.replaceChildren(league ? renderTable(league, data.generated_at)
+    : el("p", "status", `The ${name} table is missing today. It comes back with the next daily update.`));
 }
 
 async function start() {
   try {
     const data = await loadData("tables");
-    if (!data?.leagues.length) {
-      app.replaceChildren(el("p", "status", "The tables are missing today. They come back with the next daily update."));
-      return;
-    }
-    document.getElementById("competitions").append(...data.leagues.map(({ code, name }) => {
+    document.getElementById("competitions").append(...COMPETITIONS.map(([code, name]) => {
       const tab = el("a", null, name);
       tab.href = `#${code}`;
       tab.dataset.code = code;

@@ -71,7 +71,7 @@ def test_tables_are_packed_with_full_names_and_the_front_page_knows_which_exist(
     assert pack.main(["--data", str(data_dir)]) == 0
     tables = json.loads((data_dir / "tables.json").read_text())
     assert tables["generated_at"] == "2026-12-28T13:40:00Z"
-    assert tables["leagues"][0]["rows"] == [{"position": 1, "team": "Atlético Madrid", "points": 18}]
+    assert tables["leagues"][0]["rows"] == [{"position": 1, "team": "Atlético Madrid", "points": 18, "page": None}]
     assert [league["table"] for league in json.loads((data_dir / "home.json").read_text())["leagues"]] == [True, False]
 
 
@@ -82,3 +82,32 @@ def test_without_standings_there_are_no_tables(tmp_path):
     assert pack.main(["--data", str(data_dir)]) == 0
     assert json.loads((data_dir / "tables.json").read_text()) == {"generated_at": None, "leagues": []}
     assert json.loads((data_dir / "home.json").read_text())["leagues"][0]["table"] is False
+
+
+def test_team_pages_lead_to_past_and_coming_matches(tmp_path):
+    data_dir = tmp_path / "data"
+    (data_dir / "past").mkdir(parents=True)
+    (data_dir / "past" / "old.json").write_text("{}")
+    (data_dir / "predictions.json").write_text(json.dumps(predictions()))
+    base = {"league": "CL", "kickoff": None, "half": None, "score": None, "status": "to come"}
+    schedule = [{**base, "date": "2026-10-20", "status": "played", "score": [3, 1], "home": "Ath Madrid", "away": "Bodo/Glimt"},
+                {**base, "date": "2027-01-19", "home": "Bodo/Glimt", "away": "Ath Madrid"},
+                {**base, "date": "2027-02-19", "home": "Bodo/Glimt", "away": "Roma"}]
+    side = {"unusual": [], "why": "Why."}
+    history = [{"id": "CL_Ath-Madrid_Bodo/Glimt_2026-10-20", "league": "CL", "date": "2026-10-20", "home": "Ath Madrid", "away": "Bodo/Glimt",
+                "sides": [{**side, "team": "Ath Madrid", "verdict": "A win"}, {**side, "team": "Bodo/Glimt", "verdict": "A defeat"}]}]
+    row = {"team": "Bodo/Glimt", "position": 28, "played": 6, "points": 7}
+    for name, content in (("schedule", {"matches": schedule}), ("history", {"matches": history}),
+                          ("standings", {"generated_at": "x", "leagues": [{"code": "CL", "name": "Champions League", "rows": [row]}]})):
+        (data_dir / f"{name}.json").write_text(json.dumps(content))
+    assert pack.main(["--data", str(data_dir)]) == 0
+    team = json.loads((data_dir / "teams" / "Bodo-Glimt.json").read_text())
+    assert team["name"] == "Bodø/Glimt" and team["places"][0]["position"] == 28
+    lost, soon, later = team["matches"]
+    assert (lost["score"], lost["venue"], lost["opponent"], lost["verdict"]) == ([1, 3], "A", "Atlético Madrid", "A defeat")
+    assert lost["past"] == {"id": "CL_Ath-Madrid_Bodo-Glimt_2026-10-20"} and "forecast" not in lost
+    assert soon["forecast"] == {"id": "CL_Bodo-Glimt_Ath-Madrid"} and not {"forecast", "past"} & set(later)
+    assert [f.name for f in (data_dir / "past").iterdir()] == ["CL_Ath-Madrid_Bodo-Glimt_2026-10-20.json"]
+    match = json.loads((data_dir / "matches" / "CL_Bodo-Glimt_Ath-Madrid.json").read_text())
+    assert match["team_pages"] == [{"id": "Bodo-Glimt"}, {"id": "Ath-Madrid"}]
+    assert json.loads((data_dir / "tables.json").read_text())["leagues"][0]["rows"][0]["page"] == {"id": "Bodo-Glimt"}

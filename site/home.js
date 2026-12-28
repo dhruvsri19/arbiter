@@ -42,7 +42,7 @@ function renderFeature(fixture, label) {
   const go = el("a", "button", "Step inside the match");
   go.href = matchAddress(fixture.id);
   go.setAttribute("aria-label", `Step inside the match: ${fixture.home} v ${fixture.away}`);
-  return renderHero(fixture, fixture.kickoff, label,
+  return renderHero(fixture, fixture.kickoff, label, [],
     renderQuestion(fixture, "h2"), go);
 }
 

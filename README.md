@@ -17,10 +17,11 @@ Needs Python 3.10 or newer.
 ```sh
 python3 -m pip install -r requirements.txt
 python3 -m footy.build              # forecasts
+python3 -m footy.standings          # league tables; needs a free key, see below
+python3 -m footy.schedule           # the whole season's matches; same key
 python3 -m footy.gameplan           # what went wrong lately, and tactics
 python3 -m footy.collect_lineups    # lineups and injuries; needs free keys, see below
 python3 -m footy.lineups            # who should play
-python3 -m footy.standings          # league tables; needs a free key, see below
 python3 -m footy.pack               # splits the data into one small file per page
 python3 -m http.server -d site      # then open http://localhost:8000
 ```
@@ -28,7 +29,8 @@ python3 -m http.server -d site      # then open http://localhost:8000
 Only `build` and `pack` are essential. Without the others the pages say what is missing.
 
 The site is plain HTML, CSS and JavaScript modules in `site/`, without a build
-step: `home.js` and `match.js` draw the two pages, `board.js` the moving tactics
+step: `home.js` and `match.js` draw the two main pages, `table.js`, `team.js` and
+`past.js` those for the tables, a team's season and a match that is over, `board.js` the moving tactics
 board, `charts.js` the last ten, the score map and the side-by-side numbers,
 `tabs.js` the tabs on a phone, `picker.js` the choice of favourite teams
 (`favourites.js` remembers it in the visitor's browser), and `format.js` holds the

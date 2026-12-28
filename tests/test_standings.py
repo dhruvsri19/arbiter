@@ -49,7 +49,9 @@ def test_deducted_points_are_counted():
     ([*league()[:-1], {**row(20, "X", 1, 1, 1), "playedGames": 4}], "2026-08-21"),
     ([*league()[:-1], row(20, "X", 1, 1, 1, points=5)], "2026-08-21"),
     ([*league()[:-1], {**row(20, "X", 1, 1, 1), "goalsFor": None}], "2026-08-21"),
-], ids=["a team missing", "last season", "a match missing", "too many points", "a number missing"])
+    ([*league()[:-1], row(20, "Team 2", 1, 1, 1)], "2026-08-21"),
+    ([*league()[:-1], row(20, None, 1, 1, 1)], "2026-08-21"),
+], ids=["a team missing", "last season", "a match missing", "too many points", "a number missing", "a team twice", "a name missing"])
 def test_a_table_that_cannot_be_right_is_refused(rows, start):
     with pytest.raises(ValueError):
         standings.read_table("E0", answer(rows, start=start))

@@ -63,11 +63,11 @@ function setUpShare(title) {
   });
 }
 
-function renderTop(league, fixture, plan) {
+function renderTop(league, fixture, plan, pages) {
   const ask = plan?.headline || plan?.question ? el("div", "ask",
     plan.question ? el("p", "question", plan.question) : null,
     plan.headline ? el("p", "headline", plan.headline) : null) : null;
-  return renderHero(fixture, kickoffInIndia(league.code, fixture.date, fixture.time), league.name, ask);
+  return renderHero(fixture, kickoffInIndia(league.code, fixture.date, fixture.time), league.name, pages, ask);
 }
 
 // ---------------------------------------------------------------- Plan
@@ -277,7 +277,7 @@ function setUpBack(league) {
   });
 }
 
-function renderMatchPage(league, fixture, plan, lineup) {
+function renderMatchPage({ league, fixture, plan, lineup, team_pages: pages = [] }) {
   const names = [fixture.home, fixture.away];
   const title = names.join(" v ");
   if (!document.documentElement.dataset.match) { // a match's own page already has its title (see footy/pack.py)
@@ -294,7 +294,7 @@ function renderMatchPage(league, fixture, plan, lineup) {
     renderTeamNews(names, teams, fixture.date),
   ];
   const page = dressIn(el("div", "page"), ...names);
-  app.replaceChildren(el("h1", "visually-hidden", title), renderTop(league, fixture, plan), page);
+  app.replaceChildren(el("h1", "visually-hidden", title), renderTop(league, fixture, plan, pages), page);
   arrange(page, panels, ["plan", "likely-score", "last-ten", "team-news"]);
 }
 
@@ -304,7 +304,7 @@ async function start() {
     // Only a plain file name: an address must not be able to point elsewhere.
     const match = /^[\p{L}\p{M}\d_-]+$/u.test(id) ? await loadData(`matches/${encodeURIComponent(id)}`) : null;
     if (match) {
-      renderMatchPage(match.league, match.fixture, match.plan, match.lineup);
+      renderMatchPage(match);
       return;
     }
     app.replaceChildren(el("div", "status", el("h1", null, "This match is not on the list"),

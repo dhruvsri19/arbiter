@@ -21,7 +21,7 @@ from check_api_football import find_key
 from footy import europe, fixtures
 from footy.build import CURRENT_SEASON, DEFAULT_OUT, describe, write_atomically
 
-URL = "https://api.football-data.org/v4/competitions/{code}/standings?season={year}"
+URL = "https://api.football-data.org/v4/competitions/{code}/{what}?season={year}"
 OUT = DEFAULT_OUT.parent / "standings.json"
 # league -> (football-data.org code, stage with the table, teams in it, their names in our data)
 COMPETITIONS = {
@@ -35,8 +35,8 @@ NUMBERS = {"position": "position", "played": "playedGames", "won": "won", "drawn
 MINUTE = 61  # the free plan allows 10 requests a minute, shared with the other data steps
 
 
-def fetch(code, key):
-    request = Request(URL.format(code=code, year=f"20{CURRENT_SEASON[:2]}"), headers={"X-Auth-Token": key})
+def fetch(code, key, what="standings"):
+    request = Request(URL.format(code=code, what=what, year=f"20{CURRENT_SEASON[:2]}"), headers={"X-Auth-Token": key})
     try:
         with urlopen(request, timeout=30) as response:
             return json.load(response)
@@ -56,11 +56,16 @@ def read_table(league, content):
     tables = [entry["table"] for entry in content["standings"] if entry["type"] == "TOTAL" and entry["stage"] == stage]
     if len(tables) != 1 or len(tables[0]) != size:
         raise ValueError(f"expected one table of {size} teams, got {[len(table) for table in tables]}")
-    return sorted((read_row(row, names) for row in tables[0]), key=lambda row: row["position"])
+    rows = sorted((read_row(row, names) for row in tables[0]), key=lambda row: row["position"])
+    if len({row["team"] for row in rows}) != size:
+        raise ValueError("a team is listed twice")
+    return rows
 
 
 def read_row(row, names):
     name = row["team"]["name"]
+    if not name:
+        raise ValueError("a team has no name")
     numbers = {ours: row[theirs] for ours, theirs in NUMBERS.items()}
     if not all(type(value) is int for value in numbers.values()):
         raise ValueError(f"a number is missing for {name}")
