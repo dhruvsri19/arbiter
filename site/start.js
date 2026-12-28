@@ -333,6 +333,15 @@ gsap.ticker.add((time) => {
   last = busy ? time : 0;
 });
 const phone = matchMedia("(pointer: coarse)");
+// What the reader has in view below the first screen, to find it again when the phone is turned
+let mark = null, resting = 0;
+addEventListener("scroll", () => {
+  clearTimeout(resting);
+  resting = setTimeout(() => {
+    const node = [...document.querySelectorAll("#page h2, .row, .all, .table, #crests button")].find((n) => n.getBoundingClientRect().top >= 90);
+    mark = node && { node, top: node.getBoundingClientRect().top };
+  }, 120);
+}, { passive: true });
 let drawnFor = [innerWidth, innerHeight];
 addEventListener("resize", () => {
   const [width, height] = drawnFor;
@@ -343,7 +352,7 @@ addEventListener("resize", () => {
   const first = scrollY <= (steps.length - 1) * height + 1; // still on the first screen: stay at its match
   turning = true; // the page's new length must not pass for scrolling
   redraw(); lenis?.resize();
-  if (first) goTo(spotOf(step), true);
+  if (first) goTo(spotOf(step), true); else if (mark) goTo(scrollY + mark.node.getBoundingClientRect().top - Math.min(mark.top, innerHeight / 2), true);
   ScrollTrigger.refresh();
   turning = false;
 });
