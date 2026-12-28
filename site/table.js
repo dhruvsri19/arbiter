@@ -87,7 +87,7 @@ function show(data) {
   const [code, name] = COMPETITIONS.find(([known]) => known === location.hash.slice(1)) ?? COMPETITIONS[0];
   const league = data?.leagues.find((entry) => entry.code === code);
   document.title = `${name} table · Arbiter`;
-  document.getElementById("matches").href = `index.html#${code}`;
+  document.getElementById("matches").href = `matches.html#${code}`;
   document.querySelectorAll("#competitions a").forEach((tab) => {
     if (tab.dataset.code === code) {
       tab.setAttribute("aria-current", "page");

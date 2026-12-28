@@ -4,9 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0b0c0f">
+  <meta name="theme-color" content="#000000">
   <meta name="description" content="Every upcoming Premier League, La Liga and Champions League match asks a question. See the chances, both game plans, both line-ups and what decided the last ten.">
   <title>Arbiter: the question behind every match</title>
+  <script>
+    // Until December 2026 this address showed one league's matches. Those links still work.
+    if (/^#(E0|SP1|CL)$/.test(location.hash)) location.replace(`matches.html${location.hash}`);
+  </script>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Arbiter">
@@ -14,32 +18,65 @@
   <meta property="og:description" content="The chances, both game plans, both line-ups and what decided the last ten. Premier League, La Liga and Champions League.">
   <meta property="og:image" content="https://arbiter-football.vercel.app/share.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="preload" href="fonts/numerals.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css">
-  <link rel="modulepreload" href="home.js">
+  <link rel="preload" href="fonts/mona-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="start.css">
+  <link rel="modulepreload" href="start.js">
   <link rel="modulepreload" href="dom.js">
   <link rel="modulepreload" href="favourites.js">
   <link rel="modulepreload" href="format.js">
-  <link rel="modulepreload" href="picker.js">
-  <link rel="modulepreload" href="return.js">
+  <link rel="modulepreload" href="glass.js">
+  <link rel="modulepreload" href="opening.js">
   <link rel="modulepreload" href="teams.js">
 </head>
-<body class="home">
+<body>
   <a class="skip" href="#app">Skip to the matches</a>
-  <header class="bar">
-    <a class="wordmark" href="index.html">Arbiter</a>
-    <nav id="competitions" class="competitions" aria-label="Competitions"></nav>
-    <button id="teams" class="tool tool--teams" type="button" hidden>
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20"><path d="M10 1.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>
-      Your teams
-    </button>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <header class="bar" data-glass data-frost=".5">
+    <a class="mark" href="index.html">Arbiter</a>
+    <nav aria-label="Main"><a href="#matches">Matches</a><a href="#tables">Tables</a><a href="#team">Your team</a></nav>
   </header>
-  <main id="app">
-    <p class="status">Loading the matches… <a class="late" href="">Still nothing? Load the page again</a></p>
-    <noscript><p class="status">This page needs JavaScript to show the matches.</p></noscript>
+  <main id="app" tabindex="-1">
+    <div class="status" id="status">
+      <p>Loading the matches… <a class="late" href="">Still nothing? Load the page again</a></p>
+      <noscript><p>This page needs JavaScript to show the matches. <a href="about.html">Read about Arbiter</a></p></noscript>
+    </div>
+    <div id="page" hidden>
+      <section id="top">
+        <div class="stage">
+          <h1 id="names"></h1>
+          <div class="slab">
+            <div class="piece home" data-glass data-group="1" data-r="44"><p class="in"></p></div>
+            <div class="piece draw" data-glass data-group="1" data-r="44"><p class="in"></p></div>
+            <div class="piece away" data-glass data-group="1" data-r="44"><p class="in"></p></div>
+          </div>
+          <div class="foot">
+            <div class="ask"><p id="question"></p><p id="when"></p></div>
+            <div class="acts">
+              <div class="pick" id="pick" role="group" aria-label="Which match to show" data-glass data-frost=".5"><i data-glass data-layer="2" data-r="26"></i></div>
+              <a id="open" class="main press" href="matches.html">See both game plans</a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="matches">
+        <h2>Coming up in the Premier League, La Liga and Champions League</h2>
+        <div class="list" id="list"><i class="lens" data-glass data-frost=".15" data-r="26"></i></div>
+        <a class="all main press" id="all" href="matches.html">See all matches</a>
+      </section>
+      <section id="tables"></section>
+      <section id="team">
+        <h2>Choose your team, and its next match opens this page</h2>
+        <div class="crests" id="crests"></div>
+      </section>
+    </div>
   </main>
-  <footer class="footer"><a href="about.html">About Arbiter</a></footer>
+  <footer><a href="about.html">About Arbiter</a></footer>
+  <div id="sheet" data-glass data-frost="1" data-r="44" hidden></div>
   <script src="rescue.js"></script>
-  <script type="module" src="home.js"></script>
+  <script src="lib/gsap.min.js" defer></script>
+  <script src="lib/ScrollTrigger.min.js" defer></script>
+  <script src="lib/motion.min.js" defer></script>
+  <script src="lib/lenis.min.js" defer></script>
+  <script type="module" src="start.js"></script>
 </body>
 </html>
