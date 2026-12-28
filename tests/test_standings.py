@@ -76,8 +76,9 @@ def test_without_a_key_nothing_is_written(tmp_path, capsys):
     assert not list(tmp_path.iterdir()) and "FOOTBALL_DATA_KEY is missing" in capsys.readouterr().err
 
 
-def test_a_full_minute_is_waited_out_once(monkeypatch):
-    waits, answers = [], [HTTPError("u", 429, "slow down", {}, None), io.BytesIO(b'{"ok": 1}')]
+@pytest.mark.parametrize("code", [429, 500])
+def test_a_full_minute_or_a_hiccup_is_waited_out_once(monkeypatch, code):
+    waits, answers = [], [HTTPError("u", code, "slow down", {}, None), io.BytesIO(b'{"ok": 1}')]
 
     def urlopen(request, timeout):
         assert request.headers["X-auth-token"] == "k" and request.full_url.endswith("/PL/standings?season=2026")

@@ -11,7 +11,7 @@ const OPEN = { "under way": "Under way", moved: "Postponed", off: "Cancelled" };
 const shortDay = (date) => formatShortDate(date).replace(/ \d+$/, "");
 const resultOf = ([ours, theirs]) => (ours > theirs ? "W" : ours < theirs ? "L" : "D");
 
-/** Day and time in India. Before the time is fixed, only the league's own day is known. */
+/** Day and time in India. Before the time is fixed, the league's day is only the middle of the round. */
 const whenOf = (match) => (match.kickoff ? momentInIndia(match.kickoff) : { date: match.date, time: null });
 
 /** What stands at the end of a row: the result, the kickoff, or why there is none. */
@@ -21,7 +21,7 @@ function renderEnd(match) {
     return el("span", `result result--${letter}`, spoken(`${RESULTS[letter]} `), el("span", "num", match.score.join("–")));
   }
   const { time } = whenOf(match);
-  return el("span", "season-time", OPEN[match.status] ?? time ?? "Time to come", time && !OPEN[match.status] ? el("span", "quiet", "IST") : null);
+  return el("span", "season-time", OPEN[match.status] ?? time ?? "Date not fixed", time && !OPEN[match.status] ? el("span", "quiet", "IST") : null);
 }
 
 /** One match. It is a link if there is a page to open: our analysis of a past match, or the forecast of a coming one. */

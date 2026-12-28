@@ -41,9 +41,9 @@ def fetch(code, key, what="standings"):
         with urlopen(request, timeout=30) as response:
             return json.load(response)
     except HTTPError as error:
-        if error.code != 429:
+        if error.code != 429 and error.code < 500:
             raise
-    time.sleep(MINUTE)  # too many requests in this minute: once more in the next
+    time.sleep(MINUTE)  # too many requests in this minute, or a hiccup on their side: once more in the next
     with urlopen(request, timeout=30) as response:
         return json.load(response)
 
