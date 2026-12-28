@@ -24,7 +24,7 @@ are the two clubs', meeting behind their crests. There is no light version.
 - **A question first.** Cards and pages open with a question and the fact behind
   it. The predicted score has its own section inside the match page, and appears
   nowhere before it.
-- **No small print** at the end of a page. Credits, accuracy and the update time are
+- **No small print** at the end of a page. The one required credit, accuracy and the update time are
   on `about.html`, behind one quiet link.
 - **Favourite teams**: a new visitor chooses them once, in a dialog over the page
   (`site/picker.js`). Each league then opens with their next match, and their other
