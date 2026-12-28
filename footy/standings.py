@@ -40,8 +40,8 @@ def fetch(code, key, what="standings"):
     try:
         with urlopen(request, timeout=30) as response:
             return json.load(response)
-    except HTTPError as error:
-        if error.code != 429 and error.code < 500:
+    except OSError as error:  # an answer with an error code, a timeout or a lost connection
+        if isinstance(error, HTTPError) and error.code != 429 and error.code < 500:
             raise
     time.sleep(MINUTE)  # too many requests in this minute, or a hiccup on their side: once more in the next
     with urlopen(request, timeout=30) as response:

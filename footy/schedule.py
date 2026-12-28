@@ -8,7 +8,7 @@ one request each. Run it before footy.gameplan, which adds how each team played.
 import argparse
 import json
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -27,13 +27,13 @@ STATUS = {"FINISHED": "played", "AWARDED": "played", "TIMED": "to come", "SCHEDU
           "IN_PLAY": "under way", "PAUSED": "under way", "POSTPONED": "moved", "SUSPENDED": "moved", "CANCELLED": "off"}
 
 
-FIXED_DAYS = 45  # a whole round at one time, further away than this, is waiting for its television times
+FIXED_DAYS = 45  # most of a round at one time, further away than this, is waiting for its television times
 
 
 def without_guesses(matches, today):
-    """The same list, but matches of a far round that all start at the same moment count as SCHEDULED.
+    """The same list, but matches of a far round count as SCHEDULED if most of it starts at that same moment.
 
-    football-data.org calls them TIMED, though every match of the round has the league's placeholder.
+    football-data.org calls them TIMED, though they have the league's placeholder. A few may have been moved already.
     """
     rounds = defaultdict(list)
     for match in matches:
@@ -42,7 +42,8 @@ def without_guesses(matches, today):
 
     def guessed(match):
         times = rounds[match.get("stage"), match.get("matchday")]
-        return match["status"] == "TIMED" and match["utcDate"] >= far and len(times) > 1 and len(set(times)) == 1
+        same = Counter(times)[match["utcDate"]]
+        return match["status"] == "TIMED" and match["utcDate"] >= far and same > 1 and same > len(times) / 2
     return [{**match, "status": "SCHEDULED"} if guessed(match) else match for match in matches]
 
 

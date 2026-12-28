@@ -17,6 +17,7 @@ import {
   kickoffInIndia,
   kitColours,
   matchColours,
+  momentInIndia,
   NIGHT,
   ordinal,
   roundPercents,
@@ -174,4 +175,9 @@ test("the dark band sits where the draw is, and never runs backwards", () => {
 test("scores are written with an en dash, words keep their hyphen", () => {
   assert.equal(enDash("What does a 0-6 do after half-time?"), "What does a 0–6 do after half-time?");
   assert.equal(enDash("4-2-3-1"), "4–2–3–1");
+});
+
+test("an exact moment is shown in IST, across midnight and the summer time change", () => {
+  assert.deepEqual(momentInIndia("2027-01-19T20:00:00Z"), { date: "2027-01-20", time: "01:30" });
+  assert.deepEqual(momentInIndia("2027-04-03T14:00:00Z"), { date: "2027-04-03", time: "19:30" });
 });

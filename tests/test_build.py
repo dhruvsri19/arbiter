@@ -119,6 +119,12 @@ def test_fixture_window_order_and_played_pairings(results, fixtures):
         "away"]      # weeks after it, but the first one of both teams
 
 
+def test_a_competition_with_nothing_left_to_play_is_still_built(results, fixtures):
+    fixtures.rows = []
+    code, output = run(results, "--record")
+    assert code == 0 and [league["fixtures"] for league in output["leagues"]] == [[], []]
+
+
 def test_results_from_today_on_are_never_used(results, fixtures):
     _, before = run(results)
     path = results / "2627_E0.csv"

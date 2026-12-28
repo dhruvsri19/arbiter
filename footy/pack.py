@@ -78,13 +78,17 @@ def team_id(name):
 def pack_teams(schedule, history, tables, forecasts):
     """{team id: everything its page shows}. forecasts: the ids of the matches that have a page of their own."""
     told = {(match["league"], match["date"], match["home"]): match for match in history}
+    if not schedule:
+        return {}
     ours = {match[side] for match in schedule if match["league"] in LEAGUE_NAMES for side in ("home", "away")}
-    teams = {name: {"id": team_id(name), "name": name, "places": [], "matches": []} for name in sorted(ours)}
+    ours |= {row["team"] for league in tables for row in league["rows"]}
+    # A season always has matches, so a competition without any could not be downloaded today.
+    missing = [name for code, name in LEAGUE_NAMES.items() if all(match["league"] != code for match in schedule)]
+    teams = {name: {"id": team_id(name), "name": name, "places": [], "missing": missing, "matches": []} for name in sorted(ours)}
     for league in tables:
         for row in league["rows"]:
-            if row["team"] in teams:
-                teams[row["team"]]["places"].append({"code": league["code"], "league": league["name"],
-                                                     **{key: row[key] for key in ("position", "played", "points")}})
+            teams[row["team"]]["places"].append({"code": league["code"], "league": league["name"],
+                                                 **{key: row[key] for key in ("position", "played", "points")}})
     for match in schedule:
         past = told.get((match["league"], match["date"], match["home"])) if match["score"] else None
         ahead = file_name(match_id(match["league"], match))[:-len(".json")]
@@ -187,6 +191,23 @@ def match_page(template, match, identifier):
     return page
 
 
+def season_pages(folder, forecasts):
+    """(tables.json, {team id: page}, {file name: past match}). An odd file costs these pages, never the matches."""
+    try:
+        tables_made, tables = read_list(folder, "standings", "leagues")
+        (schedule_made, schedule), (_, history) = read_list(folder, "schedule", "matches"), read_list(folder, "history", "matches")
+        teams = {name: {"generated_at": schedule_made, **team}
+                 for name, team in pack_teams(schedule, history, tables, forecasts).items()}
+        for row in (row for league in tables for row in league["rows"]):
+            row["page"] = {"id": team_id(row["team"])} if team_id(row["team"]) in teams else None
+        past = {file_name(match["id"]): {**match, "competition": LEAGUE_NAMES[match["league"]], "team_pages": pages_of(match, teams)}
+                for match in history if match["league"] in LEAGUE_NAMES}
+        return {"generated_at": tables_made, "leagues": tables}, teams, past
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
+        print(f"warning: no tables and team pages: {type(error).__name__}: {error}", file=sys.stderr)
+        return {"generated_at": None, "leagues": []}, {}, {}
+
+
 def to_json(content):
     return json.dumps(content, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
 
@@ -197,19 +218,15 @@ def main(argv=None):
     folder = parser.parse_args(argv).data
     try:
         predictions = json.loads((folder / "predictions.json").read_text(encoding="utf-8"))
-        tables_made, tables = read_list(folder, "standings", "leagues")
-        (schedule_made, schedule), (_, history) = read_list(folder, "schedule", "matches"), read_list(folder, "history", "matches")
-        home, matches = pack(predictions, read_extra(folder, "gameplans"), read_extra(folder, "lineups"), tables)
-        teams = pack_teams(schedule, history, tables, {Path(name).stem for name in matches})
+        forecasts = {Path(file_name(match_id(league["code"], fixture))).stem
+                     for league in predictions["leagues"] for fixture in league["fixtures"]}
+        tables, teams, past = season_pages(folder, forecasts)
+        home, matches = pack(predictions, read_extra(folder, "gameplans"), read_extra(folder, "lineups"), tables["leagues"])
         for content in matches.values():
             content["team_pages"] = pages_of(content["fixture"], teams)
-        for row in (row for league in tables for row in league["rows"]):
-            row["page"] = {"id": team_id(row["team"])} if team_id(row["team"]) in teams else None
-        write_folder(folder / "teams", {f"{name}.json": {"generated_at": schedule_made, **team} for name, team in teams.items()})
-        write_folder(folder / "past", {file_name(match["id"]): {**match, "competition": LEAGUE_NAMES[match["league"]],
-                                                                "team_pages": pages_of(match, teams)}
-                                       for match in history if match["league"] in LEAGUE_NAMES})
-        write_atomically(folder / "tables.json", to_json(with_full_names({"generated_at": tables_made, "leagues": tables})))
+        write_folder(folder / "teams", {f"{name}.json": team for name, team in teams.items()})
+        write_folder(folder / "past", past)
+        write_atomically(folder / "tables.json", to_json(with_full_names(tables)))
         write(folder, home, matches)
     except (OSError, ValueError, KeyError) as error:
         print(f"error: {type(error).__name__}: {error}", file=sys.stderr)

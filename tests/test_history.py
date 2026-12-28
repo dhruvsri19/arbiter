@@ -44,7 +44,9 @@ def test_both_sides_of_a_match_are_told():
 def test_usual_is_the_average_of_the_matches_before():
     home, away = last(history.make_history(SEASON, lambda code: ROWS)["matches"])["sides"]
     texts = [point["text"] for point in home["unusual"]]
-    assert len(texts) == 2 and any(text.endswith("In their 6 matches before it, the average was 10.0.") for text in texts)
+    assert len(texts) == 2 and any(text.endswith("In the 6 earlier league matches we have this number for, the average was 10.0.") for text in texts)
+    assert {"Poorer chances than usual", "More chances allowed than usual", "Fewer shots than usual", "More shots faced than usual"} \
+        >= {point["title"] for point in home["unusual"]}
     assert away["unusual"] == []  # its first match: there is nothing to compare with
 
 
@@ -52,7 +54,29 @@ def test_later_matches_do_not_change_what_was_usual():
     later = played(25, "A", "C", (5, 0))
     rows = ROWS + statistics(later, (6.0, 0.1), (40, 1))
     text = last(history.make_history([*SEASON, later], lambda code: rows)["matches"])["sides"][0]["unusual"][0]["text"]
-    assert "6 matches before it" in text
+    assert "the 6 earlier league matches" in text
+
+
+def test_more_and_fewer_than_usual_and_one_of_something():
+    earlier = [{"shots_for": 10, "shots_against": 10, "corners_for": 6} for _ in range(5)]
+    row = {f"{name}_{side}": None for name in STATISTICS for side in ("for", "against")}
+    spreads = {**dict.fromkeys(STATISTICS), "shots": 3.0, "corners": 2.0}
+    earlier = [{**row, **numbers} for numbers in earlier]
+    found = history.unusual({**row, "shots_for": 20, "corners_for": 1}, earlier, spreads)
+    assert [point["title"] for point in found] == ["More shots than usual", "Fewer corners than usual"]
+    assert found[1]["text"].startswith("They won 1 corner. In the 5 earlier")
+    assert history.unusual({**row, "shots_for": 20}, earlier[1:], spreads) == []  # too few to know what is usual
+
+
+def test_a_red_card_without_xg_leaves_no_gap_in_the_sentence():
+    for score in ((0, 2), (2, 0)):
+        match = played(20, "A", "B", score)
+        rows = statistics(match, (None, None), (None, None))
+        rows[0].update(reds_for=1, reds_against=0)
+        rows[1].update(reds_for=0, reds_against=1)
+        home, away = history.make_history([match], lambda code: rows)["matches"][0]["sides"]
+        assert home["verdict"] in ("A man down", "Won despite red card")
+        assert f"{score[0]}-{score[1]}; there is no xG" in home["why"] and "?" not in home["why"] + away["why"]
 
 
 def test_the_schedule_decides_the_day_and_the_score():

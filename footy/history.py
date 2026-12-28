@@ -46,8 +46,11 @@ def unusual(row, earlier, spreads):
         average = sum(before) / len(before)
         size = (row[field] - average) / spreads[name]
         if abs(size) >= UNUSUAL and abs(size) > abs(found.get(name, (0,))[0]):
+            happened = text.format(value=row[field])
+            if row[field] == 1:
+                happened = happened.removesuffix("s")  # 1 corner
             found[name] = (size, {"title": higher if size > 0 else lower,
-                                  "text": f"{text.format(value=row[field])}. In their {len(before)} matches before it, "
+                                  "text": f"{happened}. In the {len(before)} earlier league matches we have this number for, "
                                           f"the average was {average:.1f}."})
     return [point for _, point in sorted(found.values(), key=lambda item: -abs(item[0]))[:MOST_UNUSUAL]]
 

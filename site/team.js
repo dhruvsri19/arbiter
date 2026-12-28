@@ -60,11 +60,13 @@ function renderTeam(team) {
   const open = team.matches.filter(({ score }) => !score);
   const coming = [...open.filter((match) => !undated(match)), ...open.filter(undated)];
   const head = el("div", "team-head", crest(team.name), el("div", null, el("h1", null, team.name),
-    ...team.places.map((place) => el("p", null, placeOf(place)))));
+    ...team.places.map((place) => el("p", null, placeOf(place))),
+    team.missing.length ? el("p", "quiet", `Not loaded today, so not in these lists: ${team.missing.join(", ")}.`) : null));
   return el("div", "page team-page", head, el("div", "sides",
     renderList("Coming up", "Open a match with a forecast for its game plan and line-ups. The others get theirs when they are among the next ones, and their dates can still change.",
       coming, COMING_SHOWN, team, "No matches to come in our data."),
-    renderList("Played", "Open a match to see how both teams played.", played, PLAYED_SHOWN, team, "No matches played yet this season.")));
+    renderList("Played", played.some(({ past }) => past) ? "Open a match to see how both teams played." : "Only the scores are available today.",
+      played, PLAYED_SHOWN, team, team.missing.length ? "No played matches in our data today." : "No matches played yet this season.")));
 }
 
 async function start() {

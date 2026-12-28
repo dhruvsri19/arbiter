@@ -414,9 +414,10 @@ html:has(.picker) { overflow: hidden; }
   .competitions a { padding: 0 7px; }
 }
 @media (max-width: 359px) {
-  .season-match { --crest: 28px; grid-template-columns: 62px auto minmax(0, 1fr) auto; gap: 8px; }
+  .season-match { --crest: 28px; grid-template-columns: 68px auto minmax(0, 1fr) auto; gap: 8px; }
   .season-match .quiet { font-size: 12px; }
   .season-when, .season-opponent, .season-time { font-size: 14px; }
+  .season-time { max-width: 72px; }
   .season .result { width: 52px; }
   .competitions { gap: 0; }
   .competitions a { padding: 0 5px; font-size: 12px; }

@@ -188,6 +188,12 @@ VERDICTS = {
     "second best": ("Beaten on finishing", ["The chances were close, {xgf} xG to {xga}, but the score wasn't"]),
 }
 
+# For the verdicts that don't need xG but mention it.
+WITHOUT_XG = {
+    "red card": ["They had a man sent off, and it finished {score}; there is no xG for this match"],
+    "won short-handed": ["They had a man sent off and still won {score}; there is no xG for this match"],
+}
+
 
 def count_goals(number):
     words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
@@ -214,7 +220,8 @@ def explain(row, verdict, turn=0):
     half = sorted((row["half_for"], row["half_against"]), reverse=True) if known_half else (0, 0)
     later = [row[f"goals_{side}"] - (row[f"half_{side}"] or 0) for side in ("for", "against")]
     goals = count_goals(row["goals_for"])
-    ways = [way for way in VERDICTS[verdict][1] if shots_agree(row) or "{shots_" not in way] or VERDICTS[verdict][1]
+    ways = VERDICTS[verdict][1] if has(row, "xg_for", "xg_against") else WITHOUT_XG.get(verdict, VERDICTS[verdict][1])
+    ways = [way for way in ways if shots_agree(row) or "{shots_" not in way] or ways
     text = ways[turn % len(ways)].format(
         opponent=row["opponent"], score=f"{row['goals_for']:.0f}-{row['goals_against']:.0f}",
         half=f"{half[0]:.0f}-{half[1]:.0f}", second_half=f"{later[0]:.0f}-{later[1]:.0f}",

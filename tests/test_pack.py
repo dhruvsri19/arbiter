@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from footy import pack
 
 
@@ -111,3 +113,27 @@ def test_team_pages_lead_to_past_and_coming_matches(tmp_path):
     match = json.loads((data_dir / "matches" / "CL_Bodo-Glimt_Ath-Madrid.json").read_text())
     assert match["team_pages"] == [{"id": "Bodo-Glimt"}, {"id": "Ath-Madrid"}]
     assert json.loads((data_dir / "tables.json").read_text())["leagues"][0]["rows"][0]["page"] == {"id": "Bodo-Glimt"}
+    assert team["missing"] == ["Premier League", "La Liga"]  # not one match of theirs, so they could not be downloaded
+
+
+@pytest.mark.parametrize("name, content", [
+    ("schedule", {"matches": [None]}), ("schedule", {"matches": [{"league": "E0"}]}), ("history", {"matches": [{}]}),
+    ("standings", {"leagues": [{"code": "E0"}]}), ("standings", {"leagues": ["E0"]})])
+def test_an_odd_extra_file_never_stops_the_matches(tmp_path, capsys, name, content):
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    (data_dir / "predictions.json").write_text(json.dumps(predictions()))
+    played = {"league": "E0", "date": "2026-10-20", "kickoff": None, "status": "played", "score": [1, 0], "home": "A", "away": "B"}
+    (data_dir / "schedule.json").write_text(json.dumps({"matches": [played]}))
+    (data_dir / f"{name}.json").write_text(json.dumps(content))
+    assert pack.main(["--data", str(data_dir)]) == 0
+    assert "no tables and team pages" in capsys.readouterr().err
+    assert list((data_dir / "matches").iterdir()) and not list((data_dir / "teams").iterdir())
+
+
+def test_a_team_whose_league_failed_has_a_page_that_says_so():
+    schedule = [{"league": "E0", "date": "2026-10-20", "kickoff": None, "status": "played", "score": [1, 0], "home": "A", "away": "B"}]
+    tables = [{"code": "SP1", "name": "La Liga", "rows": [{"team": "Celta", "position": 9, "played": 18, "points": 24}]}]
+    celta = pack.pack_teams(schedule, [], tables, set())["Celta"]
+    assert celta["matches"] == [] and celta["places"][0]["position"] == 9 and "La Liga" in celta["missing"]
+    assert pack.pack_teams([], [], tables, set()) == {}  # no schedule at all: no pages

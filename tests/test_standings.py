@@ -1,6 +1,6 @@
 import io
 import json
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -76,9 +76,10 @@ def test_without_a_key_nothing_is_written(tmp_path, capsys):
     assert not list(tmp_path.iterdir()) and "FOOTBALL_DATA_KEY is missing" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("code", [429, 500])
-def test_a_full_minute_or_a_hiccup_is_waited_out_once(monkeypatch, code):
-    waits, answers = [], [HTTPError("u", code, "slow down", {}, None), io.BytesIO(b'{"ok": 1}')]
+@pytest.mark.parametrize("problem", [HTTPError("u", 429, "slow down", {}, None), HTTPError("u", 500, "oops", {}, None),
+                                     TimeoutError("timed out"), URLError("no connection")])
+def test_a_full_minute_or_a_hiccup_is_waited_out_once(monkeypatch, problem):
+    waits, answers = [], [problem, io.BytesIO(b'{"ok": 1}')]
 
     def urlopen(request, timeout):
         assert request.headers["X-auth-token"] == "k" and request.full_url.endswith("/PL/standings?season=2026")
@@ -89,3 +90,12 @@ def test_a_full_minute_or_a_hiccup_is_waited_out_once(monkeypatch, code):
     monkeypatch.setattr(standings, "urlopen", urlopen)
     monkeypatch.setattr(standings.time, "sleep", waits.append)
     assert standings.fetch("PL", "k") == {"ok": 1} and waits == [standings.MINUTE]
+
+
+def test_a_refusal_is_not_tried_again(monkeypatch):
+    def urlopen(request, timeout):
+        raise HTTPError("u", 403, "not your plan", {}, None)
+    monkeypatch.setattr(standings, "urlopen", urlopen)
+    monkeypatch.setattr(standings.time, "sleep", lambda seconds: pytest.fail("waited"))
+    with pytest.raises(HTTPError):
+        standings.fetch("PL", "k")

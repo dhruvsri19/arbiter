@@ -139,7 +139,8 @@ def build_league(code, matches, fixtures, today, days=14, existing_ledger=(), re
     history = form_history(form_matches)
 
     dates = fixtures["date"].dt.normalize()
-    unplayed = [(f.season, f.home, f.away) not in played for f in fixtures.itertuples()]
+    unplayed = pd.Series([(f.season, f.home, f.away) not in played for f in fixtures.itertuples()],
+                         index=fixtures.index, dtype=bool)  # also right when nothing is left to play
     display_fixtures = to_show(fixtures[unplayed], today, days)
 
     predictions_by_match = {}

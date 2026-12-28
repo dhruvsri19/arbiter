@@ -58,3 +58,5 @@ def test_a_far_round_at_one_moment_has_no_kickoff_times_yet():
     near, far, fixed = ["2027-01-27T20:00:00Z"] * 2, ["2027-03-03T20:00:00Z"] * 2, ["2027-02-27T12:30:00Z", "2027-02-27T15:00:00Z"]
     found = schedule.without_guesses([*round_of(1, *near), *round_of(2, *far), *round_of(3, *fixed)], pd.Timestamp("2026-12-28"))
     assert [entry["status"] for entry in found] == ["TIMED", "TIMED", "SCHEDULED", "SCHEDULED", "TIMED", "TIMED"]
+    one_moved = schedule.without_guesses(round_of(2, *far, *far, "2027-03-02T19:30:00Z"), pd.Timestamp("2026-12-28"))
+    assert [entry["status"] for entry in one_moved] == ["SCHEDULED"] * 4 + ["TIMED"]
