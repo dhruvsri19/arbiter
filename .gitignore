@@ -9,6 +9,8 @@ site/data/report.json
 site/data/previews.json
 site/data/gameplans.json
 site/data/lineups.json
+site/data/standings.json
 site/data/home.json
+site/data/tables.json
 site/data/matches/
 site/*_*_*.html

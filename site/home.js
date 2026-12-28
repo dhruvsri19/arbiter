@@ -81,6 +81,12 @@ function renderDays(matches) {
   return days;
 }
 
+function renderTableLink({ code, name }) {
+  const link = el("a", "button button--quiet table-link", `${name} table`);
+  link.href = `table.html#${code}`;
+  return link;
+}
+
 function markOpenLeague() {
   document.querySelectorAll("#competitions a").forEach((tab) => {
     if (tab.dataset.code === app.dataset.league) {
@@ -104,6 +110,7 @@ function show(data, code) {
     el("h1", "visually-hidden", `Upcoming ${league.name} matches`),
     ...(first ? [renderFeature(first, yours.length ? openingLabel(first, names) : "The closest call coming up")] : []),
     el("div", "page", ...[
+      league.table ? renderTableLink(league) : null,
       renderYours(yours.slice(1)),
       ...(matches.length ? renderDays(rest)
         : [el("p", "status", `No ${league.name} matches in the next two weeks. New ones appear here as soon as they are close.`)])].filter(Boolean)));

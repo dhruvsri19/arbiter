@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0c0f">
+  <meta name="description" content="The current Premier League, La Liga and Champions League tables.">
+  <title>League tables · Arbiter</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Arbiter">
+  <meta property="og:title" content="League tables">
+  <meta property="og:description" content="The current Premier League, La Liga and Champions League tables.">
+  <meta property="og:image" content="https://arbiter-football.vercel.app/share.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="table.js">
+  <link rel="modulepreload" href="dom.js">
+  <link rel="modulepreload" href="favourites.js">
+  <link rel="modulepreload" href="format.js">
+  <link rel="modulepreload" href="teams.js">
+</head>
+<body class="home">
+  <a class="skip" href="#app">Skip to the table</a>
+  <header class="bar">
+    <a class="wordmark" href="index.html">Arbiter</a>
+    <nav id="competitions" class="competitions" aria-label="Competitions"></nav>
+    <a id="matches" class="tool tool--teams" href="index.html">Matches</a>
+  </header>
+  <main id="app">
+    <p class="status">Loading the table… <a class="late" href="">Still nothing? Load the page again</a></p>
+    <noscript><p class="status">This page needs JavaScript to show the table.</p></noscript>
+  </main>
+  <footer class="footer"><a href="about.html">About Arbiter</a></footer>
+  <script src="rescue.js"></script>
+  <script type="module" src="table.js"></script>
+</body>
+</html>

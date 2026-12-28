@@ -2,14 +2,16 @@
 
     python3 -m footy.pack [--data site/data]
 
-Run it last. From predictions.json, gameplans.json and lineups.json it writes
+Run it last. From predictions.json, gameplans.json, lineups.json and
+standings.json it writes
 
     home.json              one short entry per match, for the front page
+    tables.json            the league tables
     matches/<file>.json    everything about one match, for its own page
     ../<file>.html         that page: match.html with the match's own title, so
                            that a shared link says which match it is
 
-Game plans and lineups are extras: without them the pages say what is missing.
+Game plans, lineups and tables are extras: without them the pages say what is missing.
 """
 import argparse
 import html
@@ -53,6 +55,16 @@ def read_extra(folder, name):
         return {}
 
 
+def read_tables(folder):
+    """standings.json, or no tables if it is unusable."""
+    try:
+        content = json.loads((folder / "standings.json").read_text(encoding="utf-8"))
+        return {"generated_at": content["generated_at"], "leagues": content["leagues"]}
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"warning: no league tables: {type(error).__name__}", file=sys.stderr)
+        return {"generated_at": None, "leagues": []}
+
+
 def home_entry(identifier, fixture, plan):
     entry = {"id": identifier, **{field: fixture[field] for field in HOME_FIELDS}}
     if plan:
@@ -61,9 +73,10 @@ def home_entry(identifier, fixture, plan):
     return entry
 
 
-def pack(predictions, plans, lineups):
+def pack(predictions, plans, lineups, tables):
     """(home.json, {file name: one match}) as plain data."""
     leagues, matches = [], {}
+    with_table = {league["code"] for league in tables["leagues"]}
     for league in predictions["leagues"]:
         entries = []
         for fixture in league["fixtures"]:
@@ -74,11 +87,12 @@ def pack(predictions, plans, lineups):
                 "generated_at": predictions["generated_at"],
                 "league": {"code": league["code"], "name": league["name"]},
                 "fixture": fixture, "plan": plan, "lineup": lineups.get(identifier)}
-        leagues.append({**{key: league.get(key) for key in ("code", "name", "backtest", "track_record")}, "fixtures": entries})
+        leagues.append({**{key: league.get(key) for key in ("code", "name", "backtest", "track_record")},
+                        "table": league["code"] in with_table, "fixtures": entries})
     return {"generated_at": predictions["generated_at"], "leagues": leagues}, matches
 
 
-def write(folder, home, matches):
+def write(folder, home, matches, tables):
     (folder / "matches").mkdir(exist_ok=True)
     template = (SITE / "match.html").read_text(encoding="utf-8")
     pages = {f"{Path(name).stem}.html" for name in matches}
@@ -86,6 +100,7 @@ def write(folder, home, matches):
         content = with_full_names(content)
         write_atomically(folder / "matches" / name, to_json(content))
         write_atomically(folder.parent / f"{Path(name).stem}.html", match_page(template, content, Path(name).stem))
+    write_atomically(folder / "tables.json", to_json(with_full_names(tables)))
     write_atomically(folder / "home.json", to_json(with_full_names(home)))  # after the pages it links to
     for old in (folder / "matches").glob("*.json"):
         if old.name not in matches:
@@ -130,8 +145,9 @@ def main(argv=None):
     folder = parser.parse_args(argv).data
     try:
         predictions = json.loads((folder / "predictions.json").read_text(encoding="utf-8"))
-        home, matches = pack(predictions, read_extra(folder, "gameplans"), read_extra(folder, "lineups"))
-        write(folder, home, matches)
+        tables = read_tables(folder)
+        home, matches = pack(predictions, read_extra(folder, "gameplans"), read_extra(folder, "lineups"), tables)
+        write(folder, home, matches, tables)
     except (OSError, ValueError, KeyError) as error:
         print(f"error: {type(error).__name__}: {error}", file=sys.stderr)
         return 1

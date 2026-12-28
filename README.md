@@ -20,6 +20,7 @@ python3 -m footy.build              # forecasts
 python3 -m footy.gameplan           # what went wrong lately, and tactics
 python3 -m footy.collect_lineups    # lineups and injuries; needs free keys, see below
 python3 -m footy.lineups            # who should play
+python3 -m footy.standings          # league tables; needs a free key, see below
 python3 -m footy.pack               # splits the data into one small file per page
 python3 -m http.server -d site      # then open http://localhost:8000
 ```
@@ -137,7 +138,7 @@ skips itself once the repository is private, because GitHub's free plan has no
 Pages for private repositories.
 
 The data uses three more secrets (**Settings > Secrets and variables > Actions**), all free:
-`FOOTBALL_DATA_KEY` (football-data.org: fixtures and the Champions League),
+`FOOTBALL_DATA_KEY` (football-data.org: fixtures, league tables and the Champions League),
 `HIGHLIGHTLY_KEY` (Premier League and La Liga lineups) and `API_FOOTBALL_KEY`
 (Champions League lineups and injuries). A missing key only leaves that part out.
 Highlightly and API-Football each allow 100 requests a day, shared between this

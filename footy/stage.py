@@ -24,6 +24,7 @@ LEFT_OUT = {
     "data/gameplans.json",
     "data/lineups.json",
     "data/predictions.json",
+    "data/standings.json",
 }
 
 EXTERNAL_RE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//)")

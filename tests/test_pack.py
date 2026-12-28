@@ -58,3 +58,27 @@ def test_without_predictions_nothing_is_touched(tmp_path):
 def test_names_are_written_out_in_sentences_but_not_in_ids():
     text = pack.with_full_names({"id": "SP1_Espanol", "text": "Espanol's plan for Ath Madrid; Celta and Celtic."})
     assert text == {"id": "SP1_Espanol", "text": "Espanyol's plan for Atlético Madrid; Celta Vigo and Celtic."}
+
+
+def test_tables_are_packed_with_full_names_and_the_front_page_knows_which_exist(tmp_path):
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    both = predictions()
+    both["leagues"].append({"code": "E0", "name": "Premier League", "fixtures": []})
+    (data_dir / "predictions.json").write_text(json.dumps(both))
+    (data_dir / "standings.json").write_text(json.dumps({"generated_at": "2026-12-28T13:40:00Z", "leagues": [
+        {"code": "CL", "name": "Champions League", "rows": [{"position": 1, "team": "Ath Madrid", "points": 18}]}]}))
+    assert pack.main(["--data", str(data_dir)]) == 0
+    tables = json.loads((data_dir / "tables.json").read_text())
+    assert tables["generated_at"] == "2026-12-28T13:40:00Z"
+    assert tables["leagues"][0]["rows"] == [{"position": 1, "team": "Atlético Madrid", "points": 18}]
+    assert [league["table"] for league in json.loads((data_dir / "home.json").read_text())["leagues"]] == [True, False]
+
+
+def test_without_standings_there_are_no_tables(tmp_path):
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    (data_dir / "predictions.json").write_text(json.dumps(predictions()))
+    assert pack.main(["--data", str(data_dir)]) == 0
+    assert json.loads((data_dir / "tables.json").read_text()) == {"generated_at": None, "leagues": []}
+    assert json.loads((data_dir / "home.json").read_text())["leagues"][0]["table"] is False

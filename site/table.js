@@ -1,0 +1,110 @@
+// The league tables, one competition at a time. The open one is in the address, as in "#SP1".
+import { crest, el, loadData, renderProblem, spoken } from "./dom.js";
+import { savedTeams } from "./favourites.js";
+import { formatGeneratedAt } from "./format.js";
+
+const app = document.getElementById("app");
+
+// The places after which something changes. Only what the rules make certain:
+// further European places depend on cup winners and on other leagues' results.
+const TOP_FOUR = { after: 4, text: "The top four qualify for the Champions League." };
+const BOTTOM_THREE = { after: 17, text: "The bottom three are relegated." };
+const LINES = {
+  E0: [TOP_FOUR, BOTTOM_THREE],
+  SP1: [TOP_FOUR, BOTTOM_THREE],
+  CL: [
+    { after: 8, text: "The top eight go straight to the round of 16." },
+    { after: 24, text: "Places 9 to 24 meet in the play-offs, and the rest are out." },
+  ],
+};
+
+const signed = (number) => (number > 0 ? `+${number}` : number < 0 ? `−${-number}` : "0");
+
+// [short heading, the same in full, value, only where there is room]
+const COLUMNS = [
+  ["P", "Played", (row) => row.played],
+  ["W", "Won", (row) => row.won, true],
+  ["D", "Drawn", (row) => row.drawn, true],
+  ["L", "Lost", (row) => row.lost, true],
+  ["GF", "Goals for", (row) => row.goals_for, true],
+  ["GA", "Goals against", (row) => row.goals_against, true],
+  ["GD", "Goal difference", (row) => signed(row.goals_for - row.goals_against)],
+  ["Pts", "Points", (row) => row.points],
+];
+
+/** A heading: short to look at, in full for a screen reader. */
+function renderHeading([short, full, , roomy]) {
+  const shown = el("span", null, short);
+  shown.setAttribute("aria-hidden", "true");
+  const cell = el("th", roomy ? "roomy" : null, shown, spoken(full));
+  cell.scope = "col";
+  return cell;
+}
+
+function renderRow(row, mine, line) {
+  const team = el("th", "table-team", el("span", "club", crest(row.team), el("span", null, row.team, mine ? spoken(", your team") : null)));
+  team.scope = "row";
+  const classes = [mine ? "table-mine" : null, line ? "table-line" : null].filter(Boolean).join(" ");
+  return el("tr", classes, el("td", "table-place", String(row.position)), team,
+    ...COLUMNS.map(([, , value, roomy]) => el("td", roomy ? "roomy" : null, String(value(row)))));
+}
+
+const deduction = ({ team, deducted }) => `${team} have had ${deducted} ${deducted === 1 ? "point" : "points"} deducted.`;
+
+function renderTable(league, updated) {
+  const names = savedTeams() ?? [];
+  const lines = LINES[league.code] ?? [];
+  const place = el("th", null, spoken("Place"));
+  const team = el("th", "table-team", "Team");
+  [place, team].forEach((cell) => { cell.scope = "col"; });
+  const table = el("table", "table",
+    el("thead", null, el("tr", null, place, team, ...COLUMNS.map(renderHeading))),
+    el("tbody", null, ...league.rows.map((row, i) =>
+      renderRow(row, names.includes(row.team), lines.some(({ after }) => after === i + 1)))));
+  table.setAttribute("aria-labelledby", "table-title");
+  const title = el("h1", null, `${league.name} table`);
+  title.id = "table-title";
+  const notes = [...lines.map(({ text }) => text), ...league.rows.filter(({ deducted }) => deducted).map(deduction)];
+  return el("div", "page table-page", el("div", "table-head", title, el("p", "quiet", formatGeneratedAt(updated))),
+    table, el("p", "quiet", notes.join(" ")));
+}
+
+function show(data) {
+  const league = data.leagues.find(({ code }) => code === location.hash.slice(1)) ?? data.leagues[0];
+  document.title = `${league.name} table · Arbiter`;
+  document.getElementById("matches").href = `index.html#${league.code}`;
+  document.querySelectorAll("#competitions a").forEach((tab) => {
+    if (tab.dataset.code === league.code) {
+      tab.setAttribute("aria-current", "page");
+    } else {
+      tab.removeAttribute("aria-current");
+    }
+  });
+  app.replaceChildren(renderTable(league, data.generated_at));
+}
+
+async function start() {
+  try {
+    const data = await loadData("tables");
+    if (!data?.leagues.length) {
+      app.replaceChildren(el("p", "status", "The tables are missing today. They come back with the next daily update."));
+      return;
+    }
+    document.getElementById("competitions").append(...data.leagues.map(({ code, name }) => {
+      const tab = el("a", null, name);
+      tab.href = `#${code}`;
+      tab.dataset.code = code;
+      return tab;
+    }));
+    show(data);
+    addEventListener("hashchange", () => {
+      show(data);
+      scrollTo(0, 0);
+    });
+  } catch (error) {
+    console.error(error);
+    app.replaceChildren(renderProblem("The tables could not be loaded. Check your connection and try again."));
+  }
+}
+
+start();

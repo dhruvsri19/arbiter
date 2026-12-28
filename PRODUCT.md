@@ -10,7 +10,7 @@ web
 Football followers checking what to expect from upcoming Premier League, La Liga and Champions League matches, often on a phone. (Inferred.) Second: recruiters and engineers judging this as a portfolio project.
 
 ## Product Purpose
-For every upcoming Premier League, La Liga and Champions League match: what went wrong in each team's last ten, what each side should do about it against this opponent, and who should play, next to the chance of each result. Each match opens with a question and the fact behind it. The predicted score is part of the analysis, inside the match page, and never shown outside it. The analysis is the product. It is not a scores app.
+For every upcoming Premier League, La Liga and Champions League match: what went wrong in each team's last ten, what each side should do about it against this opponent, and who should play, next to the chance of each result. Each match opens with a question and the fact behind it. The predicted score is part of the analysis, inside the match page, and never shown outside it. The analysis is the product. It is not a scores app. The league tables are there for context, on a page of their own.
 
 ## Positioning
 Every prediction is recorded before kickoff in a public ledger that is never edited, and the site says plainly how the model compares with the bookmakers, including where it loses.

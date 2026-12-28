@@ -110,6 +110,13 @@ jobs:
           FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
         run: python -m footy.gameplan
 
+      # An extra too: without it the site has no league tables.
+      - name: Download league tables
+        continue-on-error: true
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+        run: python -m footy.standings
+
       # Not an extra: without these files the pages have nothing to show, so a
       # failure here stops the job and leaves the published site as it was.
       - name: Split the data into one small file per page

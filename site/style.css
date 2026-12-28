@@ -154,6 +154,25 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .later[open] summary { margin-bottom: 44px; }
 .later .day + .day { margin-top: 44px; }
 
+.table-link { align-self: flex-start; min-height: 44px; padding: 0 20px; font-size: 15px; }
+
+/* ---------- League tables */
+.table-page { gap: 24px; max-width: 928px; }
+.table-head { display: flex; flex-direction: column; gap: 8px; }
+.table-head h1 { font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -.035em; text-wrap: balance; }
+.table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 19px; font-variant-numeric: tabular-nums; }
+.table th, .table td { height: 52px; padding: 0 6px; text-align: right; font-weight: 500; }
+.table thead th { height: 36px; font-size: 13px; color: var(--quiet); }
+.table .table-place { width: 28px; padding-left: 4px; color: var(--quiet); }
+.table .table-team { width: 100%; text-align: left; }
+.table .club { --crest: 30px; font-size: 15px; }
+.table td:last-child { font-weight: 700; }
+.table-mine > * { background: rgb(255 255 255 / .12); }
+.table-mine > :first-child { border-radius: 14px 0 0 14px; }
+.table-mine > :last-child { border-radius: 0 14px 14px 0; }
+.table-line > * { border-bottom: 1px solid rgb(255 255 255 / .5); }
+.roomy { display: none; }
+
 /* ---------- About */
 main.page { width: 100%; }
 .about main { padding-top: calc(var(--bar-height) + 24px); gap: 48px; }
@@ -435,6 +454,11 @@ html:has(.picker) { overflow: hidden; }
   .later summary { width: max-content; margin: 0 auto; }
   .later[open] summary { margin-bottom: 64px; }
   .later .day + .day { margin-top: 64px; }
+
+  .roomy { display: table-cell; }
+  .table { font-size: 16px; }
+  .table th, .table td { padding: 0 12px; }
+  .table .club { --crest: 34px; font-size: 17px; }
 
   .chips { flex-wrap: wrap; margin: 0; padding: 0; }
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; }
