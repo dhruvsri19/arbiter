@@ -19,6 +19,7 @@ from footy.collect_current import FAILURES, FOLDER, MATCH_LENGTH, PAGE, SEASON, 
 from footy.highlightly import team_name
 
 MAX_REQUESTS = 10  # a day: what the lineups leave of the free plan's 100
+CRESTS = "https://highlightly.net/"  # for opponents outside our leagues; site/teams.js has the others
 
 
 class Cup(NamedTuple):
@@ -137,6 +138,8 @@ def read_match(code, match, now):
              "kickoff": None if status in ("moved", "off") else f"{kickoff:%Y-%m-%dT%H:%M:%SZ}",
              "status": status, "home": names[0], "away": names[1],
              "score": goals(state["score"]["current"]) if status == "played" else None, "half": None}
+    logos = [str(team.get("logo") or "") for team in teams]
+    found["crests"] = [logo if logo.startswith(CRESTS) else None for logo in logos]
     if status == "played" and "extra time" in state["description"]:
         found["extra_time"] = True
     if status == "played" and state["score"].get("penalties"):

@@ -40,7 +40,7 @@ are the two clubs', meeting behind their crests. There is no light version.
   (`site/past.js`) keeps the field with the score where the chances were, and gives
   neither colour more room, because it is no forecast.
 - **Crests** are the clubs' official ones on a white disc, linked from
-  football-data.org. Without one the disc shows the club's first letter.
+  football-data.org, or from Highlightly for cup opponents outside our leagues. Without one the disc shows the club's first letter.
 - **The board**: both elevens on one striped pitch, upright on a phone. A phone
   names the side in focus and shows the other as small dots. Names never overlap
   (`placeLabels`). The places are our suggestion, and the page says so.

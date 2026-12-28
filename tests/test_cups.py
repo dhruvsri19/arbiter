@@ -97,9 +97,15 @@ def test_one_failing_cup_leaves_the_others_and_the_requests_are_limited(tmp_path
 def test_a_match_is_read_in_our_words():
     assert cups.read_match("LC", match(1, "2026-12-15T23:30:00.000Z"), NOW) == {
         "league": "LC", "date": "2026-12-15", "kickoff": "2026-12-15T23:30:00Z", "status": "played",
-        "home": "Man City", "away": "Small Town", "score": [2, 1], "half": None}
+        "home": "Man City", "away": "Small Town", "score": [2, 1], "half": None, "crests": [None, None]}
     assert cups.read_match("EL", match(1, "2026-12-15T23:30:00.000Z"), NOW)["date"] == "2026-12-16"
     assert cups.read_match("LC", match(1, home="Other Town"), NOW) is None
+
+
+def test_only_crests_from_the_known_address_are_taken():
+    found = match(1)
+    found["homeTeam"]["logo"], found["awayTeam"]["logo"] = "https://highlightly.net/soccer/images/teams/1.png", "https://other.example/2.png"
+    assert cups.read_match("LC", found, NOW)["crests"] == ["https://highlightly.net/soccer/images/teams/1.png", None]
 
 
 def test_extra_time_penalties_and_neutral_grounds():
