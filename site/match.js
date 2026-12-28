@@ -262,12 +262,12 @@ const renderTeamNews = (names, teams, matchDate) => panel("team-news", "Team new
  */
 function setUpBack(league) {
   const back = document.getElementById("back");
-  back.href = `index.html#${league.code}`;
+  back.href = `matches.html#${league.code}`;
   back.setAttribute("aria-label", `All matches, ${league.name}`);
   if (!history.state) { // just arrived: only now is it certain that the step behind us is where we came from
     const folder = new URL(".", location.href).href;
     const cameFrom = document.referrer.split(/[?#]/)[0];
-    history.replaceState({ opened: 0, list: history.length > 1 && [folder, `${folder}index.html`].includes(cameFrom) }, "");
+    history.replaceState({ opened: 0, list: history.length > 1 && cameFrom === `${folder}matches.html` }, "");
   }
   back.addEventListener("click", (event) => {
     if (history.state?.list && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
