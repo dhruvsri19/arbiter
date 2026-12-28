@@ -1,6 +1,5 @@
-# One-off: publishes the finished site of the 28 December update, without
-# downloading any football data. Deleted before the pull request is merged.
-name: Publish today's site to Vercel
+# One-off: looks at the new address as a visitor would. Deleted before the pull request is merged.
+name: Check the Vercel site
 
 on:
   push:
@@ -10,86 +9,37 @@ on:
 permissions: {}
 
 jobs:
-  assemble:
+  check:
     runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install -q -r requirements.txt
-      - name: Fetch the site that today's update made
-        uses: actions/download-artifact@v4
-        with:
-          name: github-pages
-          path: old
-          run-id: 52337056095
-          github-token: ${{ github.token }}
-      - name: Put its data into the new pages
-        run: |
-          mkdir old/site
-          tar -xf old/artifact.tar -C old/site
-          mkdir -p site/data
-          cp -r old/site/data/home.json old/site/data/matches site/data/
-          python - <<'PY'
-          import json
-          from footy.pack import SITE, match_page
-          template = (SITE / "match.html").read_text(encoding="utf-8")
-          files = sorted((SITE / "data/matches").glob("*.json"))
-          assert files
-          for file in files:
-              match = json.loads(file.read_text(encoding="utf-8"))
-              (SITE / f"{file.stem}.html").write_text(match_page(template, match, file.stem), encoding="utf-8")
-          print(len(files), "match pages")
-          PY
-          python -m footy.stage "$RUNNER_TEMP/site"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: site
-          path: ${{ runner.temp }}/site
-          if-no-files-found: error
-          retention-days: 1
-
-  # A job of its own, so the Vercel token is never near the data steps.
-  vercel:
-    needs: assemble
-    runs-on: ubuntu-latest
-    permissions: {}
-    env:
-      ADDRESS: https://arbiter-football.vercel.app
-    steps:
-      - name: Fetch the site
-        uses: actions/download-artifact@v4
-        with:
-          name: site
-          path: site
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Publish to Vercel
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::error::The secret VERCEL_TOKEN is missing, so the site was not published to Vercel."
-            exit 1
-          fi
-          npx --yes vercel@69.10.0 deploy site --prod --yes --project arbiter-football --create-if-missing
-
-      - name: Check that visitors get today's data
-        run: |
-          for wait in 0 5 15 30; do
-            sleep "$wait"
-            if curl -fsS "$ADDRESS/data/home.json" -o live.json && cmp -s live.json site/data/home.json; then
-              echo "$ADDRESS shows this run's data."
-              exit 0
-            fi
-          done
-          echo "::error::$ADDRESS does not show this run's data. The address may belong to someone else, or the project may ask visitors to log in."
-          exit 1
+      - run: |
+          npm init -y >/dev/null && npm i --silent playwright >/dev/null
+          npx playwright install --with-deps chromium >/dev/null 2>&1
+          cat > c.mjs <<'JS'
+          import { chromium } from "playwright";
+          const root = "https://arbiter-football.vercel.app/";
+          const browser = await chromium.launch();
+          let bad = 0;
+          const home = await (await fetch(root + "data/home.json")).json();
+          const ids = home.leagues.map((l) => l.fixtures[0]?.id).filter(Boolean);
+          const pages = ["", "about.html", ...ids.map((id) => encodeURIComponent(id.replace("/", "-")) + ".html"), "no-such-page"];
+          for (const path of pages) for (const width of [390, 1280]) {
+            const page = await browser.newPage({ viewport: { width, height: 800 } });
+            const problems = [];
+            page.on("pageerror", (e) => problems.push("error " + e.message));
+            page.on("response", (r) => { if (r.status() >= 400 && r.url() !== root + "no-such-page") problems.push(r.status() + " " + r.url()); });
+            const answer = await page.goto(root + path, { waitUntil: "networkidle" });
+            const text = await page.locator("main").innerText();
+            const font = await page.evaluate(() => document.styleSheets.length);
+            if (path !== "no-such-page" && answer.status() !== 200) problems.push("status " + answer.status());
+            console.log("CHECK", width, answer.status(), path || "(home)", "|", await page.title(), "| sheets", font, "| chars", text.length, "|", text.slice(0, 90).replaceAll("\n", " / "));
+            problems.forEach((p) => console.log("CHECK   PROBLEM", p));
+            bad += problems.length;
+            await page.close();
+          }
+          const picture = await fetch(root + "share.png"); console.log("CHECK share.png", picture.status);
+          console.log("CHECK generated", home.generated_at, "matches", home.leagues.map((l) => l.code + " " + l.fixtures.length).join(", "));
+          await browser.close();
+          process.exit(bad ? 1 : 0);
+          JS
+          node c.mjs
