@@ -39,7 +39,7 @@ function renderMatch(match, team) {
     : match.forecast ? matchAddress(match.forecast.id) : null;
   const row = el(address ? "a" : "div", address ? "season-match season-match--open" : "season-match",
     el("span", "season-when", el("span", null, match.status === "moved" ? "New date to come" : shortDay(whenOf(match).date)), el("span", "quiet", match.competition)),
-    crest(match.opponent),
+    crest(match.opponent, match.crest),
     el("span", "season-opponent", el("strong", null, match.opponent),
       el("span", "quiet", [VENUES[match.venue], endingOf(match), match.verdict, match.forecast ? "Forecast and game plan" : null].filter(Boolean).join(" · "))),
     renderEnd(match));

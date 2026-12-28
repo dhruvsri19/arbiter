@@ -113,6 +113,8 @@ def pack_teams(schedule, history, tables, forecasts):
                      "competition": COMPETITIONS.get(match["league"]) or match["league"],
                      "venue": "N" if match.get("neutral") else "HA"[index], "opponent": match[other],
                      "score": match["score"][::1 - 2 * index] if match["score"] else None}
+            if (crest := (match.get("crests") or [None, None])[1 - index]):
+                entry["crest"] = crest
             if match.get("extra_time"):
                 entry["extra_time"] = True
             if match.get("penalties"):

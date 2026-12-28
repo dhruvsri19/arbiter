@@ -28,12 +28,13 @@ export function el(tag, className, ...content) {
 /** Words only a screen reader needs, because the picture already says them. */
 export const spoken = (text) => el("span", "visually-hidden", text);
 
-/** The club's crest on a white disc, or its first letter if there is no crest. */
-export function crest(name) {
+/** The club's crest on a white disc, or its first letter if there is no crest. address: for a club that we have none of. */
+export function crest(name, address) {
   const disc = el("span", "crest");
   disc.setAttribute("aria-hidden", "true"); // the name is always written beside it
   const letter = () => disc.replaceChildren(el("span", "crest-letter", [...name][0]));
-  if (!Object.hasOwn(TEAM_CRESTS, name)) {
+  const source = Object.hasOwn(TEAM_CRESTS, name) ? CREST_BASE + TEAM_CRESTS[name] : address;
+  if (!source) {
     letter();
     return disc;
   }
@@ -42,7 +43,7 @@ export function crest(name) {
   image.referrerPolicy = "no-referrer";
   image.decoding = "async";
   image.addEventListener("error", letter, { once: true });
-  image.src = CREST_BASE + TEAM_CRESTS[name];
+  image.src = source;
   disc.append(image);
   return disc;
 }

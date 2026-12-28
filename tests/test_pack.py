@@ -145,10 +145,11 @@ def test_a_team_whose_league_failed_has_a_page_that_says_so():
 def test_cup_matches_are_told_from_each_side():
     base = {"date": "2026-10-20", "kickoff": None, "status": "played", "home": "A", "away": "B"}
     schedule = [{**base, "league": "E0", "score": [1, 0]},
-                {**base, "league": "LC", "score": [1, 1], "penalties": [6, 5]},
+                {**base, "league": "LC", "score": [1, 1], "penalties": [6, 5], "crests": ["a.png", None]},
                 {**base, "league": "FAC", "score": [0, 2], "neutral": True, "extra_time": True}]
     _, shootout, final = pack.pack_teams(schedule, [], [], set())["B"]["matches"]
     assert (shootout["competition"], shootout["venue"], shootout["penalties"]) == ("Carabao Cup", "A", [5, 6])
+    assert shootout["crest"] == "a.png" and "crest" not in final  # the opponent's
     assert (final["venue"], final["score"], final["extra_time"]) == ("N", [2, 0], True)
 
 
