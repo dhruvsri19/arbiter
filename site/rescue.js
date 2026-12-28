@@ -18,7 +18,6 @@ function helpOut() {
   text.textContent = "Part of the page did not arrive. Check your connection and try again.";
   const again = document.createElement("button");
   again.type = "button";
-  again.className = "button";
   again.textContent = "Try again";
   again.addEventListener("click", () => location.reload());
   const box = document.createElement("div");

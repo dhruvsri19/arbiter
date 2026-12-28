@@ -1,6 +1,7 @@
 // The About page: how good the forecasts have been.
 import { el, loadData } from "./dom.js";
 import { compareBrier, formatGeneratedAt } from "./format.js";
+import { startScene } from "./scene.js";
 
 /** How good the forecasts are, on past matches they had not seen. */
 function renderAccuracy(league) {
@@ -36,4 +37,5 @@ async function start() {
   }
 }
 
+startScene();
 start();

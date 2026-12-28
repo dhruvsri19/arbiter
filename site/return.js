@@ -1,5 +1,7 @@
 // Coming back from a match to the list. Two things make that quick: the list is
 // drawn from the data we already have, and it opens at the place where it was left.
+import { goTo as jumpTo } from "./scene.js";
+
 const app = document.getElementById("app");
 
 const KEPT = "arbiter.home";
@@ -36,11 +38,11 @@ export function placeNow() {
 
 export function goTo(place) {
   folds().forEach((fold, i) => { fold.open = place.open[i] === true; });
-  scrollTo(0, place.y);
+  jumpTo(place.y, true);
   // Newer data can have fewer matches above. Then the match itself is the better mark.
   const card = place.y > 0 && matchLinks().find((link) => link.href === place.match);
   if (card) {
-    scrollBy(0, topOf(card) - place.top);
+    jumpTo(scrollY + topOf(card) - place.top, true);
   }
 }
 

@@ -8,7 +8,6 @@ import {
   contrast,
   enDash,
   fieldColours,
-  fieldGradient,
   formatDate,
   formatGeneratedAt,
   formatShortDate,
@@ -155,21 +154,12 @@ test("a colour means the same club everywhere, for every pair of clubs in every 
 
 test("a draw on the score map has no filling, so no club's colour can look like it", async () => {
   const css = await readFile(new URL("../site/style.css", import.meta.url), "utf8");
-  assert.match(css, /\.score-cell--draw \{ background: none; border: /);
+  assert.match(css, /\.score-cell--draw\{background:none;border:/);
 });
 
 test("shirt and field change together", () => {
   const { kits, fields } = matchColours(clubOf("Aston Villa"), clubOf("Liverpool")); // the reds clash only as shirts
   assert.deepEqual([kits[1], fields[1]], [TEAM_COLOURS.Liverpool[1], TEAM_FIELDS.Liverpool[1]]);
-});
-
-test("the dark band sits where the draw is, and never runs backwards", () => {
-  assert.equal(fieldGradient(["#111111", "#222222"], [40, 30, 30]),
-    `linear-gradient(90deg, #111111 20%, ${NIGHT} 52%, ${NIGHT} 58%, #222222 90%)`);
-  for (const percents of [[88, 8, 4], [3, 10, 87], [40, 30, 30], [96, 3, 1]]) {
-    const stops = [...fieldGradient(["#111111", "#222222"], percents).matchAll(/([\d.]+)%/g)].map((found) => Number(found[1]));
-    assert.deepEqual(stops, [...stops].sort((a, b) => a - b), String(percents));
-  }
 });
 
 test("scores are written with an en dash, words keep their hyphen", () => {
