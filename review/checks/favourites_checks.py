@@ -100,7 +100,7 @@ async def main():
                 for x in in_yours + r[:1]:
                     g = by[x["id"]]; t = tidy(x["text"]); expect("4 each has its day and time in IST", re.search(rf"\b{g['day']:%a}\w*,? {g['day'].day} {g['day']:%b}".lower(), t) and (not g["hour"] or g["hour"] in t and "ist" in t), f"{w} {x['id']}: want {g['day']:%a} {g['day'].day} {g['day']:%b} {g['hour']} in {t[:140]}")
             else:
-                expect("5 without a favourite's match: the closest call, as before", ids[0] == closest(code) and "the closest call coming up" in top and "next for" not in top and "your teams meet" not in top, f"{w}: {ids[0]} want {closest(code)}: {top[:90]}"); expect("5 and no part for favourites", not in_yours and "more from your teams" not in tidy(await p.evaluate("document.querySelector('main').textContent")), w)
+                expect("5 without a favourite's match: the closest call, as before", ids[0] == closest(code) and "the closest of the next" in top and "next for" not in top and "your teams meet" not in top, f"{w}: {ids[0]} want {closest(code)}: {top[:90]}"); expect("5 and no part for favourites", not in_yours and "more from your teams" not in tidy(await p.evaluate("document.querySelector('main').textContent")), w)
             days = []
             for x in rest:
                 g = by[x["id"]]; h = [h for h in x["day"] if re.search(r"your teams|day \d+ [A-Z]", h)][-1:]; days.append((g["day"], g["hour"] or "~")); expect("4 the remaining matches stand under their day", h and tidy(h[0]) == tidy(long_day(g["day"])), f"{w} {x['id']}: under {h}, want {long_day(g['day'])}")

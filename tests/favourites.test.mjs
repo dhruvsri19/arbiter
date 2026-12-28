@@ -61,8 +61,9 @@ test("a match has started from its kickoff in Indian time, or after its day when
 });
 
 test("the opening says whose match it is", () => {
-  assert.equal(openingLabel(match("Leeds", "Arsenal"), ["Arsenal"]), "Next for Arsenal");
-  assert.equal(openingLabel(match("Leeds", "Arsenal"), ["Arsenal", "Leeds"]), "Your teams meet");
+  assert.equal(openingLabel(match("Leeds", "Arsenal"), ["Arsenal"], 0), "Next for Arsenal");
+  assert.equal(openingLabel(match("Leeds", "Arsenal"), ["Arsenal", "Leeds"], 0), "Your teams meet");
+  assert.equal(openingLabel(match("Leeds", "Arsenal"), ["Arsenal"], Date.parse("2026-12-26T21:00:00+05:30")), "Arsenal have kicked off");
 });
 
 test("the choice is remembered, also as an empty one, and survives broken or blocked storage", () => {
