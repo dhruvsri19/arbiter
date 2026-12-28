@@ -1,6 +1,9 @@
 // One team's season: the matches to come, then the ones already played, in every competition we have.
-import { crest, el, loadData, matchAddress, renderProblem, spoken } from "./dom.js";
-import { formatShortDate, momentInIndia, ordinal } from "./format.js";
+import { crest, el, loadData, matchAddress, renderProblem, sheet, spoken } from "./dom.js";
+import { formatDate, formatShortDate, momentInIndia, ordinal } from "./format.js";
+import { flagsOf } from "./opening.js";
+import { openScene, piece, renderStage, setUpTouch, startScene } from "./scene.js";
+import { TEAM_FIELDS } from "./teams.js";
 
 const app = document.getElementById("app");
 const COMING_SHOWN = 6; // the rest of the season is one tap away
@@ -52,14 +55,27 @@ function renderMatch(match, team) {
 function renderList(title, note, matches, shown, team, none) {
   const list = (some) => el("ul", "season", ...some.map((match) => renderMatch(match, team)));
   const rest = matches.slice(shown);
-  return el("section", "part", el("h2", null, title),
+  return sheet(el("section", "part", el("h2", null, title),
     el("p", "quiet", matches.length ? note : none),
     matches.length ? list(matches.slice(0, shown)) : null,
-    rest.length ? el("details", "later", el("summary", "button button--quiet", `Show ${rest.length} more`), list(rest)) : null);
+    rest.length ? el("details", "later", el("summary", null, `Show ${rest.length} more`), list(rest)) : null));
 }
 
-const placeOf = ({ league, position, points, played }) =>
-  `${ordinal(position)} in ${league === "La Liga" ? league : `the ${league}`}, ${points} ${points === 1 ? "point" : "points"} from ${played}`;
+/** The first screen: the club's own colours and name, where it stands in each table, and its next match. */
+function renderTop(team, coming) {
+  const pieces = team.places.map(({ code, league, position, points, played }, i) => piece("place", { name: i ? null : team.name, value: ordinal(position),
+    word: `in ${league === "La Liga" ? league : `the ${league}`}, ${points} ${points === 1 ? "point" : "points"} from ${played}`,
+    href: `table.html#${code}`, about: ", the table", share: 100 / team.places.length }));
+  const next = coming.find((match) => match.kickoff && !OPEN[match.status]);
+  const line = (id, text) => { const node = el("p", null, text); node.id = id; return node; };
+  const { date, time } = next ? whenOf(next) : {};
+  const go = next?.forecast ? el("a", "main press", "See both game plans", spoken(`: ${team.name} and ${next.opponent}`)) : null;
+  if (go) go.href = matchAddress(next.forecast.id);
+  return renderStage(team.name, null, pieces.length ? pieces : [piece("place", { name: team.name, value: String(team.matches.length), word: "matches this season", share: 100 })],
+    [line("question", next ? `Next: ${next.opponent}, ${VENUES[next.venue].toLowerCase()}` : "No date for the next match yet"),
+      next ? line("when", `${next.competition}, ${formatDate(date).replace(/ \d{4}$/, "")}, ${time} IST`) : null].filter(Boolean),
+    [go].filter(Boolean));
+}
 
 function renderTeam(team) {
   document.title = `${team.name} · Arbiter`;
@@ -68,15 +84,13 @@ function renderTeam(team) {
   const undated = ({ status }) => status === "moved" || status === "off";
   const open = team.matches.filter(({ score }) => !score);
   const coming = [...open.filter((match) => !undated(match)), ...open.filter(undated)];
-  const head = el("div", "team-head", crest(team.name), el("div", null, el("h1", null, team.name),
-    ...team.places.map((place) => el("p", null, placeOf(place))),
-    team.missing.length ? el("p", "quiet", `Not in these lists today: ${team.missing.join(", ")}.`) : null));
-  return el("div", "page team-page", head, el("div", "sides",
+  const missing = team.missing.length ? `Not in these lists today: ${team.missing.join(", ")}. ` : "";
+  return [renderTop(team, coming), el("div", "page team-page", el("div", "pair",
     renderList("Coming up", "Open a match with a forecast for its game plan and line-ups. The other league and Champions League matches get theirs when they are among the next ones. Cup matches are only listed. Dates can still change.",
       coming, COMING_SHOWN, team, "No matches to come in our data."),
     renderList("Played", played.some(({ past }) => past) ? "Open a league or Champions League match to see how both teams played." : "Only the scores are available today.",
       played, PLAYED_SHOWN, team, team.missing.length ? "No played matches in our data today." : "No matches played yet this season.")),
-    el("p", "quiet", team.ours ? "Friendlies and the UEFA Super Cup are not covered." : "Only this team's Champions League matches are covered."));
+    el("p", "quiet page-note", missing + (team.ours ? "Friendlies and the UEFA Super Cup are not covered." : "Only this team's Champions League matches are covered.")))];
 }
 
 async function start() {
@@ -90,14 +104,19 @@ async function start() {
         el("p", null, "The link may be wrong. The league tables lead to every team we follow.")));
       return;
     }
+    app.replaceChildren(...renderTeam(team));
     const code = team.places.find((place) => place.code === from)?.code ?? team.places[0]?.code;
-    document.getElementById("back").href = code ? `table.html#${code}` : "table.html";
-    document.getElementById("back").setAttribute("aria-label", "League table");
-    app.replaceChildren(renderTeam(team));
+    if (code) {
+      document.getElementById("tables").href = `table.html#${code}`;
+    }
+    const [first, second] = TEAM_FIELDS[team.name] ?? flagsOf(team.name, team.name);
+    openScene({ home: team.name, flags: [first, second ?? first] });
+    setUpTouch();
   } catch (error) {
     console.error(error);
     app.replaceChildren(renderProblem("The team could not be loaded. Check your connection and try again."));
   }
 }
 
+startScene();
 start();

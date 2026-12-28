@@ -1,7 +1,9 @@
 // The league tables, one competition at a time. The open one is in the address, as in "#SP1".
-import { crest, el, loadData, renderProblem, spoken, teamAddress } from "./dom.js";
+import { crest, el, loadData, markDrop, renderProblem, sheet, spoken, teamAddress } from "./dom.js";
 import { savedTeams } from "./favourites.js";
 import { formatGeneratedAt } from "./format.js";
+import { flagsOf } from "./opening.js";
+import { openScene, startScene } from "./scene.js";
 
 const app = document.getElementById("app");
 
@@ -75,34 +77,36 @@ function renderTable(league, updated) {
     el("thead", null, el("tr", null, place, team, ...COLUMNS.map(renderHeading))),
     el("tbody", null, ...league.rows.map((row, i) =>
       renderRow(row, names.includes(row.team), lines.some(({ after }) => after === i + 1), league.code))));
-  table.setAttribute("aria-labelledby", "table-title");
-  const title = el("h1", null, `${league.name} table`);
-  title.id = "table-title";
+  table.setAttribute("aria-labelledby", "title");
   const notes = [...lines.map(({ text }) => text), ...league.rows.filter(({ deducted }) => deducted).map(deduction)];
-  return el("div", "page table-page", el("div", "table-head", title, el("p", "quiet", formatGeneratedAt(updated))),
-    table, el("p", "quiet", notes.join(" ")));
+  return el("div", "page table-page", sheet(el("section", "part", table, el("p", "quiet", notes.join(" ")), el("p", "quiet", formatGeneratedAt(updated)))));
+}
+
+function markLeague(code) {
+  const tabs = [...document.querySelectorAll("#competitions a")];
+  tabs.forEach((tab) => (tab.dataset.code === code ? tab.setAttribute("aria-current", "page") : tab.removeAttribute("aria-current")));
+  markDrop(tabs, tabs.find((tab) => tab.dataset.code === code));
 }
 
 function show(data) {
   const [code, name] = COMPETITIONS.find(([known]) => known === location.hash.slice(1)) ?? COMPETITIONS[0];
   const league = data?.leagues.find((entry) => entry.code === code);
+  document.getElementById("title").textContent = `${name} table`;
   document.title = `${name} table · Arbiter`;
   document.getElementById("matches").href = `matches.html#${code}`;
-  document.querySelectorAll("#competitions a").forEach((tab) => {
-    if (tab.dataset.code === code) {
-      tab.setAttribute("aria-current", "page");
-    } else {
-      tab.removeAttribute("aria-current");
-    }
-  });
+  markLeague(code);
+  const [first, second] = league?.rows ?? [];
+  openScene(second ? { flags: flagsOf(first.team, second.team) } : {}); // the two at the top
   app.replaceChildren(league ? renderTable(league, data.generated_at)
-    : el("p", "status", `The ${name} table is missing today. It comes back with the next daily update.`));
+    : el("div", "page", sheet(el("section", "part", el("p", null, `The ${name} table is missing today. It comes back with the next daily update.`)))));
 }
 
 async function start() {
   try {
     const data = await loadData("tables");
-    document.getElementById("competitions").append(...COMPETITIONS.map(([code, name]) => {
+    const tabs = document.getElementById("competitions");
+    tabs.hidden = false;
+    tabs.append(...COMPETITIONS.map(([code, name]) => {
       const tab = el("a", null, name);
       tab.href = `#${code}`;
       tab.dataset.code = code;
@@ -119,4 +123,5 @@ async function start() {
   }
 }
 
+startScene();
 start();

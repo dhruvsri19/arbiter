@@ -1,17 +1,30 @@
 # Design
 
-A match at night. The page is near-black (`#0b0c0f`), and the only colours on it
-are the two clubs', meeting behind their crests. There is no light version.
+Liquid glass over two clubs' flags, on every page. The only colours are the clubs'; the glass
+takes them on, and everything else is white, black or clear. There is no light version.
+
+## What every page shares
+
+`base.css` and `scene.js` hold it: the picture, the bar, the buttons, the slab, the type.
+
+- **The picture** is one canvas behind the page: the home club's flag above, the away one below, moving
+  slowly. A match, a finished match and a team open with a full screen of it, names and slab included
+  (`renderStage`, `openScene`). The table flies the flags of the top two, the list of matches those of
+  the match that opens it. Where no club is meant (About, a wrong address, loading) the cloth is grey.
+- **The bar** is the same everywhere: Arbiter, Matches, Tables, Your team.
+- **Type** is Mona Sans alone (self-hosted, open licence), in every size and for every number.
+- **Sheets**: what is read stands on large sheets of frosted glass (`.part`), one for each subject.
+  On a sheet nothing is boxed again; lighter glass is for what can be pressed, the pitch and the tiles.
+- **The chosen one** in a row of buttons is a lighter drop of glass (`markDrop`).
 
 ## The starting page
 
-`site/index.html` has a look of its own: liquid glass over two clubs' flags. It uses
-`start.css` and shares no styles with the other pages.
+`site/index.html` with `start.css` and `start.js`.
 
 - **The flags** fill the screen, the home colour above and the away one below, each with its
   club's name in type as wide as the screen allows (Mona Sans, self-hosted; long names stand
-  condensed, short ones expanded). Each club flies its own first colour, also where a match page
-  would change the away one, because the name is written on it (`flagsOf` in `site/opening.js`).
+  condensed, short ones expanded). Each club flies its own first colour unless the two would look
+  the same, on every page (`flagsOf` in `site/opening.js`).
 - **The glass** is one slab in three pieces, as wide as the chances of a home win, a draw and an
   away win. The seam between the flags climbs behind the draw's piece. On a phone the pieces lie on
   top of each other in equal steps, and the numbers alone say the chances. A shader
@@ -20,7 +33,7 @@ are the two clubs', meeting behind their crests. There is no light version.
 - **What it shows**: the favourites' next match, then the closest of the next ten matches of each
   competition, by scrolling or with the glass buttons that carry the crests of the match they show.
   Below: the next ten matches, the top four of each table, and the clubs to choose from. All
-  matches by league are on `matches.html`, the starting page of before.
+  matches by league are on `matches.html`.
 - **Crests** stand without the white disc here, with a thin white edge so that dark ones are seen.
 - **Buttons**: one solid white button on each screen says where it leads. All others are glass.
 - **Motion**: the glass runs together, takes the next match's shares and parts again, and it grows
@@ -29,24 +42,16 @@ are the two clubs', meeting behind their crests. There is no light version.
 
 ## The other pages
 
-- **The field** is the background of a match: home colour from the left, away
-  colour from the right, and a dark band where the chance of a draw sits. The
-  likelier side holds more of the picture, so it is also the forecast. The chances
-  are always written on it too. See `fieldGradient` in `site/format.js`.
+- **A match** opens like the starting page: flags, names, the chances on the slab, the question and the
+  fact behind it, then "See both game plans" and Share. Each club's piece of glass leads to its season.
+  A finished match has the goals on the slab instead, and neither side gets more room, because it is
+  no forecast (`site/past.js`).
 - **Club colours** are in `site/teams.js`: shirts for the players on the board
-  (`TEAM_COLOURS`) and darker ones for the field (`TEAM_FIELDS`), on which white
-  text always has a contrast of 4.5:1 (tested). A club in white, yellow or black
-  gets its dark second colour, a deeper shade or charcoal. When two clubs look
-  alike the away side changes, on the board, the field, the bars and the score map
-  together, so that a colour means the same club on the whole page
-  (`matchColours`, tested for every pair). On the score map a draw is an outline
-  without filling, so it is never taken for a club in black or white.
-- **Type**: the device's own font on Apple, Inter elsewhere (self-hosted). Large
-  numbers are Sofia Sans Extra Condensed 800, cut down to digits and `% – : .`.
-  Both have an open licence, kept in `site/fonts/`.
-- **Few boxes.** Space and size separate things. No borders around content, tags
-  or decorative icons. Filled rounded shapes are for things to press, for the
-  score tiles and for a player's status.
+  (`TEAM_COLOURS`) and darker ones for the flags (`TEAM_FIELDS`), on which white
+  text always has a contrast of 4.5:1 (tested). On the board and in the charts nothing says whose a dot
+  is but its colour, so there the away side plays in its second colours when two clubs look alike,
+  as in life (`matchColours`, tested for every pair). The names above the charts carry the same colours.
+  On the score map a draw is an outline without filling, so it is never taken for a club in black or white.
 - **A question first.** Cards and pages open with a question and the fact behind
   it. The predicted score has its own section inside the match page, and appears
   nowhere before it.
@@ -57,25 +62,25 @@ are the two clubs', meeting behind their crests. There is no light version.
   (`site/picker.js`). On `matches.html` each league then opens with their next match, and their other
   matches follow before the rest. The names are kept in the browser only
   (`site/favourites.js`). "Your teams" in the header changes them.
-- **League tables** have a page of their own (`site/table.js`), one quiet button away from
-  the matches. The favourite teams' rows are lighter and have a star. The lines that decide something
-  (Champions League places, relegation, the knockouts) are thin, white and explained
+- **All matches** (`matches.html`, `site/home.js`): one competition at a time. The favourites' next match or the
+  closest call opens it, then a sheet for each day. A row has both crests, the question, the
+  three chances as a small slab, and the time.
+- **League tables** (`site/table.js`): the favourite teams' rows are lighter and have a star. The lines that
+  decide something (Champions League places, relegation, the knockouts) are thin, white and explained
   in words below the table, never coloured. A phone shows matches, goal difference and points.
-- **A team's page** (`site/team.js`) lists its whole season: what is coming up, then what
-  was played, latest first. The table leads there, and so do the crests and names in the
-  opening of a match. Only rows that lead somewhere are links. A match that is over
-  (`site/past.js`) keeps the field with the score where the chances were, and gives
-  neither colour more room, because it is no forecast.
-- **Crests** are the clubs' official ones on a white disc, linked from
-  football-data.org, or from Highlightly for cup opponents outside our leagues. Without one the disc shows the club's first letter.
-- **The board**: both elevens on one striped pitch, upright on a phone. A phone
+- **A team's page** (`site/team.js`) flies the club's own two colours. The slab says where it stands in each
+  table and leads there. Below: what is coming up, then what was played, latest first. Only rows
+  that lead somewhere are links.
+- **Crests** are linked from football-data.org, or from Highlightly for cup opponents outside our
+  leagues. Without one a white disc shows the club's first letter.
+- **The board**: both elevens on one pitch of glass, upright on a phone. A phone
   names the side in focus and shows the other as small dots. Names never overlap
   (`placeLabels`). The places are our suggestion, and the page says so.
 - **Phone and desktop** use the same elements. Under 900 px the parts of a match
   are tabs, with the open one in the address; above that they follow one another
   (`site/tabs.js`).
-- **Quiet text**: numbers that support a sentence are in small grey print or one
+- **Quiet text**: numbers that support a sentence are in smaller print or one
   tap away. Weak evidence and old injury lists say so where they are shown.
-- **Motion** only where something changes: players glide between moments, a card
-  lifts a little. Off when the visitor asks for reduced motion.
+- **Motion**: the names rise and the glass drops in once, when a match or a team opens. After that only
+  what changes moves: players glide between moments, buttons give way. Off when the visitor asks for reduced motion.
 - All times are IST.

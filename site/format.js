@@ -174,7 +174,7 @@ export function kitColours(home, away, changeKit = "#6b7280") {
   return [home[0], pick ?? changeKit];
 }
 
-export const NIGHT = "#0b0c0f"; // the page; the same value as --night in style.css
+export const NIGHT = "#0b0c0f"; // what the lit colours must stand out from
 export const UNKNOWN_CLUB = { kits: ["#6b7280", "#d1d5db"], fields: ["#4a505c", "#4a505c"] };
 
 /**
@@ -223,14 +223,3 @@ export function matchColours(home, away) {
   return { kits: [home.kits[0], kits[chosen]], fields: [home.fields[0], fields[chosen]] };
 }
 
-/**
- * The background of a match: home colour from the left, away colour from the
- * right, and a dark band where the chance of a draw sits. So the likelier side
- * holds more of the picture. percents are [home, draw, away].
- */
-export function fieldGradient([home, away], [homeWin, draw], space = "") {
-  const middle = homeWin + draw / 2;
-  const homeEnds = Math.max(homeWin - 20, 0);
-  const awayStarts = Math.min(homeWin + draw + 20, 100);
-  return `linear-gradient(90deg${space}, ${home} ${homeEnds}%, ${NIGHT} ${Math.max(middle - 3, 0)}%, ${NIGHT} ${Math.min(middle + 3, 100)}%, ${away} ${awayStarts}%)`;
-}

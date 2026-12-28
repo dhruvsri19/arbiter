@@ -1,34 +1,39 @@
-import { el, loadData, matchAddress, paintField, percentsOf, renderFace, renderHero, renderProblem } from "./dom.js";
+// Every coming match, one competition at a time. The open one is in the address, as in "#SP1".
+import { crest, el, loadData, markDrop, matchAddress, percentsOf, renderProblem, sheet, spoken } from "./dom.js";
 import { leagueToOpen, matchesOf, openingLabel, savedTeams, saveTeams, teamsByLeague } from "./favourites.js";
 import { formatDate, groupByDate, kickoffInIndia } from "./format.js";
+import { flagsOf } from "./opening.js";
 import { askForTeams } from "./picker.js";
 import { goTo, keepData, keptData, placeNow, rememberPlace, returnToPlace } from "./return.js";
+import { openScene, setUpTouch, startScene } from "./scene.js";
 
 const app = document.getElementById("app");
 const DAYS_SHOWN = 3; // later match days are one tap away, so the page stays short
 const YOURS_SHOWN = 6; // the same for the matches of favourite teams
 const NO_PLAN = "The forecast and both teams' recent matches. No game plan for this one yet.";
 
-/** The question a match asks, and the fact behind it. Some matches have only the fact, or neither. */
-function renderQuestion(fixture, heading) {
-  return el("div", "ask",
-    fixture.question ? el(heading, "question", fixture.question) : null,
-    el("p", "headline", fixture.headline ?? NO_PLAN));
-}
-
 /** "Saturday 26 December 2026" -> "Sat 26 Dec". */
 const shortDay = (date) => formatDate(date).split(" ").slice(0, 3).map((part) => part.slice(0, 3)).join(" ");
 
-/** One match, as one link: when, the chances, and why to look inside. withDay is for cards without a day above them. */
+/** The three chances as one bar of glass in three pieces, each as wide as its chance. */
+function renderOdds(fixture) {
+  const words = [`${fixture.home} to win `, "Draw ", `${fixture.away} to win `];
+  return el("span", "odds", ...percentsOf(fixture).map((percent, i) => {
+    const part = el("span", null, spoken(words[i]), `${percent}%`);
+    part.style.flexGrow = percent;
+    return part;
+  }));
+}
+
+/** One match, as one link: who plays, why to look inside, the chances and when. withDay is for rows without a day above them. */
 function renderCard(fixture, withDay = false) {
-  const percents = percentsOf(fixture);
   const { date, time } = fixture.kickoff;
-  const note = [time ? "IST" : null, withDay ? shortDay(date) : null].filter(Boolean).join(", ");
-  const when = el("span", "when", el("span", time ? "when-time" : "when-time when-time--unknown", time ?? "Time to come"),
-    note ? el("span", "when-date", note) : null);
-  const card = el("a", "card", renderFace(fixture, percents, when), renderQuestion(fixture, "h3"), el("span", "card-go"));
+  const card = el("a", "card", el("span", "card-crests", crest(fixture.home), crest(fixture.away)),
+    el("span", "card-words", el("strong", null, `${fixture.home} v ${fixture.away}`), el("span", "card-question", fixture.question ?? fixture.headline ?? NO_PLAN)),
+    renderOdds(fixture),
+    el("span", "card-when", time ? `${time} IST` : "Time to come", withDay ? el("span", null, shortDay(date)) : null));
   card.href = matchAddress(fixture.id);
-  return el("li", null, paintField(card, fixture, percents));
+  return el("li", null, card);
 }
 
 /** The closest of the next ten matches that have a game plan. */
@@ -38,12 +43,17 @@ function closestCall(matches) {
   return next.length ? next.reduce((best, other) => (gap(other) < gap(best) ? other : best)) : null;
 }
 
+/** The match that opens the page. */
 function renderFeature(fixture, label) {
-  const go = el("a", "button", "Step inside the match");
+  const { date, time } = fixture.kickoff;
+  const go = el("a", "main press", fixture.headline ? "See both game plans" : "Open the match", spoken(`: ${fixture.home} v ${fixture.away}`));
   go.href = matchAddress(fixture.id);
-  go.setAttribute("aria-label", `Step inside the match: ${fixture.home} v ${fixture.away}`);
-  return renderHero(fixture, fixture.kickoff, label, [],
-    renderQuestion(fixture, "h2"), go);
+  return sheet(el("section", "part feature", el("p", "feature-label", label),
+    el("h2", null, crest(fixture.home), crest(fixture.away), el("span", null, `${fixture.home} v ${fixture.away}`)),
+    renderOdds(fixture),
+    el("div", "feature-foot", el("div", null, fixture.question ? el("p", "question", fixture.question) : null,
+      el("p", "headline", fixture.headline ?? NO_PLAN),
+      el("p", null, `${formatDate(date).replace(/ \d{4}$/, "")}, ${time ? `${time} IST` : "time to come"}`)), go)));
 }
 
 /** The league's matches in order of kickoff, with date and time as they are in India. */
@@ -56,7 +66,7 @@ function inOrder(league) {
 
 /** What does not fit on a short page, behind a button. */
 function renderFold(count, word, ...content) {
-  return el("details", "later", el("summary", "button button--quiet", `Show ${count} ${word} ${count === 1 ? "match" : "matches"}`), ...content);
+  return el("details", "later", el("summary", null, `Show ${count} ${word} ${count === 1 ? "match" : "matches"}`), ...content);
 }
 
 /** The other matches of the visitor's teams, below the first one. */
@@ -66,14 +76,14 @@ function renderYours(matches) {
   }
   const cards = (some) => el("ul", "cards", ...some.map((fixture) => renderCard(fixture, true)));
   const more = matches.slice(YOURS_SHOWN);
-  return el("section", "day", el("h2", null, "More from your teams"), cards(matches.slice(0, YOURS_SHOWN)),
-    more.length ? renderFold(more.length, "more", cards(more)) : null);
+  return sheet(el("section", "part day", el("h2", null, "More from your teams"), cards(matches.slice(0, YOURS_SHOWN)),
+    more.length ? renderFold(more.length, "more", cards(more)) : null));
 }
 
 function renderDays(matches) {
-  const days = groupByDate(matches).map(({ date, fixtures }) => el("section", "day",
+  const days = groupByDate(matches).map(({ date, fixtures }) => sheet(el("section", "part day",
     el("h2", null, formatDate(date).replace(/ \d{4}$/, "")),
-    el("ul", "cards", ...fixtures.map((fixture) => renderCard(fixture)))));
+    el("ul", "cards", ...fixtures.map((fixture) => renderCard(fixture))))));
   const later = days.splice(DAYS_SHOWN);
   if (later.length) {
     days.push(renderFold(later.reduce((sum, day) => sum + day.querySelectorAll(".card").length, 0), "later", ...later));
@@ -82,19 +92,15 @@ function renderDays(matches) {
 }
 
 function renderTableLink({ code, name }) {
-  const link = el("a", "button button--quiet table-link", `${name} table`);
+  const link = el("a", "table-link", `${name} table`);
   link.href = `table.html#${code}`;
   return link;
 }
 
 function markOpenLeague() {
-  document.querySelectorAll("#competitions a").forEach((tab) => {
-    if (tab.dataset.code === app.dataset.league) {
-      tab.setAttribute("aria-current", "page");
-    } else {
-      tab.removeAttribute("aria-current");
-    }
-  });
+  const tabs = [...document.querySelectorAll("#competitions a")];
+  tabs.forEach((tab) => (tab.dataset.code === app.dataset.league ? tab.setAttribute("aria-current", "page") : tab.removeAttribute("aria-current")));
+  markDrop(tabs, tabs.find((tab) => tab.dataset.code === app.dataset.league));
 }
 
 function show(data, code) {
@@ -106,14 +112,17 @@ function show(data, code) {
   const yours = matchesOf(names, matches);
   const first = yours[0] ?? closestCall(matches);
   const rest = matches.filter((fixture) => fixture !== first && !yours.includes(fixture));
+  document.getElementById("title").textContent = `${league.name} matches`;
+  const face = first ?? matches[0];
+  openScene(face ? { flags: flagsOf(face.home, face.away), percents: percentsOf(face) } : {});
   app.replaceChildren(
-    el("h1", "visually-hidden", `Upcoming ${league.name} matches`),
-    ...(first ? [renderFeature(first, yours.length ? openingLabel(first, names) : "The closest call coming up")] : []),
     el("div", "page", ...[
-      league.table ? renderTableLink(league) : null,
+      first ? renderFeature(first, yours.length ? openingLabel(first, names) : "The closest call coming up") : null,
       renderYours(yours.slice(1)),
       ...(matches.length ? renderDays(rest)
-        : [el("p", "status", `No ${league.name} matches in the next two weeks. New ones appear here as soon as they are close.`)])].filter(Boolean)));
+        : [sheet(el("section", "part", el("p", null, `No ${league.name} matches in the next two weeks. New ones appear here as soon as they are close.`)))]),
+      league.table ? renderTableLink(league) : null].filter(Boolean)));
+  setUpTouch();
 }
 
 /** Let the visitor choose teams, then show them. A new visitor is only asked once, whatever the answer. */
@@ -148,7 +157,9 @@ async function start() {
       goTo(place); // newer forecasts must not move the reader
       return;
     }
-    document.getElementById("competitions").append(...data.leagues.map((league) => {
+    const tabs = document.getElementById("competitions");
+    tabs.hidden = false;
+    tabs.append(...data.leagues.map((league) => {
       const tab = el("a", null, league.name);
       tab.href = `#${league.code}`;
       tab.dataset.code = league.code;
@@ -193,4 +204,5 @@ async function start() {
   }
 }
 
+startScene();
 start();

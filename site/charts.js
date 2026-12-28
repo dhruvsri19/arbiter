@@ -84,7 +84,7 @@ export function renderScoreMap(fixture) {
     el("tbody", null, ...goals.map((home) => el("tr", null, heading(home, "row"), ...goals.map((away) => cell(home, away))))));
   table.setAttribute("aria-label", `Chance of each score. ${fixture.home}'s goals run down, ${fixture.away}'s run across.`);
   return el("div", "score-chart",
-    el("p", "score-axes", el("span", null, `${fixture.home} goals, down`), el("span", null, `${fixture.away} goals, across`)),
+    el("p", "score-axes", el("span", "swatch swatch--home", `${fixture.home} goals, down`), el("span", "swatch swatch--away", `${fixture.away} goals, across`)),
     table, el("p", "quiet", "Brighter means likelier. Draws have a bright outline instead of a colour, and the outer ring marks our pick."));
 }
 
@@ -141,11 +141,14 @@ function renderRow(row) {
 const MATCH_NUMBERS = [["xg", "Expected goals", "what the chances were worth", false], ["shots", "Shots", "", true],
   ["target", "Shots on target", "", true], ["corners", "Corners", "", true], ["fouls", "Fouls", "", true], ["reds", "Red cards", "", true]];
 
+/** Whose numbers stand on which side, with the colour of their bars. */
+const legend = ([home, away]) => el("p", "versus-legend", el("span", "swatch swatch--home", home), el("span", "swatch swatch--away", away));
+
 /** The numbers of a match that is over, both sides next to each other. Unknown ones are left out. */
-export function renderMatchNumbers(numbers) {
+export function renderMatchNumbers(numbers, names) {
   const rows = MATCH_NUMBERS.filter(([key]) => numbers[key] && (key !== "reds" || numbers.reds.some((count) => count > 0)));
-  return el("ul", "side-by-side", ...rows.map(([key, name, unit, whole]) => renderRow({ name, unit, whole, fewer: false, even: ["fouls", "reds"].includes(key),
-    home: { value: numbers[key][0] }, away: { value: numbers[key][1] } })));
+  return el("div", "versus-all", legend(names), el("ul", "side-by-side", ...rows.map(([key, name, unit, whole]) => renderRow({ name, unit, whole, fewer: false, even: ["fouls", "reds"].includes(key),
+    home: { value: numbers[key][0] }, away: { value: numbers[key][1] } }))));
 }
 
-export const renderSideBySide = (duels) => el("ul", "side-by-side", ...sideBySide(duels).map(renderRow));
+export const renderSideBySide = (duels, names) => el("div", "versus-all", legend(names), el("ul", "side-by-side", ...sideBySide(duels).map(renderRow)));

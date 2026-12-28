@@ -1,4 +1,4 @@
-# Libraries of the starting page
+# Libraries of the pages
 
 Copies of the published files, so that the site asks no other server for anything.
 

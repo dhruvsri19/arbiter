@@ -5,13 +5,11 @@
 import { crest, el, loadData, matchAddress, renderProblem, spoken } from "./dom.js";
 import { savedTeams, saveTeams } from "./favourites.js";
 import { enDash } from "./format.js";
-import { Glass } from "./glass.js";
 import { comingMatches, openingSteps } from "./opening.js";
+import { $, calm, clock, firstDrop, glass, goTo, lettersFor, lenis, look, moveOn, nameWords, narrow, onLost, onlyBar, poster, resized, setSlab, setSlim, setUpScroll, setUpTouch, splitOf } from "./scene.js";
 
-const { gsap, ScrollTrigger, Motion, Lenis } = window;
+const { gsap, ScrollTrigger, Motion } = window;
 gsap.registerPlugin(ScrollTrigger);
-const $ = (selector, from = document) => from.querySelector(selector);
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const spring = { type: "spring", stiffness: 420, damping: 32 };
 const LISTED = 10; // matches in the list; all of them are one tap away
 const LEADERS = 4; // teams of each table
@@ -21,63 +19,10 @@ const SHORT = { "Premier League": "Premier", "Champions League": "Champions" }; 
 let leagues = [], coming = [], empty = false;
 
 // ---------------------------------------------------------------- Picture
-let glass = null;
-const plain = () => { glass = null; document.documentElement.classList.add("nogl"); };
-try { glass = new Glass($("#gl"), calm); } catch (error) { console.warn("Plain glass:", error.message); plain(); }
-$("#gl").addEventListener("webglcontextlost", () => { plain(); if (shown) redraw(); });
-const look = glass?.look ?? { split: 0.5 };
+onLost(() => { if (shown) redraw(); });
 const stage = $(".stage"), slab = $(".slab"), pieces = [...document.querySelectorAll(".piece")];
-const narrow = () => innerWidth < 760 && (innerHeight >= 540 || innerWidth < 480); // the pieces on top of each other, as in start.css
-
-/** Places the glass between the two names, and prints the names to meet it. */
-function poster(m) {
-  const W = innerWidth, H = glass?.H ?? innerHeight, S = stage.clientHeight, pad = parseFloat(getComputedStyle(slab).left);
-  const footTop = S - $(".foot").offsetHeight - parseFloat(getComputedStyle($(".foot")).bottom);
-  const top = 86, room = footTop - top - 12, small = narrow();
-  const canvas = document.createElement("canvas"), scale = Math.min(glass?.scale ?? 1, 2, 4096 / Math.max(W, H));
-  canvas.width = W * scale; canvas.height = H * scale;
-  const ink = canvas.getContext("2d");
-  ink.scale(scale, scale); ink.fillStyle = "#fff";
-  const slabH = small ? Math.min(Math.max(room * 0.46, Math.min(176, room)), 320) : Math.min(Math.max(room * 0.3, Math.min(140, room * 0.62)), 184);
-  const each = Math.max((room - slabH) / 2, 0), dip = !glass ? -8 : small ? Math.min(9, slabH * 0.03) : slabH * 0.2; // how far the names reach behind the glass
-  // Long names stand condensed and short ones expanded, so each fills the line.
-  const fit = (name, tail) => {
-    let best = null;
-    for (const [stretch, percent] of [["expanded", 125], ["semi-expanded", 112], ["normal", 100], ["semi-condensed", 87], ["condensed", 75]]) {
-      ink.font = `600 100px "Mona Sans", "Helvetica Neue", Arial, sans-serif`;
-      if ("fontStretch" in ink) ink.fontStretch = stretch;
-      if ("letterSpacing" in ink) ink.letterSpacing = "-4px";
-      const wide = ink.measureText(name).width, size = Math.min(((W - pad * 2) / wide) * 100, (each + dip) / tail);
-      const fills = (size * wide) / 100;
-      if (!best || fills > best.fills + 6 || size > best.size * 1.04 && fills > best.fills - 6) best = { size, stretch, fills, percent };
-    }
-    ink.font = `600 ${best.size}px "Mona Sans", "Helvetica Neue", Arial, sans-serif`;
-    if ("fontStretch" in ink) ink.fontStretch = best.stretch;
-    if ("letterSpacing" in ink) ink.letterSpacing = `${-0.04 * best.size}px`;
-    return best;
-  };
-  const slabTop = top + each;
-  if (each < 14) ink.globalAlpha = 0; // no room for names: only the crests say who plays
-  const home = fit(m.home, 0.78);
-  ink.textAlign = "left"; ink.fillText(m.home, pad - home.size * 0.05, slabTop + dip);
-  const away = fit(m.away, /[gjpqyQ,]/.test(m.away) ? 0.95 : 0.78), foot = slabTop + slabH - dip + away.size * 0.735;
-  ink.textAlign = "right"; ink.fillText(m.away, W - pad - away.size * 0.01, foot);
-  if (!glass) { // the same names as plain words
-    const [first, , second] = $("#names").children;
-    first.style.opacity = second.style.opacity = each < 14 ? 0 : 1;
-    Object.assign(first.style, { left: `${pad}px`, top: `${slabTop + dip}px`, fontSize: `${home.size}px`, fontStretch: `${home.percent}%` });
-    Object.assign(second.style, { right: `${pad}px`, top: `${foot}px`, fontSize: `${away.size}px`, fontStretch: `${away.percent}%` });
-  }
-  // The seam runs behind the glass: across a computer's, or through the draw on a phone.
-  const middle = small ? (m.percents[0] + m.percents[1] / 2) / 100 : 0.5;
-  return { canvas, slabTop, slabH, seam: (slabTop + slabH * Math.min(Math.max(middle, 0.3), 0.7)) / H, lean: small ? 0.004 : (slabH * 0.4) / H };
-}
-
-/** Where the draw's piece of glass has its middle: there the seam between the flags climbs. */
-const splitOf = ([h, d]) => (h + d / 2) / 100;
-
 function setWords(m) {
-  $("#names").replaceChildren(...[m.home, " v ", m.away].map((text, i) => { const part = el("span", i === 1 ? "visually-hidden" : null); part.textContent = text; return part; }));
+  $("#names").replaceChildren(...nameWords(m.home, m.away));
   [m.home, null, m.away].forEach((name, i) => {
     $(".in", pieces[i]).replaceChildren(...[name ? crest(name) : null, el("b"), el("span", "to", name ? spoken(`for ${name} `) : null, name ? "to win" : "to draw")].filter(Boolean));
   });
@@ -88,7 +33,6 @@ function setWords(m) {
   open.replaceChildren(m.headline ? "See both game plans" : "Open the match", spoken(`: ${m.home} v ${m.away}`));
   open.href = matchAddress(m.id);
 }
-const setSlim = (m) => pieces.forEach((p, i) => p.classList.toggle("slim", !narrow() && ((innerWidth - 100) * m.percents[i]) / 100 < 235));
 
 let shown = null, run = null, dyed = null; // dyed: the match whose colours the flags have
 function show(m, { still = calm.matches } = {}) {
@@ -97,7 +41,7 @@ function show(m, { still = calm.matches } = {}) {
   run?.progress(1).kill();
   document.documentElement.style.setProperty("--h", m.flags[0]);
   document.documentElement.style.setProperty("--a", m.flags[1]);
-  const place = () => { setWords(m); setSlim(m); const p = poster(m); stage.style.setProperty("--slab-top", `${p.slabTop}px`); stage.style.setProperty("--slab-h", `${p.slabH}px`); if (glass) { if (before && !still) gsap.to(look, { seam: p.seam, lean: p.lean, duration: 0.6 }); else Object.assign(look, { seam: p.seam, lean: p.lean }); } return p; };
+  const place = () => { setWords(m); setSlim(pieces, m.percents); const p = poster(m); setSlab(p); if (glass) { if (before && !still) gsap.to(look, { seam: p.seam, lean: p.lean, duration: 0.6 }); else Object.assign(look, { seam: p.seam, lean: p.lean }); } return p; };
   const insides = pieces.map((p) => $(".in", p));
   const count = (i, v) => { $("b", pieces[i]).textContent = `${Math.round(v)}%`; };
   const from = before?.percents ?? [34, 32, 34];
@@ -116,13 +60,8 @@ function show(m, { still = calm.matches } = {}) {
   if (!before) { // the first drop
     const p = place(); glass?.print(1, p.canvas);
     pieces.forEach((piece, i) => { piece.style.flexGrow = m.percents[i]; count(i, m.percents[i]); });
-    Object.assign(look, { mix: 1, split: splitOf(m.percents), textA: 2, textB: 0, k: 60 });
-    tl.from(look, { textB: -1, duration: 1.2, ease: "expo.out" }, 0)
-      .fromTo(slab, { scaleX: 0.1, scaleY: 0.5, gap: 0 }, { scaleX: 1, scaleY: 1, duration: 1.15, ease: "elastic.out(1,.62)" }, 0.25)
-      .to(slab, { gap: narrow() ? 8 : 10, duration: 0.6, ease: "back.out(2)" }, 0.85)
-      .to(look, { k: 0, duration: 0.75, ease: "power2.in" }, 0.75)
-      .fromTo(insides, { opacity: 0 }, { opacity: 1, duration: 0.4, stagger: 0.07 }, 0.8)
-      .set(slab, { clearProps: "transform" });
+    Object.assign(look, { mix: 1, split: splitOf(m.percents) });
+    firstDrop(tl, slab, insides);
     return;
   }
   // The glass runs together, takes its new shares, and parts again.
@@ -147,7 +86,7 @@ function show(m, { still = calm.matches } = {}) {
 }
 
 // ---------------------------------------------------------------- The steps of the first screen
-let steps = [], trigger = null, step = -1, lenis = null, turning = false;
+let steps = [], trigger = null, step = -1, turning = false;
 const pick = $("#pick"), drop = $("i", pick);
 function moveDrop(at, still) {
   const buttons = pick.querySelectorAll("button"), button = buttons[at];
@@ -157,7 +96,6 @@ function moveDrop(at, still) {
   if (still || calm.matches) { drop.style.transform = `translateX(${to.x}px)`; drop.style.width = `${to.width}px`; } else Motion.animate(drop, to, spring);
 }
 const spotOf = (i) => (steps.length > 1 ? ((stage.parentElement.offsetHeight - innerHeight) * i) / (steps.length - 1) : 0);
-const goTo = (y, now) => (lenis ? lenis.scrollTo(y, { immediate: now || calm.matches, duration: 1.1 }) : scrollTo({ top: y, behavior: now || calm.matches ? "instant" : "smooth" }));
 function atStep(i, options) {
   if (i === step && !options?.again) return;
   step = i; moveDrop(i, options?.still); show(steps[i].match, options);
@@ -280,59 +218,20 @@ document.addEventListener("click", (event) => {
   if (event.target.closest("a[href]")) history.replaceState({ y: scrollY }, "");
 }, true);
 
+const partTop = (node) => node.getBoundingClientRect().top + scrollY + (parseFloat(getComputedStyle(node).paddingTop) - 110);
 document.querySelectorAll('a[href^="#"]:not(.skip)').forEach((a) => a.addEventListener("click", (event) => {
   event.preventDefault(); const node = $(a.getAttribute("href"));
-  goTo(node.getBoundingClientRect().top + scrollY + (parseFloat(getComputedStyle(node).paddingTop) - 110));
+  goTo(partTop(node));
   node.tabIndex = -1; node.focus({ preventScroll: true });
 }));
 
-function setUpTouch() {
-  if (!calm.matches) document.querySelectorAll(".press").forEach((node) => {
-    const main = node.classList.contains("main"), gel = { type: "spring", stiffness: 520, damping: 14 };
-    node.addEventListener("pointerdown", () => Motion.animate(node, { scale: 0.93 }, { type: "spring", stiffness: 700, damping: 30 }));
-    node.addEventListener("pointerup", () => Motion.animate(node, { scale: 1 }, gel));
-    for (const type of ["pointerleave", "pointercancel"]) node.addEventListener(type, () => Motion.animate(node, { scale: 1, x: 0, y: 0 }, gel));
-    // The solid buttons lean after the pointer, and their light follows it.
-    if (main && matchMedia("(pointer: fine)").matches) node.addEventListener("pointermove", (e) => {
-      const x = e.offsetX / node.offsetWidth, y = e.offsetY / node.offsetHeight;
-      node.style.setProperty("--x", `${x * 100}%`); node.style.setProperty("--y", `${y * 100}%`);
-      Motion.animate(node, { x: (x - 0.5) * 10, y: (y - 0.5) * 8 }, { type: "spring", stiffness: 300, damping: 22 });
-    });
-  });
-}
-
 // ---------------------------------------------------------------- Clock
-function setUpScroll() {
-  if (!calm.matches && matchMedia("(pointer: fine)").matches) {
-    lenis = new Lenis({ autoRaf: false }); lenis.on("scroll", ScrollTrigger.update);
-    const lx = gsap.quickTo(look, "lx", { duration: 0.9 }), ly = gsap.quickTo(look, "ly", { duration: 0.9 });
-    addEventListener("pointermove", (e) => { lx((e.clientX / innerWidth - 0.5) * 1.8); ly(-0.55 - (1 - e.clientY / innerHeight) * 0.5); }, { passive: true });
-  }
-}
-const bar = $(".bar");
 function scrolled() {
   const end = stage.parentElement.offsetHeight - innerHeight, past = Math.max(0, scrollY - end);
   if (past <= 0 && dyed !== shown && !leaving) dye(shown); // back from the list, which has colours of its own
-  look.scroll = past / (glass?.H ?? innerHeight);
-  look.dim = Math.min(past / innerHeight, 1) * 0.3;
-  // Past the first screen words slide under the bar, and only the browser's own blur can soften those.
-  bar.classList.toggle("over", past > 0 || empty); bar.toggleAttribute("data-glass", past <= 0 && !empty);
+  moveOn(past, past > 0 || empty);
 }
-let last = 0, odd = false, drawn = "";
-gsap.ticker.lagSmoothing(500, 33);
-gsap.ticker.add((time) => {
-  lenis?.raf(time * 1000);
-  scrolled();
-  if (!glass || document.hidden) return;
-  const state = [look.mix, look.split, look.dim, look.k, look.textA, look.textB, look.scroll, look.lx.toFixed(3), look.ly.toFixed(3)].join() + JSON.stringify(glass.colours) + glass.shapes().join();
-  const busy = state !== drawn; drawn = state;
-  odd = !odd;
-  if (!busy && (calm.matches || odd)) { last = 0; return; } // at rest the cloth needs only half the frames
-  if (busy && last) glass.pace((time - last) * 1000); // before drawing, because a new size empties the picture
-  glass.draw(time);
-  last = busy ? time : 0;
-});
-const phone = matchMedia("(pointer: coarse)");
+clock(scrolled);
 // What the reader has in view below the first screen, to find it again when the phone is turned
 let mark = null, resting = 0;
 addEventListener("scroll", () => {
@@ -346,8 +245,8 @@ let drawnFor = [innerWidth, innerHeight];
 addEventListener("resize", () => {
   const [width, height] = drawnFor;
   if (width === innerWidth && height === innerHeight) return;
-  glass?.size(); drawn = ""; // a new size empties the picture
-  if (!shown || (width === innerWidth && phone.matches && narrow() && Math.abs(height - innerHeight) < 120)) return; // a phone's address bar coming and going
+  resized();
+  if (!shown || onlyBar(drawnFor)) return;
   drawnFor = [innerWidth, innerHeight];
   const first = scrollY <= (steps.length - 1) * height + 1; // still on the first screen: stay at its match
   turning = true; // the page's new length must not pass for scrolling
@@ -362,10 +261,7 @@ async function start() {
   const [data, tables] = await Promise.all([loadData("home"), loadData("tables").catch(() => null)]);
   if (!data) throw new Error("home.json is missing");
   leagues = data.leagues; coming = comingMatches(leagues); empty = !coming.length;
-  // Each name brings its own letters: the canvas cannot wait for a font by itself.
-  const names = coming.flatMap((m) => [m.home, m.away]).join(" ");
-  await Promise.race([Promise.all(["expanded", "condensed", ""].map((s) => document.fonts.load(`${s} 600 100px "Mona Sans"`, names))).catch(() => {}),
-    new Promise((resolve) => { setTimeout(resolve, 2500); })]);
+  await lettersFor(coming.flatMap((m) => [m.home, m.away]).join(" "));
   $("#status").hidden = !empty; $("#page").hidden = false;
   fillTables(tables?.leagues ?? []);
   if (empty) {
@@ -374,8 +270,9 @@ async function start() {
     $(".bar nav").hidden = true;
     return;
   }
-  fillList(); fillCrests(); setUpTouch(); setUpScroll(); buildSteps();
+  fillList(); fillCrests(); setUpTouch(); setUpScroll()?.on("scroll", ScrollTrigger.update); buildSteps();
   if (history.state?.y && performance.getEntriesByType("navigation")[0]?.type === "back_forward") { scrollTo({ top: history.state.y, behavior: "instant" }); ScrollTrigger.update(); }
+  else if (/^#(matches|tables|team)$/.test(location.hash)) { goTo(partTop($(location.hash)), true); ScrollTrigger.update(); } // from another page's bar
   const end = stage.parentElement.offsetHeight - innerHeight;
   atStep(Math.round(Math.min(scrollY / Math.max(end, 1), 1) * (steps.length - 1)), scrollY ? { still: true } : undefined);
   document.fonts.ready.then(() => moveDrop(step, true));
