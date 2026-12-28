@@ -52,7 +52,7 @@ export function askForTeams(groups, chosen) {
 
   const dialog = el("dialog", "picker",
     el("div", "picker-head", title, close),
-    el("p", "picker-note", "Each league will then open with their matches. We remember your choice on this device."),
+    el("p", "picker-note", "The site will then open with their matches. We remember your choice on this device."),
     picked,
     el("div", "picker-field", label, search, arrow),
     options, found, done);

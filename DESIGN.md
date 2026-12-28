@@ -26,9 +26,15 @@ are the two clubs', meeting behind their crests. There is no light version.
   nowhere before it.
 - **No small print** at the end of a page. The one required credit, accuracy and the update time are
   on `about.html`, behind one quiet link.
-- **Favourite teams**: a new visitor chooses them once, in a dialog over the page
-  (`site/picker.js`). Each league then opens with their next match, and their other
-  matches follow before the rest. The names are kept in the browser only
+- **The starting page** belongs to no single league (`showStart` in `site/home.js`). A new
+  visitor reads what Arbiter does. Someone with favourite teams sees their next match instead,
+  whatever the competition. Below, each competition has a door: its closest match, the top four
+  of its table, and the ways to all its matches and the full table. The three matches that
+  start soonest close the page. The name Arbiter in the header leads here, and a league has its
+  code in the address, as in `index.html#SP1`.
+- **Favourite teams**: chosen in a dialog (`site/picker.js`) that opens only when the visitor
+  asks for it, from the starting page or from "Your teams". Each league then opens with their
+  next match, and their other matches follow before the rest. The names are kept in the browser only
   (`site/favourites.js`). "Your teams" in the header changes them.
 - **League tables** have a page of their own (`site/table.js`), one quiet button away from
   the matches. The favourite teams' rows are lighter and have a star. The lines that decide something

@@ -5,7 +5,7 @@
 Run it last. From predictions.json, gameplans.json, lineups.json, standings.json,
 schedule.json and history.json it writes
 
-    home.json              one short entry per match, for the front page
+    home.json              one short entry per match and the top of each table, for the front page
     tables.json            the league tables
     teams/<team>.json      one team's matches of the whole season, for team.html
     past/<match>.json      how both teams played in a finished match, for past.html
@@ -45,6 +45,7 @@ COMPETITIONS = {**LEAGUE_NAMES, **{code: cup.name for code, cup in CUPS.items()}
 
 SITE = ROOT / "site"
 HOME_FIELDS = ("date", "time", "home", "away", "probs")
+LEADERS = 4  # how much of each table the starting page shows
 
 
 def file_name(match):
@@ -143,7 +144,7 @@ def home_entry(identifier, fixture, plan):
 def pack(predictions, plans, lineups, tables):
     """(home.json, {file name: one match}) as plain data. tables: a list with one entry per league."""
     leagues, matches = [], {}
-    with_table = {league["code"] for league in tables}
+    rows = {league["code"]: league["rows"] for league in tables}
     for league in predictions["leagues"]:
         entries = []
         for fixture in league["fixtures"]:
@@ -155,7 +156,10 @@ def pack(predictions, plans, lineups, tables):
                 "league": {"code": league["code"], "name": league["name"]},
                 "fixture": fixture, "plan": plan, "lineup": lineups.get(identifier)}
         leagues.append({**{key: league.get(key) for key in ("code", "name", "backtest", "track_record")},
-                        "table": league["code"] in with_table, "fixtures": entries})
+                        "table": league["code"] in rows,
+                        "leaders": [{key: row.get(key) for key in ("position", "team", "points", "page")}
+                                    for row in rows.get(league["code"], [])[:LEADERS]],
+                        "fixtures": entries})
     return {"generated_at": predictions["generated_at"], "leagues": leagues}, matches
 
 

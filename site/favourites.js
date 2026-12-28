@@ -65,7 +65,10 @@ export function teamsByLeague(leagues) {
 const playsFor = (names) => ({ home, away }) => names.includes(home) || names.includes(away);
 
 /** Can a match with this kickoff, in Indian time, still be watched? */
-const toCome = ({ date, time }, now) => now < Date.parse(`${date}T${time ?? "23:59"}:00+05:30`) + OVER;
+const toCome = (kickoff, now) => !hasStarted(kickoff, now - OVER);
+
+/** Has a match with this kickoff, in Indian time, begun? Without a time, not before its day is over. */
+export const hasStarted = ({ date, time }, now = Date.now()) => now >= Date.parse(`${date}T${time ?? "23:59"}:00+05:30`);
 
 /** The league to open with: the first in which a favourite has a match to come, else simply the first. */
 export function leagueToOpen(leagues, names, now = Date.now()) {

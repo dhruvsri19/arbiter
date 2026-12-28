@@ -28,6 +28,9 @@ Known exceptions, neither caused by this work:
 - Favourites: in Chromium 1243 the "Search teams" hint is cut off on screens 320 px wide or less. The pages in `site/` are unchanged by this branch.
 - `pack_checks` W1 wants a lineup for all 63 matches. The machine of this run had only part of the saved lineup answers, so it found 40.
 
+The browser checks were written before the starting page (28 December 2026). Where they open `index.html` without a
+league, or expect a new visitor to be asked for teams at once, they describe the older site.
+
 Open for the owner: Santander and Crystal Palace concede the most corners in their leagues but get no corner instruction when the
 first-half one takes its place on the card.
 
