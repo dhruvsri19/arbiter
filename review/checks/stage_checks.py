@@ -36,7 +36,7 @@ def versions(out):
     """{path in the copy: version} and every problem on the way."""
     got, bad = {}, []
     for f, u in addresses(out):
-        base = "/arbiter/" + str(f.relative_to(out)); path = urlsplit(urljoin(base, u)); inside = path.path.removeprefix("/arbiter/")
+        base = "/" + str(f.relative_to(out)); path = urlsplit(urljoin(base, u)); inside = path.path.removeprefix("/")
         if not (out / inside).is_file(): bad.append(f"{f.name} points to {u}, which is not there"); continue
         if not re.search(r"\.(js|css|woff2)$", inside): continue
         v = parse_qs(path.query).get("v")
