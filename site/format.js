@@ -90,6 +90,9 @@ export function kickoffInIndia(code, date, time) {
   return clockIn(IST, guess - offset);
 }
 
+/** An exact moment in IST: "2027-01-19T20:00:00Z" -> { date: "2027-01-20", time: "01:30" }. */
+export const momentInIndia = (iso) => clockIn(IST, new Date(iso));
+
 /** "2026-12-22T18:03:00Z" -> "Updated 22 Dec, 23:33 IST". Empty without a usable time. */
 export function formatGeneratedAt(isoTimestamp) {
   const time = new Date(isoTimestamp || NaN);

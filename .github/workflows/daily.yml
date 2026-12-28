@@ -103,6 +103,19 @@ jobs:
         continue-on-error: true
         run: python -m footy.lineups
 
+      # Extras too: the league tables, and every match of the season for the team pages.
+      - name: Download league tables
+        continue-on-error: true
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+        run: python -m footy.standings
+
+      - name: Download the season's matches
+        continue-on-error: true
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+        run: python -m footy.schedule
+
       # Also an extra: without it the site shows its predictions as usual.
       - name: Build game plans
         continue-on-error: true

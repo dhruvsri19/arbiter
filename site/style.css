@@ -154,6 +154,49 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .later[open] summary { margin-bottom: 44px; }
 .later .day + .day { margin-top: 44px; }
 
+.table-link { align-self: flex-start; min-height: 44px; padding: 0 20px; font-size: 15px; }
+
+/* ---------- League tables */
+.table-page { gap: 24px; max-width: 928px; }
+.table-head { display: flex; flex-direction: column; gap: 8px; }
+.table-head h1 { font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -.035em; text-wrap: balance; }
+.table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 19px; font-variant-numeric: tabular-nums; }
+.table th, .table td { height: 52px; padding: 0 6px; text-align: right; font-weight: 500; }
+.table thead th { height: 36px; font-size: 13px; color: var(--quiet); }
+.table .table-place { width: 28px; padding-left: 4px; color: var(--quiet); }
+.table .table-team { width: 100%; text-align: left; }
+.table .club { --crest: 30px; font-size: 15px; }
+.table td:last-child { font-weight: 700; }
+.table-mine > * { background: rgb(255 255 255 / .12); }
+.table-mine > :first-child { border-radius: 14px 0 0 14px; }
+.table-mine > :last-child { border-radius: 0 14px 14px 0; }
+.table-star { font-size: 13px; }
+.table-line > * { border-bottom: 1px solid rgb(255 255 255 / .5); }
+.roomy { display: none; }
+a.club { min-height: 44px; text-decoration: none; }
+a.club:hover, a.team:hover .team-name { text-decoration: underline; text-underline-offset: 4px; }
+a.team { text-decoration: none; }
+
+/* ---------- One team's season */
+.inside .team-page { gap: 44px; }
+.team-head { --crest: 72px; display: flex; align-items: center; gap: 20px; }
+.team-head h1 { margin-bottom: 6px; font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -.035em; text-wrap: balance; }
+.team-head p { font-size: 15px; line-height: 21px; color: rgb(255 255 255 / .8); }
+.season li + li { border-top: 1px solid rgb(255 255 255 / .14); }
+.season-match { --crest: 34px; display: grid; grid-template-columns: 84px auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 72px; padding: 10px 0; text-decoration: none; }
+.season-match .quiet { font-size: 13px; line-height: 17px; }
+.season-when, .season-opponent { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 15px; line-height: 19px; }
+.season-opponent strong { font-weight: 600; }
+.season-match--open:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.season-time { display: flex; flex-direction: column; align-items: flex-end; font-size: 15px; font-weight: 600; text-align: right; }
+.season .result { width: 62px; min-height: 44px; }
+
+/* ---------- A match that is over */
+.face--result { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+.result-score { font-size: clamp(64px, 21vw, 92px); white-space: nowrap; }
+.inside .face--result .face-label { display: block; }
+.hero .face--result + .headline { font-size: 20px; text-align: center; }
+
 /* ---------- About */
 main.page { width: 100%; }
 .about main { padding-top: calc(var(--bar-height) + 24px); gap: 48px; }
@@ -371,6 +414,13 @@ html:has(.picker) { overflow: hidden; }
   .competitions a { padding: 0 7px; }
 }
 @media (max-width: 359px) {
+  .season-match { --crest: 28px; grid-template-columns: 68px auto minmax(0, 1fr) auto; gap: 8px; }
+  .season-match .quiet { font-size: 12px; }
+  .season-when, .season-opponent, .season-time { font-size: 14px; }
+  .season-time { max-width: 72px; }
+  .team-head { --crest: 56px; gap: 12px; }
+  .team-head h1 { font-size: 30px; }
+  .season .result { width: 52px; }
   .competitions { gap: 0; }
   .competitions a { padding: 0 5px; font-size: 12px; }
   .pitch:not(.pitch--tight) .player-name { font-size: 11px; }
@@ -422,6 +472,10 @@ html:has(.picker) { overflow: hidden; }
   .when-date--short { display: none; }
   .hero .chance { grid-row: 3; align-items: center; gap: 18px; padding: 22px 0 0; font-size: 17px; }
   .hero .chance .num { font-size: clamp(92px, 11.6vw, 168px); }
+  .hero .face--result { grid-template-rows: auto auto; row-gap: 28px; }
+  .hero .face--result .team { grid-row: 2; }
+  .hero .face--result .face-label { grid-area: 1 / 1 / 2 / -1; }
+  .result-score { grid-area: 2 / 2; font-size: clamp(110px, 14vw, 200px); }
   .hero .question, .inside .hero .question { font-size: clamp(48px, 5vw, 64px); }
   .hero .headline { font-size: 20px; }
   .hero .button { align-self: center; min-height: 56px; margin-top: -20px; }
@@ -435,6 +489,11 @@ html:has(.picker) { overflow: hidden; }
   .later summary { width: max-content; margin: 0 auto; }
   .later[open] summary { margin-bottom: 64px; }
   .later .day + .day { margin-top: 64px; }
+
+  .roomy { display: table-cell; }
+  .table { font-size: 16px; }
+  .table th, .table td { padding: 0 12px; }
+  .table .club { --crest: 34px; font-size: 17px; }
 
   .chips { flex-wrap: wrap; margin: 0; padding: 0; }
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; }

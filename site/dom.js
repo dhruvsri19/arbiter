@@ -80,15 +80,37 @@ function chance(side, percent, word, team) {
     el("span", "chance-word", team ? spoken(`${team} `) : null, word));
 }
 
+/** The address of a team's page. page is { id }, or nothing if the team has none; from is the table to go back to. */
+export const teamAddress = (page, from = null) => (page ? `team.html?t=${encodeURIComponent(page.id)}${from ? `&from=${from}` : ""}` : null);
+
+/** A club's crest and name, leading to the club's page if there is one. */
+function renderTeam(side, name, page) {
+  const node = el(page ? "a" : "span", `team team--${side}`, crest(name), el("span", "team-name", name));
+  if (page) {
+    node.href = teamAddress(page);
+  }
+  return node;
+}
+
 /** Both clubs, the kickoff between them and the three chances. Used by the cards and the large opening. */
-export function renderFace(fixture, percents, middle, label = null) {
-  const team = (side) => el("span", `team team--${side}`, crest(fixture[side]), el("span", "team-name", fixture[side]));
+export function renderFace(fixture, percents, middle, label = null, pages = []) {
+  const team = (side) => renderTeam(side, fixture[side], pages[side === "home" ? 0 : 1]);
   return el("div", "face", label, team("home"), middle, team("away"),
     chance("home", percents[0], "Win", fixture.home), chance("draw", percents[1], "Draw"), chance("away", percents[2], "Win", fixture.away));
 }
 
-/** The large opening of a page. kickoff is in Indian time; its time can be unknown. */
-export function renderHero(fixture, kickoff, label, ...content) {
+/** The large opening of a match that is over: the score takes the place of the chances, and neither colour gets more room. */
+export function renderResult(match, label, ...content) {
+  const [home, away] = match.score;
+  const score = el("p", "result-score num", spoken(`${home} to ${away}`), el("span", null, `${home}–${away}`));
+  score.lastChild.setAttribute("aria-hidden", "true");
+  const face = el("div", "face face--result", el("p", "face-label", label),
+    renderTeam("home", match.home, match.team_pages?.[0]), score, renderTeam("away", match.away, match.team_pages?.[1]));
+  return paintField(el("section", "hero", el("div", "hero-inner", face, ...content)), match, [40, 20, 40]);
+}
+
+/** The large opening of a page. kickoff is in Indian time; its time can be unknown. pages: those of the two teams. */
+export function renderHero(fixture, kickoff, label, pages, ...content) {
   const percents = percentsOf(fixture);
   const long = formatDate(kickoff.date).replace(/ \d{4}$/, "");
   const [weekday, day, month] = long.split(" ");
@@ -98,7 +120,7 @@ export function renderHero(fixture, kickoff, label, ...content) {
     // A phone has room for the short date only. The hidden one is hidden from screen readers too.
     el("span", "when-date when-date--long", zone + long),
     el("span", "when-date when-date--short", `${zone}${weekday.slice(0, 3)} ${day} ${month.slice(0, 3)}`));
-  return paintField(el("section", "hero", el("div", "hero-inner", renderFace(fixture, percents, middle, el("p", "face-label", label)), ...content)), fixture, percents);
+  return paintField(el("section", "hero", el("div", "hero-inner", renderFace(fixture, percents, middle, el("p", "face-label", label), pages), ...content)), fixture, percents);
 }
 
 /** A match's address. Its id is also its file name (see footy/pack.py). */

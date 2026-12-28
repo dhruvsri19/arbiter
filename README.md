@@ -17,9 +17,11 @@ Needs Python 3.10 or newer.
 ```sh
 python3 -m pip install -r requirements.txt
 python3 -m footy.build              # forecasts
-python3 -m footy.gameplan           # what went wrong lately, and tactics
-python3 -m footy.collect_lineups    # lineups and injuries; needs free keys, see below
+python3 -m footy.collect_lineups    # lineups, injuries and cup matches; needs free keys, see below
 python3 -m footy.lineups            # who should play
+python3 -m footy.standings          # league tables; needs a free key, see below
+python3 -m footy.schedule           # the whole season's matches, cups included; same key
+python3 -m footy.gameplan           # what went wrong lately, and tactics
 python3 -m footy.pack               # splits the data into one small file per page
 python3 -m http.server -d site      # then open http://localhost:8000
 ```
@@ -27,7 +29,8 @@ python3 -m http.server -d site      # then open http://localhost:8000
 Only `build` and `pack` are essential. Without the others the pages say what is missing.
 
 The site is plain HTML, CSS and JavaScript modules in `site/`, without a build
-step: `home.js` and `match.js` draw the two pages, `board.js` the moving tactics
+step: `home.js` and `match.js` draw the two main pages, `table.js`, `team.js` and
+`past.js` those for the tables, a team's season and a match that is over, `board.js` the moving tactics
 board, `charts.js` the last ten, the score map and the side-by-side numbers,
 `tabs.js` the tabs on a phone, `picker.js` the choice of favourite teams
 (`favourites.js` remembers it in the visitor's browser), and `format.js` holds the
@@ -137,7 +140,7 @@ skips itself once the repository is private, because GitHub's free plan has no
 Pages for private repositories.
 
 The data uses three more secrets (**Settings > Secrets and variables > Actions**), all free:
-`FOOTBALL_DATA_KEY` (football-data.org: fixtures and the Champions League),
+`FOOTBALL_DATA_KEY` (football-data.org: fixtures, league tables and the Champions League),
 `HIGHLIGHTLY_KEY` (Premier League and La Liga lineups) and `API_FOOTBALL_KEY`
 (Champions League lineups and injuries). A missing key only leaves that part out.
 Highlightly and API-Football each allow 100 requests a day, shared between this
@@ -216,6 +219,9 @@ great deal of betting money. Don't use this model to bet.
 - Fixtures: [openfootball](https://github.com/openfootball/football.json), public
   domain (CC0). It is updated by volunteers, so a rescheduled match can show its
   old date for a while.
+- Cups on the team pages (FA Cup, Carabao Cup, Copa del Rey, Europa League, Conference
+  League, Community Shield, Spanish Super Cup): Highlightly, with the lineups' key and at
+  most 10 requests a day (`footy/cups.py`). They are listed without a forecast or analysis.
 - Method: M. Dixon and S. Coles, "Modelling Association Football Scores and
   Inefficiencies in the Football Betting Market", *Applied Statistics*, 1997.
 
