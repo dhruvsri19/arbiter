@@ -22,6 +22,7 @@ import re
 import sys
 from pathlib import Path
 
+from data import LEAGUES
 from footy.build import DEFAULT_OUT, ROOT, write_atomically
 from footy.preview import match_id
 from footy.standings import NAMES as LEAGUE_NAMES
@@ -83,8 +84,12 @@ def pack_teams(schedule, history, tables, forecasts):
     ours = {match[side] for match in schedule if match["league"] in LEAGUE_NAMES for side in ("home", "away")}
     ours |= {row["team"] for league in tables for row in league["rows"]}
     # A season always has matches, so a competition without any could not be downloaded today.
-    missing = [name for code, name in LEAGUE_NAMES.items() if all(match["league"] != code for match in schedule)]
-    teams = {name: {"id": team_id(name), "name": name, "places": [], "missing": missing, "matches": []} for name in sorted(ours)}
+    missing = {code for code in LEAGUE_NAMES if all(match["league"] != code for match in schedule)}
+    # A team in one country's league can't be in the other's.
+    at_home = {match[side] for match in schedule if match["league"] in LEAGUES for side in ("home", "away")}
+    teams = {name: {"id": team_id(name), "name": name, "places": [], "matches": [],
+                    "missing": [LEAGUE_NAMES[code] for code in LEAGUE_NAMES
+                                if code in missing and not (code in LEAGUES and name in at_home)]} for name in sorted(ours)}
     for league in tables:
         for row in league["rows"]:
             teams[row["team"]]["places"].append({"code": league["code"], "league": league["name"],

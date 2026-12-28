@@ -136,4 +136,5 @@ def test_a_team_whose_league_failed_has_a_page_that_says_so():
     tables = [{"code": "SP1", "name": "La Liga", "rows": [{"team": "Celta", "position": 9, "played": 18, "points": 24}]}]
     celta = pack.pack_teams(schedule, [], tables, set())["Celta"]
     assert celta["matches"] == [] and celta["places"][0]["position"] == 9 and "La Liga" in celta["missing"]
+    assert pack.pack_teams(schedule, [], tables, set())["A"]["missing"] == ["Champions League"]  # La Liga is not its business
     assert pack.pack_teams([], [], tables, set()) == {}  # no schedule at all: no pages

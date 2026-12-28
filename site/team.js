@@ -66,7 +66,8 @@ function renderTeam(team) {
     renderList("Coming up", "Open a match with a forecast for its game plan and line-ups. The others get theirs when they are among the next ones, and their dates can still change.",
       coming, COMING_SHOWN, team, "No matches to come in our data."),
     renderList("Played", played.some(({ past }) => past) ? "Open a match to see how both teams played." : "Only the scores are available today.",
-      played, PLAYED_SHOWN, team, team.missing.length ? "No played matches in our data today." : "No matches played yet this season.")));
+      played, PLAYED_SHOWN, team, team.missing.length ? "No played matches in our data today." : "No matches played yet this season.")),
+    el("p", "quiet", "League and Champions League matches only. Other cups and European competitions are not covered yet."));
 }
 
 async function start() {
