@@ -26,6 +26,7 @@ from footy.europe import CL, MAIN_LEAGUES
 from footy.gameplan_words import BEST, CAREFUL, DIFFERENT_LEAGUES, LINKS, MEETINGS, OURS, PROBLEM, RULES, SMALL_SAMPLE, THEIRS, UNITS, WEAK_DEFENCE
 from footy.headline import write_headline
 from footy.postmortem import (A_LITTLE, A_LOT, RECENT, beaten_by, day, last_matches, league_averages, possessive, problems)
+from footy.plan_ledger import readings
 from footy.preview import match_id
 from footy.ratings import (LEAGUE_NAMES, MEASURES, MIN_MATCHES, by_team, can_drive, level, load_champions_league, load_rows,
                            name_league_once, quality, rate_league, show, standing)
@@ -315,7 +316,7 @@ def make_gameplan(code, fixture, home, away, used, lineups=None):
     headline, question = write_headline(sides["home"], sides["away"], used)
     return {"id": match_id(code, fixture), "league": code, "date": fixture["date"], "home": home["name"], "away": away["name"],
             "headline": headline, "question": question, "teaser": write_teaser(sides["home"], sides["away"], used),
-            "duels": make_duels(home, away), "teams": teams}, None
+            "duels": make_duels(home, away), "readings": readings(home, away, plans), "teams": teams}, None
 
 
 class Sources:

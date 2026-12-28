@@ -13,6 +13,7 @@ teams need one request to football-data.org (see below).
 | `footy/ratings.py` | Loads the files, rates and ranks teams, tests which ratings repeat |
 | `footy/postmortem.py` | Verdict on each match, recurring problems, what beat them |
 | `footy/gameplan.py` | Sets the two teams against each other and writes the file |
+| `footy/plan_ledger.py` | Saves the plans before kickoff and marks them afterwards |
 | `footy/gameplan_words.py` | The wording of the plan, kept away from the calculations |
 | `footy/build_on.py` | The points about what works for the team itself |
 | `footy/assets.py` | A team's best numbers, and its results against clearly stronger sides |
@@ -290,3 +291,40 @@ shown. This needs `FOOTBALL_DATA_KEY`; without it these fixtures go to `left_out
 - How strong the opponents so far were, or who was at home. Averages mix them.
 - How leagues compare. In the Champions League, each rank is within a team's own
   league, and the text says so.
+
+## Marking the plans
+
+    python3 -m footy.plan_ledger
+
+`ledger/plans.jsonl` keeps the plan of every match as it stood one to three days before. The first one saved
+stays, and git shows when it was written. A match that moves to another day gets a new plan.
+
+**What can be marked.** No team followed our advice, so we can't know if it would have worked. We can check
+whether the numbers behind it pointed the right way. A point that sets one team's attack against the other's defence expects
+a number: the attack's average plus the defence's, minus the league's. The rules:
+
+- Expected at least 10% above the league average means "more than usual", 10% below means "fewer". Anything
+  between is written down as "average" and not marked.
+- It came true if the match ended on that side of the league average.
+- Only the numbers are marked, not the wording. The two can disagree: a point may call a weak defence the way in
+  while the attack is so weak that the numbers still expect fewer shots than usual.
+- Both teams' plans often use the same number. It counts once per match.
+- Points with one number, results as history and the "if ahead" advice are saved but not marked. Champions
+  League results have goals only, so little can be marked there.
+
+`ledger/plan_marks.csv` has one line per number, and the job prints the share that came true beside the best
+single guess ("always more" or "always fewer").
+
+**A trial on matches already played** (26 December 2026): plans remade from what was known before each of 1,018 matches in
+11 leagues since 9 September, with a simple stand-in for the forecast.
+
+| Number | Came true | Same guess every time |
+|---|---|---|
+| Expected goals | 67% of 641 | 54% |
+| Shots | 68% of 360 | 50% |
+| Shots on target | 64% of 344 | 53% |
+| Corners | 61% of 646 | 56% |
+| Goals after half-time | 55% of 811 | 51% |
+| **All** | **62% of 2,802** | **53%**, with the best guess for each kind |
+
+So the numbers behind the points about chances and shots say something about the next match. Those about goals after half-time say little.
