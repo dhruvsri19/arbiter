@@ -67,8 +67,10 @@ def refresh(client, cache, code, today):
     def ask(offset):
         page = client.get("matches", leagueId=CUPS[code].number, season=SEASON, limit=PAGE, offset=offset)
         found = {str(match["id"]): match for match in page["data"]}
-        oldest = min((match["date"] for match in found.values()), default="")
-        if offset == 0 and found:  # a match that is no longer on it was called off or replaced
+        if not found:  # it would look like the end of the list
+            raise ValueError(f"an empty page at {offset}")
+        oldest = min(match["date"] for match in found.values())
+        if offset == 0:  # a match that is no longer on it was called off or replaced
             saved["matches"] = {number: match for number, match in saved["matches"].items() if match["date"] <= oldest}
         saved["matches"] |= found
         if offset == saved["next"]:
@@ -107,9 +109,9 @@ def status_of(description, kickoff, now):
     words = description.lower()
     if words.startswith("finished"):
         return "played"
-    if "postponed" in words or "suspended" in words:
+    if any(word in words for word in ("postponed", "suspended", "abandoned")):  # usually played later
         return "moved"
-    if "cancel" in words or "abandon" in words:
+    if "cancel" in words:
         return "off"
     if kickoff > now:
         return "to come"

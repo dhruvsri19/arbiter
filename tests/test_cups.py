@@ -55,6 +55,14 @@ def test_an_interrupted_list_goes_on_the_next_day_and_is_not_shown_before(tmp_pa
     assert client.offsets == [0, 200] and cups.load(tmp_path, "CDR")["next"] is None
 
 
+def test_an_empty_page_never_completes_a_list(tmp_path):
+    for client in (FakeClient([]), FakeClient(season_of(100))):
+        client.get = lambda path, client=client, **params: {**FakeClient.get(client, path, **params), "pagination": {"totalCount": 224}}
+        with pytest.raises(ValueError, match="empty page"):
+            cups.refresh(client, tmp_path, "CDR", DAY)
+        assert cups.load(tmp_path, "CDR")["next"] is not None and cups.season(tmp_path, NOW) == []
+
+
 def test_the_fa_cup_stops_before_the_rounds_without_our_teams(tmp_path):
     client = FakeClient(season_of(250))
     cups.refresh(client, tmp_path, "FAC", DAY)
@@ -65,7 +73,8 @@ def test_a_match_that_left_the_list_goes_and_an_empty_answer_changes_nothing(tmp
     cups.refresh(FakeClient([match(3, "2027-01-05T20:00:00.000Z"), match(2), match(1, "2026-10-01T20:00:00.000Z")]), tmp_path, "LC", DAY)
     cups.refresh(FakeClient([match(4, "2027-01-06T20:00:00.000Z"), match(2), match(1, "2026-10-01T20:00:00.000Z")]), tmp_path, "LC", NEXT_DAY)
     assert set(cups.load(tmp_path, "LC")["matches"]) == {"1", "2", "4"}
-    cups.refresh(FakeClient([]), tmp_path, "LC", "2026-12-30")
+    with pytest.raises(ValueError, match="empty page"):
+        cups.refresh(FakeClient([]), tmp_path, "LC", "2026-12-30")
     assert set(cups.load(tmp_path, "LC")["matches"]) == {"1", "2", "4"}
 
 
