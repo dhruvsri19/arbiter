@@ -11,11 +11,12 @@ import sys
 from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import urlopen
 
 import pandas as pd
 
 from check_api_football import find_key
+from footy import results
 
 DEFAULT_URL = (
     "https://raw.githubusercontent.com/openfootball/football.json/master/"
@@ -28,11 +29,7 @@ LEAGUE_FILES = {
     "SP1": "es.1",
 }
 
-API_URL = "https://api.football-data.org/v4/competitions/{code}/matches?season={year}"
-# league -> (football-data.org code, time zone of its grounds)
-API_LEAGUES = {"E0": ("PL", "Europe/London"), "SP1": ("PD", "Europe/Madrid")}
-
-# Maps openfootball and football-data.org club names (they are the same) to the football-data.co.uk names used in data.py.
+# Maps openfootball and football-data.org club names (they are the same) to the names used on the site.
 TEAM_NAMES = {
     # Premier League (E0)
     "AFC Bournemouth": "Bournemouth",
@@ -136,10 +133,8 @@ def _clean_time(raw_time: object) -> Optional[str]:
 
 def _rows_from_api(league: str, season: str, key: str) -> list[dict]:
     """Unplayed fixtures from football-data.org, in the ground's local time."""
-    code, zone = API_LEAGUES[league]
-    request = Request(API_URL.format(code=code, year=f"20{season[:2]}"), headers={"X-Auth-Token": key})
-    with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-        matches = json.load(response)["matches"]
+    _, code, zone = results.LEAGUES[league]
+    matches = results.org_matches(code, f"20{season[:2]}", key)
     if not matches:
         raise ValueError("no matches listed")
     rows = []

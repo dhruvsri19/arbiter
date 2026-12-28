@@ -13,16 +13,16 @@ Football followers checking what to expect from upcoming Premier League, La Liga
 For every upcoming Premier League, La Liga and Champions League match: what went wrong in each team's last ten, what each side should do about it against this opponent, and who should play, next to the chance of each result. Each match opens with a question and the fact behind it. The predicted score is part of the analysis, inside the match page, and never shown outside it. The analysis is the product. It is not a scores app.
 
 ## Positioning
-Every prediction is recorded before kickoff in a public ledger that is never edited, and the site says plainly how the model compares with the bookmakers, including where it loses.
+Every prediction is recorded before kickoff in a public ledger that is never edited, and the site says plainly how often the forecasts are right, next to a simple baseline. (Until December 2026 also next to the bookmakers; the sources allowed for a public site have no odds.)
 
 ## Capabilities and Constraints
 - Static site (plain HTML, CSS and JavaScript modules, no framework or build step) on GitHub Pages, updated once a day.
 - All running costs stay zero.
 - The page shares no predicted score in titles, descriptions or link previews. A match is introduced by a question, not by a promise to explain how a team wins.
-- Lineup previews exist only for some matches; Champions League has no bookmaker comparison.
+- Lineup previews exist only for some matches; there are no bookmaker odds.
 - Club crests are linked from football-data.org (the owner chose this on 2026-12-23), never copied into the repo. We have no licence for them; remove one if its club asks.
 - Data and other people's text are inserted as text only.
-- Required credits: football-data.co.uk, openfootball and "Football data provided by the Football-Data.org API". They stand on `about.html`, which every page links to; the owner wants no small print on the other pages.
+- Data only from sources whose terms allow a public website. Required credits: openfootball, Highlightly and "Football data provided by the Football-Data.org API". They stand on `about.html`, which every page links to; the owner wants no small print on the other pages.
 
 ## Brand Commitments
 Name: Arbiter. Voice: plain and honest. "Unofficial. Not betting advice."

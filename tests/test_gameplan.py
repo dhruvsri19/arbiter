@@ -343,3 +343,11 @@ def test_verdicts_are_short_and_headlines_are_one_sentence(results):
     every = [fixture(home, away) for home in TEAMS for away in TEAMS if home != away]
     for plan in gameplan.build(predictions(*every))["plans"]:
         assert len(re.findall(r"[.?](?= |$)", plan["headline"])) == 1
+
+
+def test_european_opponents_are_rated_on_shared_measures_only():
+    ours, theirs = ({"name": name, "ratings": dict.fromkeys(keys, "rating")}
+                    for name, keys in (("A", ("goals_for", "xg_for")), ("B", ("goals_for", "half_for"))))
+    teams = gameplan.Sources().on_equal_terms([ours, theirs])
+    assert [set(team["ratings"]) for team in teams] == [{"goals_for"}, {"goals_for"}]
+    assert "xg_for" in ours["ratings"]  # the league's own ratings stay whole for its other matches

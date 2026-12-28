@@ -1,0 +1,37 @@
+# Temporary: tries the new results sources with the real key. Publishes nothing. Removed before merging.
+name: Try results sources
+on:
+  push:
+    branches: [claude/project-thread-ix8e3l]
+    paths: [.github/workflows/try-sources.yml]
+concurrency:  # never beside the daily job: both share the requests per minute
+  group: daily-predictions
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Build without recording
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+        run: time python -m footy.build
+      - name: Plans
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+        run: python -m footy.gameplan
+      - name: Summary, without any raw data
+        run: |
+          python - <<'P'
+          import json
+          d = json.load(open("site/data/predictions.json"))
+          for l in d["leagues"]:
+              print(l["name"], len(l["fixtures"]), "trained through", l["trained_through"], l["backtest"]["model"], l["track_record"]["scored"])
+          P

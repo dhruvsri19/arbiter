@@ -5,8 +5,8 @@ wrong in each team's last ten, what each side should do about it against this
 opponent, who should play and who is injured, next to the chance of each result
 and, inside each match, the likely score. Site: https://dhruvsri19.github.io/arbiter/
 
-The forecast is a Dixon-Coles goals model, compared in backtests with the
-bookmakers (or a simple baseline where there are no free odds). The tactics follow
+The forecast is a Dixon-Coles goals model, compared in backtests with a simple
+baseline (and once, in December 2026, with the bookmakers). The tactics follow
 rules written in plain Python from measured numbers; turning them into advice is
 judgement, and the site says so. Everything runs on free data and costs nothing.
 
@@ -46,7 +46,7 @@ Build options:
 - `--record` saves predictions 1–3 days ahead to the ledger (off by default)
 - `--ledger PATH` sets the ledger CSV path (default: `ledger/predictions.csv`)
 
-If a source or existing ledger can't be read or is damaged, the build prints one line, exits with an error and leaves existing files as they were. To work offline, set `FOOTY_RESULTS_URL` to a path such as `/my/folder/{season}_{league}.csv`, and `FOOTY_FIXTURES_URL` to one such as `/my/folder/{season}_{file}.json`.
+If a source or existing ledger can't be read or is damaged, the build prints one line, exits with an error and leaves existing files as they were. To work offline, set `FOOTY_RESULTS_URL` to a path such as `/my/folder/{season}_{league}.csv` (files with football-data.co.uk's column names), and `FOOTY_FIXTURES_URL` to one such as `/my/folder/{season}_{file}.json`.
 
 See `docs/match-report.md` for an example match report, and `footy/mcp_server.py` for connecting AI assistants.
 
@@ -143,12 +143,13 @@ then moves on. Matches on the same day never inform each other.
 The settings (half-life, regularisation strength and promoted teams' starting
 value) are a quieter way to leak the future. They were chosen on 2021/22 to
 2023/24 only, before the backtest period begins. `python3 -m footy.backtest`
-repeats that search in a couple of minutes.
+repeats that search in a couple of minutes, from results files of your own (see
+`FOOTY_RESULTS_URL` above).
 
 Three forecasts are scored on exactly the same matches:
 
 - **Model:** the one above. It never sees any odds.
-- **Bookmaker:** average closing odds. 1/odds gives a chance, but the three add
+- **Bookmaker** (only with files of your own that have odds): average closing odds. 1/odds gives a chance, but the three add
   up to more than 1 because of the bookmaker's margin, so each is divided by the total.
 - **Baseline:** how often home wins, draws and away wins have happened so far,
   whoever is playing. A useful model has to beat this.
@@ -166,7 +167,8 @@ Three forecasts are scored on exactly the same matches:
 
 ## Results
 
-Measured on 22 December 2026.
+Measured on 22 December 2026, when the results still came with odds. The sources
+used since then have none, so the site now compares the model with the baseline only.
 
 **Premier League**, 920 matches, 16 August 2024 to 21 December 2026
 
@@ -201,11 +203,19 @@ great deal of betting money. Don't use this model to bet.
 
 ## Data
 
-- Results and odds: [football-data.co.uk](https://www.football-data.co.uk/),
-  free to download. Thank you to Joseph Buchdahl, who runs it.
-- Fixtures: [openfootball](https://github.com/openfootball/football.json), public
-  domain (CC0). It is updated by volunteers, so a rescheduled match can show its
-  old date for a while.
+All of it comes through `footy/results.py`, from sources whose terms allow a public website:
+
+- This season's results and fixtures: [football-data.org](https://www.football-data.org/).
+- Past seasons: [openfootball](https://github.com/openfootball/football.json), public
+  domain. It is updated by volunteers, so a rescheduled match can show its old
+  date for a while. That is why it is not used for this season.
+- Shots, corners, fouls and expected goals (Premier League and La Liga):
+  [Highlightly](https://highlightly.net/). One request per match, 100 a day. If fewer
+  than 80% of a league's matches have them, the plans use goals only.
+
+Until December 2026 results, shots and odds came from football-data.co.uk, whose files
+are meant for private use. The repeatability test in `docs/gameplan.md` was made with them.
+
 - Method: M. Dixon and S. Coles, "Modelling Association Football Scores and
   Inefficiencies in the Football Betting Market", *Applied Statistics*, 1997.
 
@@ -213,19 +223,19 @@ great deal of betting money. Don't use this model to bet.
 
 With a free [football-data.org](https://www.football-data.org/) key, saved as
 `FOOTBALL_DATA_KEY` in `~/.config/matchday/env` and as a repository secret,
-fixtures get up-to-date days and kickoff times. Without it, or if it fails, they
-come from openfootball, where some days are provisional.
+fixtures get up-to-date days and kickoff times, and results are current. Without it
+both come from openfootball: some days are provisional, and this season's results can be months old.
 
 ## Champions League
 
-`footy/europe.py` fits one model to 15 domestic leagues and the Champions League
+`footy/europe.py` fits one model to seven domestic leagues and the Champions League
 together. Each team's strength is its league's strength plus how it compares
 within that league; matches between leagues show how strong each league is. On
-486 matches since September 2024 its log loss was 0.921, against 1.012 for a
+486 matches since September 2024 its log loss was 0.925, against 1.012 for a
 baseline that always gives the usual home/draw/away shares. `python3 -m
 footy.europe` repeats the test. There are no free bookmaker odds to compare with.
 
-Teams without free domestic results (such as Shakhtar and Slavia Prague) are
+Teams without free domestic results (such as Galatasaray and Slavia Prague) are
 judged on their European matches only, and the site says so. It needs the
 football-data.org key (see "Fixture dates"); without it, the site shows just the two leagues.
 

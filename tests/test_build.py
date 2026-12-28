@@ -25,7 +25,7 @@ def results(tmp_path, monkeypatch):
             matches = matches.drop(columns="season").rename(columns=COLUMN)
             matches["Date"] = matches["Date"].dt.strftime("%d/%m/%Y")
             matches.to_csv(tmp_path / f"{season}_{code}.csv", index=False)
-    monkeypatch.setattr(data, "URL", str(tmp_path / "{season}_{league}.csv"))
+    monkeypatch.setenv("FOOTY_RESULTS_URL", str(tmp_path / "{season}_{league}.csv"))
     return tmp_path
 
 

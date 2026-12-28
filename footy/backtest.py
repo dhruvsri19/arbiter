@@ -71,28 +71,29 @@ def metrics(probs, results):
     }
 
 
+def describe(rows):
+    return {"matches": len(rows), "from": f"{rows['date'].min():%Y-%m-%d}", "to": f"{rows['date'].max():%Y-%m-%d}"}
+
+
+def score(probs, rows):
+    return {name: round(value, 4) for name, value in metrics(probs, rows["result"]).items()}
+
+
 def run_backtest(matches):
     """Compare the model, the bookmaker and the baseline on identical matches."""
     rows, model, baseline = walk_forward(matches)
     bookmaker = bookmaker_probabilities(rows)
-    # Without odds there is no bookmaker to compare with, so drop the match for all.
     has_odds = ~np.isnan(bookmaker).any(axis=1)
     if not has_odds.any():
-        return None
+        # Our sources have no odds. Then the baseline is the only rival.
+        return {**describe(rows), "model": score(model, rows), "bookmaker": None,
+                "baseline": score(baseline, rows)} if len(rows) else None
+    # A match without odds is dropped for all three, so that they stay comparable.
     rows = rows[has_odds]
+    model, bookmaker, baseline = model[has_odds], bookmaker[has_odds], baseline[has_odds]
 
-    def score(probs):
-        return {name: round(value, 4)
-                for name, value in metrics(probs[has_odds], rows["result"]).items()}
-
-    return {
-        "matches": len(rows),
-        "from": f"{rows['date'].min():%Y-%m-%d}",
-        "to": f"{rows['date'].max():%Y-%m-%d}",
-        "model": score(model),
-        "bookmaker": score(bookmaker),
-        "baseline": score(baseline),
-    }
+    return {**describe(rows), "model": score(model, rows), "bookmaker": score(bookmaker, rows),
+            "baseline": score(baseline, rows)}
 
 
 # --- Tuning -----------------------------------------------------------------
