@@ -418,6 +418,8 @@ html:has(.picker) { overflow: hidden; }
   .season-match .quiet { font-size: 12px; }
   .season-when, .season-opponent, .season-time { font-size: 14px; }
   .season-time { max-width: 72px; }
+  .team-head { --crest: 56px; gap: 12px; }
+  .team-head h1 { font-size: 30px; }
   .season .result { width: 52px; }
   .competitions { gap: 0; }
   .competitions a { padding: 0 5px; font-size: 12px; }
