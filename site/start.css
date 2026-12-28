@@ -130,7 +130,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
   .foot{gap:8px;bottom:10px}.ask{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 16px}#question{font-size:18px}#when{margin:0;font-size:15px}
   .pick,.acts .main{height:52px}.pick{padding:4px}.pick i{top:4px}.pick i,.pick button{height:44px}.pick .crest{display:none}.acts .main{padding:0 18px;font-size:15px}
 }
-@media (max-width:479px) and (max-height:479px){.pick{display:none}#question{font-size:18px}.home,.away,.draw{min-height:0}.slab{gap:4px}}
+@media (max-width:479px) and (max-height:479px){.pick{display:none}#question{font-size:18px}.home,.away,.draw{min-height:0}.slab{gap:4px}.in .crest,.piece.slim .in .crest{--crest:24px}.in b,.piece.slim .in b{font-size:22px}}
 @media (max-width:350px){.bar a{padding:0 7px;font-size:14px}.bar{padding-left:14px}}
 @media (max-width:759px){.many .pick button{padding:0 3px;font-size:13px}.many .pick button{flex:1 0 auto}.many .pick .own{flex:1 1 0;min-width:52px;grid-template-columns:1fr 1fr}.own .league{max-width:100%;overflow:hidden;text-overflow:ellipsis}}
 /* Without WebGL the clubs' colours and plain frosted glass stand in. */

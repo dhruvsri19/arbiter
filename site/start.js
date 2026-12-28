@@ -147,7 +147,7 @@ function show(m, { still = calm.matches } = {}) {
 }
 
 // ---------------------------------------------------------------- The steps of the first screen
-let steps = [], trigger = null, step = -1, lenis = null;
+let steps = [], trigger = null, step = -1, lenis = null, turning = false;
 const pick = $("#pick"), drop = $("i", pick);
 function moveDrop(at, still) {
   const buttons = pick.querySelectorAll("button"), button = buttons[at];
@@ -177,7 +177,7 @@ function buildSteps() {
   }));
   trigger?.kill();
   trigger = ScrollTrigger.create({ trigger: "#top", start: "top top", end: "bottom bottom",
-    onUpdate: (self) => { if (!leaving) atStep(Math.round(self.progress * (steps.length - 1))); } });
+    onUpdate: (self) => { if (!leaving && !turning) atStep(Math.round(self.progress * (steps.length - 1))); } });
 }
 /** The same match again, for a new size of the window or without the glass. */
 function redraw() {
@@ -332,16 +332,20 @@ gsap.ticker.add((time) => {
   glass.draw(time);
   last = busy ? time : 0;
 });
+const phone = matchMedia("(pointer: coarse)");
 let drawnFor = [innerWidth, innerHeight];
 addEventListener("resize", () => {
   const [width, height] = drawnFor;
   if (width === innerWidth && height === innerHeight) return;
   glass?.size(); drawn = ""; // a new size empties the picture
-  if (!shown || (width === innerWidth && narrow() && Math.abs(height - innerHeight) < 120)) return; // a phone's address bar coming and going
+  if (!shown || (width === innerWidth && phone.matches && narrow() && Math.abs(height - innerHeight) < 120)) return; // a phone's address bar coming and going
   drawnFor = [innerWidth, innerHeight];
   const first = scrollY <= (steps.length - 1) * height + 1; // still on the first screen: stay at its match
-  redraw(); ScrollTrigger.refresh();
+  turning = true; // the page's new length must not pass for scrolling
+  redraw(); lenis?.resize();
   if (first) goTo(spotOf(step), true);
+  ScrollTrigger.refresh();
+  turning = false;
 });
 
 // ---------------------------------------------------------------- Start
@@ -362,7 +366,7 @@ async function start() {
     return;
   }
   fillList(); fillCrests(); setUpTouch(); setUpScroll(); buildSteps();
-  if (history.state?.y) { scrollTo({ top: history.state.y, behavior: "instant" }); ScrollTrigger.update(); history.replaceState(null, ""); }
+  if (history.state?.y && performance.getEntriesByType("navigation")[0]?.type === "back_forward") { scrollTo({ top: history.state.y, behavior: "instant" }); ScrollTrigger.update(); }
   const end = stage.parentElement.offsetHeight - innerHeight;
   atStep(Math.round(Math.min(scrollY / Math.max(end, 1), 1) * (steps.length - 1)), scrollY ? { still: true } : undefined);
   document.fonts.ready.then(() => moveDrop(step, true));
