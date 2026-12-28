@@ -306,7 +306,7 @@ def main():
     current = [load_rows(code, data.SEASONS[-1]) for code in data.LEAGUES]
     everywhere = [load_rows(code, data.SEASONS[-1]) for code in MAIN_LEAGUES]
     goal_difference = per_match("goals_for", "goals_against")
-    samples = {"2022/23-2025/26": past, "2026/27 PL + La Liga": current, "2026/27, 11 leagues": everywhere}
+    samples = {"2022/23-2025/26": past, "2026/27 PL + La Liga": current, f"2026/27, {len(MAIN_LEAGUES)} leagues": everywhere}
 
     def show(result):
         return f"{result[0]:5.2f} (n={result[1]})" if result[1] else "    no data"

@@ -35,3 +35,4 @@ jobs:
           for l in d["leagues"]:
               print(l["name"], len(l["fixtures"]), "trained through", l["trained_through"], l["backtest"]["model"], l["track_record"]["scored"])
           P
+# second try, with the check for complete lists

@@ -203,7 +203,8 @@ great deal of betting money. Don't use this model to bet.
 
 ## Data
 
-All of it comes through `footy/results.py`, from sources whose terms allow a public website:
+Results and match numbers come through `footy/results.py`, from sources chosen because their
+terms allow a public website (lineups and injuries: see `docs/lineups.md`):
 
 - This season's results and fixtures: [football-data.org](https://www.football-data.org/).
 - Past seasons: [openfootball](https://github.com/openfootball/football.json), public

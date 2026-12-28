@@ -11,6 +11,7 @@ FOOTY_RESULTS_URL to a template such as /my/folder/{season}_{league}.csv to read
 files of that kind instead.
 """
 import json
+import math
 import os
 import sys
 import time
@@ -130,6 +131,15 @@ def org_matches(code, year, key):
             time.sleep(60)  # another step of the daily job used up this minute
 
 
+def org_season(league, year, key):
+    """A league's whole season. A list cut short would look like a season with fewer results."""
+    matches = org_matches(LEAGUES[league][1], year, key)
+    teams = {match[side]["name"] for match in matches for side in ("homeTeam", "awayTeam")}
+    if not matches or len(matches) < len(teams) * (len(teams) - 1):  # everyone plays everyone twice
+        raise ValueError(f"only {len(matches)} matches listed for {len(teams)} teams")
+    return matches
+
+
 def goals_after_90(match):
     """(full time, half time) goals. fullTime can include extra time, so regularTime goes first."""
     score = match["score"]
@@ -137,9 +147,9 @@ def goals_after_90(match):
 
 
 def _from_org(league, year, key):
-    _, code, zone = LEAGUES[league]
+    zone = LEAGUES[league][2]
     rows = []
-    for match in org_matches(code, year, key):
+    for match in org_season(league, year, key):
         if match["status"] != "FINISHED":
             continue
         home, away = match["homeTeam"]["name"], match["awayTeam"]["name"]
@@ -240,10 +250,19 @@ def add_statistics(table, league, cache=None):
     return joined
 
 
-def match_numbers(raw, home, away):
-    """{our column: number} for one match, or {} if the answer is missing or unreadable."""
+def as_number(value):
+    """3, 1.09 or "3" as a number; anything else is unknown."""
     try:
-        sides = {side["team"]["id"]: {s["displayName"]: s["value"] for s in side["statistics"]} for side in raw or []}
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) and number >= 0 else None
+
+
+def match_numbers(raw, home, away):
+    """{our column: number or None} for one match, or {} if the answer is missing or unreadable."""
+    try:
+        sides = {side["team"]["id"]: {s["displayName"]: as_number(s["value"]) for s in side["statistics"]} for side in raw or []}
         pair = [sides[home], sides[away]]
     except (KeyError, TypeError):
         return {}

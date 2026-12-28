@@ -30,13 +30,19 @@ def web(monkeypatch):
     return answers, asked
 
 
+@pytest.fixture
+def short_lists(monkeypatch):
+    """These tests use a match or two, not whole seasons."""
+    monkeypatch.setattr(results, "org_season", lambda league, year, key: results.org_matches(results.LEAGUES[league][1], year, key))
+
+
 def played(home, away, full, half=(0, 0), day="2026-12-20T20:30:00Z", status="FINISHED", **score):
     pair = lambda goals: dict(zip(("home", "away"), goals))
     return {"status": status, "utcDate": day, "homeTeam": {"name": home}, "awayTeam": {"name": away},
             "score": {"fullTime": pair(full), "halfTime": pair(half), **score}}
 
 
-def test_this_season_comes_from_football_data_org(web, monkeypatch):
+def test_this_season_comes_from_football_data_org(web, short_lists, monkeypatch):
     monkeypatch.setenv("FOOTBALL_DATA_KEY", "test")
     answers, asked = web
     answers["/PL/"] = [played("Nottingham Forest FC", "Manchester United FC", (2, 1), (1, 1)),
@@ -48,7 +54,7 @@ def test_this_season_comes_from_football_data_org(web, monkeypatch):
     assert len(asked) == 1  # the free plan allows ten requests a minute
 
 
-def test_the_date_is_the_one_at_the_ground(web, monkeypatch):
+def test_the_date_is_the_one_at_the_ground(web, short_lists, monkeypatch):
     monkeypatch.setenv("FOOTBALL_DATA_KEY", "test")
     web[0]["/PD/"] = [played("Sevilla FC", "Getafe CF", (0, 0), day="2026-08-20T22:30:00Z")]
     assert results.read("2627", "SP1")["Date"].tolist() == ["21/08/2026"]
@@ -73,7 +79,7 @@ def test_an_unknown_club_is_reported(web, capsys):
     assert "unknown club 'New Club FC'" in capsys.readouterr().err
 
 
-def test_a_full_minute_is_waited_for_once(web, monkeypatch):
+def test_a_full_minute_is_waited_for_once(web, short_lists, monkeypatch):
     monkeypatch.setenv("FOOTBALL_DATA_KEY", "test")
     web[0]["/SA/"] = [HTTPError("", 429, "", None, None)]  # raised once, then the list is empty
     assert results.read("2627", "I1").empty
@@ -150,3 +156,27 @@ def test_a_missing_part_leaves_the_shots_unknown():
 
 def test_europe_uses_only_leagues_with_a_source():
     assert set(europe.MAIN_LEAGUES) == set(results.LEAGUES)
+
+
+def test_a_list_cut_short_is_refused(web, monkeypatch):
+    monkeypatch.setenv("FOOTBALL_DATA_KEY", "test")
+    season = [played(home, away, (1, 0)) for home in "ABC" for away in "ABC" if home != away]
+    web[0]["/BL1/"] = season
+    assert results.org_season("D1", "2026", "test") == season
+    results.org_matches.cache_clear()
+    web[0]["/BL1/"] = season[:-1]
+    with pytest.raises(ValueError, match="only 5 matches"):
+        results.read("2627", "D1")
+
+
+def test_an_odd_value_costs_one_number_only():
+    odd = [side(1, "1.7", 6, "", 3), side(2, "n/a", "1", 2, 3)]
+    numbers = results.match_numbers(odd, 1, 2)
+    assert (numbers["HxG"], numbers["AxG"], numbers["HS"], numbers["AS"]) == (1.7, None, None, 6)
+
+
+def test_nothing_is_recorded_from_old_results(monkeypatch, tmp_path):
+    from footy import build
+    monkeypatch.delenv("FOOTY_RESULTS_URL", raising=False)
+    with pytest.raises(build.SourceError, match="FOOTBALL_DATA_KEY"):
+        build._build_all(pd.Timestamp("2026-12-28"), 14, record=True, ledger_path=tmp_path / "ledger.csv")

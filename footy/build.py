@@ -199,6 +199,9 @@ def build_champions_league(today, days, **options):
 
 def _build_all(today, days, record=False, ledger_path=DEFAULT_LEDGER, recorded_at=None):
     # Read every source and the ledger before the slow part, so bad inputs fail at once.
+    if record and not find_key("FOOTBALL_DATA_KEY") and not os.environ.get("FOOTY_RESULTS_URL"):
+        # A recorded forecast can never be changed, so it must not rest on old results.
+        raise SourceError("recording needs FOOTBALL_DATA_KEY: without it this season's results can be months old")
     existing_ledger = read_ledger(ledger_path)
     fixture_days = max(days, 4) if record else days
     sources = {

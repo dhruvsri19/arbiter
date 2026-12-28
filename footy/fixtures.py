@@ -133,10 +133,8 @@ def _clean_time(raw_time: object) -> Optional[str]:
 
 def _rows_from_api(league: str, season: str, key: str) -> list[dict]:
     """Unplayed fixtures from football-data.org, in the ground's local time."""
-    _, code, zone = results.LEAGUES[league]
-    matches = results.org_matches(code, f"20{season[:2]}", key)
-    if not matches:
-        raise ValueError("no matches listed")
+    zone = results.LEAGUES[league][2]
+    matches = results.org_season(league, f"20{season[:2]}", key)
     rows = []
     for match in matches:
         # TIMED has a kickoff time, SCHEDULED only a day. Others are played,

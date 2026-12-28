@@ -1,7 +1,7 @@
 # The game plans
 
     python3 -m footy.gameplan      # writes site/data/gameplans.json
-    python3 -m footy.ratings       # repeats the repeatability test below
+    python3 -m footy.ratings       # the repeatability test below (needs your own files)
 
 For each upcoming match: what went wrong for both teams, and what each could do
 about this opponent. The numbers come from `footy/results.py` (goals for every league, shots, corners, fouls and
