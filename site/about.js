@@ -1,4 +1,4 @@
-// The About page: how good the forecasts have been..
+// The About page: how good the forecasts have been.
 import { el, loadData } from "./dom.js";
 import { compareBrier, formatGeneratedAt } from "./format.js";
 
