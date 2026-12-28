@@ -240,7 +240,7 @@ footy.europe` repeats the test. There are no free bookmaker odds to compare with
 
 Teams without free domestic results (such as Galatasaray and Slavia Prague) are
 judged on their European matches only, and the site says so. It needs the
-football-data.org key (see "Fixture dates"); without it, the site shows just the two leagues.
+football-data.org key (see "Fixture dates"); without it, a local build shows just the two leagues, and the daily job stops.
 
 ## Lineups and injuries
 
