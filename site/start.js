@@ -6,6 +6,7 @@ import { crest, el, loadData, matchAddress, renderProblem, spoken } from "./dom.
 import { savedTeams, saveTeams } from "./favourites.js";
 import { enDash } from "./format.js";
 import { comingMatches, openingSteps } from "./opening.js";
+import { OneStep } from "./onestep.js";
 import { $, calm, clock, firstDrop, glass, goTo, keepPlace, lettersFor, lenis, look, moveOn, nameWords, narrow, onLost, onlyBar, poster, resized, setSlab, setSlim, setUpScroll, setUpTouch, splitOf } from "./scene.js";
 
 const { gsap, ScrollTrigger, Motion } = window;
@@ -125,10 +126,85 @@ function moveDrop(at, still) {
 }
 const travel = () => stage.parentElement.offsetHeight - innerHeight; // how far one scrolls through the first screen
 const stepAt = (part) => Math.min(Math.floor(part * steps.length), steps.length - 1); // part of that way, 0 to 1
-const spotOf = (i) => (steps.length > 1 ? (travel() * (i ? i + 0.4 : 0)) / steps.length : 0);
+// Where the page stands at a step: in the middle of its stretch, but at the very end for the last one, so that the next scroll moves on at once.
+const spotOf = (i) => (steps.length < 2 || !i ? 0 : i === steps.length - 1 ? travel() : (travel() * (i + 0.4)) / steps.length);
+const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
+/** Before the last step a finger must not move the page itself, or a hard swipe would run past a match. */
+const holdPage = () => { document.documentElement.style.touchAction = step < steps.length - 1 && !zoomed() ? "pan-x pinch-zoom" : ""; };
+window.visualViewport?.addEventListener("resize", holdPage);
 function atStep(i, options) {
   if (i === step && !options?.again) return;
-  step = i; moveDrop(i, options?.still); show(steps[i].match, options);
+  step = i; holdPage(); moveDrop(i, options?.still); show(steps[i].match, options);
+}
+/** The stage stands still while the page moves under it, so the page may jump: only the match changes, in its own time. */
+function stepTo(i) { goTo(spotOf(i), true); atStep(i); }
+
+/** However hard one scrolls or swipes, it goes one match on. Below the first screen the page scrolls as ever. */
+function setUpSteps() {
+  const scroll = new OneStep(), root = document.documentElement;
+  const busy = () => leaving || steps.length < 2;
+  const inside = () => scrollY <= travel() + 1;
+  /** Whether a move that way leads out of the steps: up from the first or down from the last. */
+  const out = (way) => (way > 0 ? step === steps.length - 1 : step === 0);
+  const stop = (event) => { if (event.cancelable) event.preventDefault(); event.stopImmediatePropagation(); };
+  const toEnd = () => { if (scrollY < travel()) goTo(travel(), true); };
+
+  addEventListener("wheel", (event) => {
+    if (busy() || zoomed() || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || !event.deltaY) return;
+    const delta = event.deltaY * [1, 33, innerHeight][event.deltaMode], way = scroll.wheel(delta, event.timeStamp);
+    if (scroll.free) return;
+    if (!inside() && !scroll.used) { // from below, the scroll ends at the last match
+      if (delta > 0 || (lenis?.targetScroll ?? scrollY) + delta > travel()) return;
+      stop(event); goTo(travel()); scroll.took(event.timeStamp);
+      return;
+    }
+    if (way > 0 && out(way)) { scroll.free = true; toEnd(); return; }
+    stop(event);
+    if (!way) return;
+    if (!out(way)) stepTo(step + way); else if (scrollY > 0) goTo(0, true);
+    scroll.took(event.timeStamp);
+  }, { capture: true, passive: false });
+
+  addEventListener("keydown", (event) => {
+    const down = ["ArrowDown", "PageDown", " "].includes(event.key), up = ["ArrowUp", "PageUp"].includes(event.key);
+    if (!down && !up || busy() || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+    if (event.target.closest?.("input, select, textarea, [contenteditable]") || event.key === " " && event.target.closest?.("a, button, summary")) return;
+    const way = up || event.shiftKey ? -1 : 1;
+    if (!inside()) {
+      if (way < 0 && scrollY - (event.key === "ArrowUp" ? 40 : innerHeight * 0.9) < travel()) { stop(event); goTo(travel()); }
+      return;
+    }
+    if (out(way)) { if (way > 0) toEnd(); return; }
+    stop(event);
+    if (!event.repeat) stepTo(step + way);
+  }, { capture: true });
+
+  // A finger: the first screen takes the swipe itself, the rest of the page scrolls natively.
+  let from = null, ours = false, below = false, down = false, resting = 0;
+  addEventListener("touchstart", ({ touches }) => { from = touches.length === 1 && !zoomed() ? touches[0] : null; ours = below = false; down = true; }, { passive: true });
+  addEventListener("touchmove", (event) => {
+    if (event.touches.length > 1 || zoomed()) { from = null; return; }
+    if (!inside()) below = true;
+    if (ours) stop(event);
+    if (!from || busy()) return;
+    const dx = event.touches[0].clientX - from.clientX, dy = event.touches[0].clientY - from.clientY, way = dy < 0 ? 1 : -1;
+    const across = Math.abs(dx) > Math.abs(dy), last = out(1);
+    if (!ours) {
+      if (below || last && (across || way > 0 || !event.cancelable)) { below = true; from = null; if (way > 0 && !across) toEnd(); return; } // the page's own scrolling
+      if (!last && Math.abs(dy) < 10) return; // a tap by a finger that shakes, or not yet clear
+      ours = true; stop(event);
+    }
+    if (Math.abs(dy) >= 24 && Math.abs(dy) > Math.abs(dx) * 0.7) { from = null; if (!out(way)) stepTo(step + way); }
+  }, { capture: true, passive: false });
+  for (const type of ["touchend", "touchcancel"]) addEventListener(type, ({ touches }) => { down = touches.length > 0; }, { passive: true });
+  addEventListener("click", () => { below = false; }, { capture: true });
+  addEventListener("scroll", () => { // a swipe up from the list stops at the last match
+    if (!below) return;
+    clearTimeout(resting); resting = setTimeout(() => { if (!down) below = false; }, 200);
+    if (busy() || scrollY >= travel()) return;
+    if (!down) { root.style.overflow = "hidden"; requestAnimationFrame(() => requestAnimationFrame(() => { root.style.overflow = ""; })); } // ends its momentum
+    scrollTo({ top: travel(), behavior: "instant" });
+  }, { passive: true });
 }
 function buildSteps() {
   steps = openingSteps(coming, leagues, savedTeams() ?? []);
@@ -140,11 +216,11 @@ function buildSteps() {
     const button = el("button", null, crest(match.home), crest(match.away), el("span", "league", short));
     if (own) button.className = "own";
     button.type = "button"; button.setAttribute("aria-label", name);
-    button.onclick = () => { goTo(spotOf(i)); if (calm.matches) atStep(i); };
+    button.onclick = () => stepTo(i);
     return button;
   }));
   measure(); posters.clear(); prepare();
-  trigger?.kill();
+  trigger?.kill(); holdPage();
   trigger = ScrollTrigger.create({ trigger: "#top", start: "top top", end: "bottom bottom",
     onUpdate: (self) => { if (!leaving && !turning) atStep(stepAt(self.progress)); } });
 }
@@ -295,7 +371,7 @@ async function start() {
     $(".bar nav").hidden = true;
     return;
   }
-  fillList(); fillCrests(); setUpTouch(); setUpScroll()?.on("scroll", ScrollTrigger.update); buildSteps();
+  fillList(); fillCrests(); setUpTouch(); setUpScroll()?.on("scroll", ScrollTrigger.update); setUpSteps(); buildSteps();
   if (history.state?.y && performance.getEntriesByType("navigation")[0]?.type === "back_forward") { scrollTo({ top: history.state.y, behavior: "instant" }); ScrollTrigger.update(); }
   else if (/^#(matches|tables|team)$/.test(location.hash)) { // from another page's bar
     goTo(partTop($(location.hash)), true); ScrollTrigger.update();
