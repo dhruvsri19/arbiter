@@ -105,7 +105,7 @@ export class Glass {
     gl.uniform1i(this.at("uOld"), 0); gl.uniform1i(this.at("uNew"), 1);
     this.look = { mix: 1, split: 0.5, seam: 0.5, lean: 0, dim: 0, k: 0, textA: 2, textB: 0, scroll: 0, lx: -0.55, ly: -0.83 };
     this.colours = { h0: "#333333", a0: "#333333", h1: "#333333", a1: "#333333" };
-    this.scale = Math.min(devicePixelRatio || 1, 1.5); // a sharper picture cannot be told apart, but takes nearly twice the work
+    this.scale = Math.min(devicePixelRatio || 1, 1.5); // a sharper picture hardly looks different, but takes nearly twice the work
     this.paced = []; this.was = null;
     this.size();
   }
