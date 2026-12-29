@@ -15,6 +15,9 @@ takes them on, and everything else is white, black or clear. There is no light v
 - **Type** is Mona Sans alone (self-hosted, open licence), in every size and for every number.
 - **Sheets**: what is read stands on large sheets of frosted glass (`.part`), one for each subject.
   On a sheet nothing is boxed again; lighter glass is for what can be pressed, the pitch and the tiles.
+- **"Dive into the match"** is the way into every match: the solid white button in the widest, heaviest
+  letters, with a drop in the two clubs' colours at its end. Under the pointer or finger the drop
+  floods the button (`.dive`).
 - **The chosen one** in a row of buttons is a lighter drop of glass (`markDrop`).
 
 ## The starting page
@@ -43,7 +46,7 @@ takes them on, and everything else is white, black or clear. There is no light v
 ## The other pages
 
 - **A match** opens like the starting page: flags, names, the chances on the slab, the question and the
-  fact behind it, then "See both game plans" and Share. Each club's piece of glass leads to its season.
+  fact behind it, then "Dive into the match" and Share. Each club's piece of glass leads to its season.
   A finished match has the goals on the slab instead, and neither side gets more room, because it is
   no forecast (`site/past.js`).
 - **Club colours** are in `site/teams.js`: shirts for the players on the board

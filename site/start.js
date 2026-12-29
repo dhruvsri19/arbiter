@@ -21,16 +21,44 @@ let leagues = [], coming = [], empty = false;
 // ---------------------------------------------------------------- Picture
 onLost(() => { if (shown) redraw(); });
 const stage = $(".stage"), slab = $(".slab"), pieces = [...document.querySelectorAll(".piece")];
+/** The names' picture and the glass's place for a match, made once for each size of the window. */
+const posters = new Map();
+function posterOf(m) {
+  if (!glass) return poster(m);
+  if (!posters.has(m)) { const { canvas, ...place } = poster(m); glass.keep(m.id, canvas); posters.set(m, place); }
+  return posters.get(m);
+}
+/** Makes the other steps' pictures while nothing moves, so that no scrolling has to wait for one. */
+let waiting = 0;
+function prepare() {
+  clearTimeout(waiting);
+  const next = steps.find(({ match }) => !posters.has(match));
+  if (glass && next) waiting = setTimeout(() => { if (!run?.isActive() && performance.now() - moved > 200) posterOf(next.match); prepare(); }, 150);
+}
+let moved = 0;
+addEventListener("scroll", () => { moved = performance.now(); }, { passive: true });
+
+function setQuestion(m) {
+  const question = $("#question");
+  question.replaceChildren(...el("p", null, m.question ?? `Who will win, ${m.home} or ${m.away}?`).childNodes);
+  $("#when").textContent = m.when;
+}
+/** Room for the longest question of all steps: the glass stands at the same height for each. */
+function measure() {
+  const ask = $(".ask"); ask.style.minHeight = "";
+  const heights = steps.map(({ match }) => { setQuestion(match); return ask.offsetHeight; });
+  ask.style.minHeight = `${Math.max(...heights)}px`;
+  if (shown) setQuestion(shown);
+}
+
 function setWords(m) {
   $("#names").replaceChildren(...nameWords(m.home, m.away));
   [m.home, null, m.away].forEach((name, i) => {
     $(".in", pieces[i]).replaceChildren(...[name ? crest(name) : null, el("b"), el("span", "to", name ? spoken(`for ${name} `) : null, name ? "to win" : "to draw")].filter(Boolean));
   });
-  const question = $("#question");
-  question.replaceChildren(...el("p", null, m.question ?? `Who will win, ${m.home} or ${m.away}?`).childNodes);
-  $("#when").textContent = m.when;
+  setQuestion(m);
   const open = $("#open");
-  open.replaceChildren(m.headline ? "See both game plans" : "Open the match", spoken(`: ${m.home} v ${m.away}`));
+  open.replaceChildren("Dive into the match", spoken(`: ${m.home} v ${m.away}`));
   open.href = matchAddress(m.id);
 }
 
@@ -38,19 +66,19 @@ let shown = null, run = null, dyed = null; // dyed: the match whose colours the 
 function show(m, { still = calm.matches } = {}) {
   if (m === shown) return;
   const before = shown; shown = dyed = m;
-  run?.progress(1).kill();
+  run?.progress(1).kill(); gsap.killTweensOf(look, "seam,lean");
   document.documentElement.style.setProperty("--h", m.flags[0]);
   document.documentElement.style.setProperty("--a", m.flags[1]);
-  const place = () => { setWords(m); setSlim(pieces, m.percents); const p = poster(m); setSlab(p); if (glass) { if (before && !still) gsap.to(look, { seam: p.seam, lean: p.lean, duration: 0.6 }); else Object.assign(look, { seam: p.seam, lean: p.lean }); } return p; };
+  const place = () => { setWords(m); setSlim(pieces, m.percents); const p = posterOf(m); setSlab(p); if (glass) { if (before && !still) gsap.to(look, { seam: p.seam, lean: p.lean, duration: 0.6 }); else Object.assign(look, { seam: p.seam, lean: p.lean }); } return p; };
   const insides = pieces.map((p) => $(".in", p));
   const count = (i, v) => { $("b", pieces[i]).textContent = `${Math.round(v)}%`; };
   const from = before?.percents ?? [34, 32, 34];
   if (glass) {
     const c = glass.colours; [c.h0, c.a0] = before ? [c.h1, c.a1] : m.flags; [c.h1, c.a1] = m.flags;
-    if (before) glass.print(0, poster(before).canvas);
+    if (before) glass.show(0, before.id);
   }
   if (still) {
-    const p = place(); glass?.print(1, p.canvas);
+    const p = place(); glass?.show(1, m.id);
     Object.assign(look, { mix: 1, split: splitOf(m.percents), k: 0, textA: 2, textB: 0 });
     pieces.forEach((piece, i) => { piece.style.flexGrow = m.percents[i]; count(i, m.percents[i]); });
     gsap.set(insides, { opacity: 1 }); gsap.set([slab, ".ask"], { clearProps: "opacity,transform" });
@@ -58,7 +86,7 @@ function show(m, { still = calm.matches } = {}) {
   }
   const tl = run = gsap.timeline();
   if (!before) { // the first drop
-    const p = place(); glass?.print(1, p.canvas);
+    const p = place(); glass?.show(1, m.id);
     pieces.forEach((piece, i) => { piece.style.flexGrow = m.percents[i]; count(i, m.percents[i]); });
     Object.assign(look, { mix: 1, split: splitOf(m.percents) });
     firstDrop(tl, slab, insides);
@@ -71,7 +99,7 @@ function show(m, { still = calm.matches } = {}) {
     .to(slab, { gap: -4, duration: 0.34, ease: "power3.in" }, 0)
     .to(look, { k: 46, duration: 0.3, ease: "power2.out" }, 0)
     .to(slab, { scaleY: 0.8, scaleX: 0.985, duration: 0.34, ease: "power2.in" }, 0)
-    .add(() => { const p = place(); glass?.print(1, p.canvas); }, 0.3)
+    .add(() => { const p = place(); glass?.show(1, m.id); }, 0.3)
     .to(look, { textA: 1, duration: 0.7, ease: "power3.in" }, 0)
     .to(look, { textB: 0, duration: 0.95, ease: "expo.out" }, 0.55)
     .to(look, { mix: 1, duration: 1.05, ease: "power1.inOut" }, 0.1)
@@ -95,7 +123,9 @@ function moveDrop(at, still) {
   const to = { x: button.offsetLeft, width: button.offsetWidth };
   if (still || calm.matches) { drop.style.transform = `translateX(${to.x}px)`; drop.style.width = `${to.width}px`; } else Motion.animate(drop, to, spring);
 }
-const spotOf = (i) => (steps.length > 1 ? ((stage.parentElement.offsetHeight - innerHeight) * i) / (steps.length - 1) : 0);
+const travel = () => stage.parentElement.offsetHeight - innerHeight; // how far one scrolls through the first screen
+const stepAt = (part) => Math.min(Math.floor(part * steps.length), steps.length - 1); // part of that way, 0 to 1
+const spotOf = (i) => (steps.length > 1 ? (travel() * (i ? i + 0.4 : 0)) / steps.length : 0);
 function atStep(i, options) {
   if (i === step && !options?.again) return;
   step = i; moveDrop(i, options?.still); show(steps[i].match, options);
@@ -103,7 +133,7 @@ function atStep(i, options) {
 function buildSteps() {
   steps = openingSteps(coming, leagues, savedTeams() ?? []);
   const many = steps.length > 3;
-  document.documentElement.style.setProperty("--steps", steps.length);
+  document.documentElement.style.setProperty("--steps", steps.length > 1 ? steps.length : 0);
   document.documentElement.classList.toggle("many", many);
   pick.replaceChildren(drop, ...steps.map(({ name, match, own }, i) => {
     const short = innerWidth < 760 && !own && (many || name === "Champions League") ? SHORT[name] ?? name : name;
@@ -113,9 +143,10 @@ function buildSteps() {
     button.onclick = () => { goTo(spotOf(i)); if (calm.matches) atStep(i); };
     return button;
   }));
+  measure(); posters.clear(); prepare();
   trigger?.kill();
   trigger = ScrollTrigger.create({ trigger: "#top", start: "top top", end: "bottom bottom",
-    onUpdate: (self) => { if (!leaving && !turning) atStep(Math.round(self.progress * (steps.length - 1))); } });
+    onUpdate: (self) => { if (!leaving && !turning) atStep(stepAt(self.progress)); } });
 }
 /** The same match again, for a new size of the window or without the glass. */
 function redraw() {
@@ -181,6 +212,8 @@ function fillCrests() {
       pressed(); buildSteps(); ScrollTrigger.refresh();
       const i = Math.max(on ? steps.findIndex(({ match }) => match.home === name || match.away === name) : 0, 0);
       step = -1;
+      const { match } = steps[on ? i : steps.length - 1];
+      if (match === shown) { shown = null; show(match, { still: true }); } // the row of buttons has a new height, so the glass has a new place
       if (!on) { atStep(steps.length - 1); return; } // the first screen is out of sight, at its last step
       goTo(spotOf(i)); atStep(i);
       $("#open").focus({ preventScroll: true });
@@ -227,7 +260,7 @@ document.querySelectorAll('a[href^="#"]:not(.skip)').forEach((a) => a.addEventLi
 
 // ---------------------------------------------------------------- Clock
 function scrolled() {
-  const end = stage.parentElement.offsetHeight - innerHeight, past = Math.max(0, scrollY - end);
+  const end = travel(), past = Math.max(0, scrollY - end);
   if (past <= 0 && dyed !== shown && !leaving) dye(shown); // back from the list, which has colours of its own
   moveOn(past, past > 0 || empty);
 }
@@ -240,7 +273,7 @@ addEventListener("resize", () => {
   resized();
   if (!shown || onlyBar(drawnFor)) return;
   drawnFor = [innerWidth, innerHeight];
-  const first = scrollY <= (steps.length - 1) * height + 1; // still on the first screen: stay at its match
+  const first = scrollY <= (steps.length > 1 ? steps.length * 0.75 * height : 0) + 1; // still on the first screen: stay at its match
   turning = true; // the page's new length must not pass for scrolling
   redraw();
   if (first) goTo(spotOf(step), true); else backToPlace();
@@ -268,8 +301,7 @@ async function start() {
     goTo(partTop($(location.hash)), true); ScrollTrigger.update();
     history.replaceState(null, "", location.pathname); // used up: a reload later on starts at the top
   }
-  const end = stage.parentElement.offsetHeight - innerHeight;
-  atStep(Math.round(Math.min(scrollY / Math.max(end, 1), 1) * (steps.length - 1)), scrollY ? { still: true } : undefined);
+  atStep(stepAt(Math.min(scrollY / Math.max(travel(), 1), 1)), scrollY ? { still: true } : undefined);
   document.fonts.ready.then(() => moveDrop(step, true));
 }
 

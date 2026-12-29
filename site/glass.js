@@ -52,6 +52,8 @@ void main(){
   float f,d=map(p,f),deep=min(30.,thin*.8);
   vec3 c;
   if(d>.8){c=scene(p,0.);c*=1.-.26*exp(-max(d-1.,0.)/20.);}
+  else if(-d>=deep){                                                 // away from the edges nothing bends
+    c=scene(p,clamp(f+.05,0.,1.))*(1.-.1-.38*f*f)+.05;}
   else{
     vec2 e=vec2(.8,0);
     vec2 n=vec2(map(p+e.xy)-map(p-e.xy),map(p+e.yx)-map(p-e.yx));n/=max(length(n),1e-4);
@@ -95,20 +97,16 @@ export class Glass {
     this.at = (name) => (this.places[name] ??= gl.getUniformLocation(program, name));
     this.places = {};
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // keeps the letters' soft edges
-    this.textures = [0, 1].map((unit) => {
-      const texture = gl.createTexture();
-      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, texture);
+    this.kept = new Map();
+    for (const unit of [0, 1]) {
+      this.show(unit, unit);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0]));
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      return texture;
-    });
+    }
     gl.uniform1i(this.at("uOld"), 0); gl.uniform1i(this.at("uNew"), 1);
     this.look = { mix: 1, split: 0.5, seam: 0.5, lean: 0, dim: 0, k: 0, textA: 2, textB: 0, scroll: 0, lx: -0.55, ly: -0.83 };
     this.colours = { h0: "#333333", a0: "#333333", h1: "#333333", a1: "#333333" };
-    this.scale = Math.min(devicePixelRatio || 1, 2);
-    this.slow = 0;
+    this.scale = Math.min(devicePixelRatio || 1, 1.5); // a sharper picture hardly looks different, but takes nearly twice the work
+    this.paced = []; this.was = null;
     this.size();
   }
 
@@ -118,13 +116,27 @@ export class Glass {
     this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
   }
 
-  /** unit 0 is the leaving picture, 1 the coming one. */
-  print(unit, picture) {
+  /** Puts a kept picture on the cloth. unit 0 is the leaving picture, 1 the coming one. */
+  show(unit, name) {
+    const { gl, kept } = this, fresh = !kept.has(name);
+    if (fresh) kept.set(name, gl.createTexture());
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, kept.get(name));
+    if (!fresh) return;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  }
+
+  /** Sends a picture to the graphics card ahead of time. That is slow; showing it later is not. */
+  keep(name, picture) {
     const { gl } = this;
-    gl.activeTexture(gl.TEXTURE0 + unit);
+    this.show(2, name); // a place that is never drawn
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, picture);
     gl.generateMipmap(gl.TEXTURE_2D);
   }
+
+  /** Keeps a picture and shows it at once. */
+  print(unit, picture) { this.keep(unit, picture); this.show(unit, unit); }
 
   shapes() {
     const rects = [], props = [];
@@ -140,9 +152,9 @@ export class Glass {
     return [rects, props];
   }
 
-  draw(seconds) {
+  draw(seconds, shapes = this.shapes()) {
     const { gl, look, at, colours } = this;
-    const [rects, props] = this.shapes();
+    const [rects, props] = shapes;
     gl.uniform2f(at("uRes"), this.W, this.H);
     gl.uniform1f(at("uDpr"), this.scale);
     gl.uniform1f(at("uT"), this.calm.matches ? 4 : seconds);
@@ -158,10 +170,17 @@ export class Glass {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  /** Draws fewer dots on a machine that cannot keep up. */
+  /**
+   * Draws fewer dots on a machine that cannot keep up: 60 pictures a second leave 17 ms for each.
+   * Where fewer dots don't help, the screen itself is slow (saving battery, say), and the sharp picture comes back for good.
+   */
   pace(ms) {
-    if (ms > 250) return;
-    this.slow = this.slow * 0.94 + ms * 0.06;
-    if (this.slow > 24 && this.scale > 0.75) { this.scale = Math.max(0.75, this.scale * 0.8); this.slow = 12; this.size(); }
+    if (ms > 250 || this.paced.push(ms) < 45) return;
+    const typical = this.paced.sort((a, b) => a - b)[22]; this.paced = [];
+    if (this.settled || typical <= 19) return;
+    if (this.was && typical > this.was.typical * 0.85) { this.scale = this.was.scale; this.settled = true; }
+    else if (this.scale > 0.75) { this.was = { typical, scale: this.scale }; this.scale = this.scale > 1 ? 1 : 0.75; }
+    else return;
+    this.size();
   }
 }

@@ -87,6 +87,9 @@ export function dressIn(node, home, away) {
 /** The three chances. They always add up to 100. */
 export const percentsOf = ({ probs }) => roundPercents([probs.home, probs.draw, probs.away]);
 
+/** The button that leads into a match (see .dive in base.css). also: what only a screen reader needs. */
+export const diveLink = (also = null) => el("a", "main dive press", "Dive into the match", also ? spoken(also) : null);
+
 /** The address of a team's page. page is { id }, or nothing if the team has none; from is the table to go back to. */
 export const teamAddress = (page, from = null) => (page ? `team.html?t=${encodeURIComponent(page.id)}${from ? `&from=${from}` : ""}` : null);
 

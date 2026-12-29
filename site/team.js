@@ -1,5 +1,5 @@
 // One team's season: the matches to come, then the ones already played, in every competition we have.
-import { crest, el, loadData, matchAddress, renderProblem, sheet, spoken } from "./dom.js";
+import { crest, diveLink, el, loadData, matchAddress, renderProblem, sheet, spoken } from "./dom.js";
 import { formatDate, formatShortDate, momentInIndia, ordinal } from "./format.js";
 import { flagsOf } from "./opening.js";
 import { openScene, piece, renderStage, setUpTouch, startScene } from "./scene.js";
@@ -69,7 +69,7 @@ function renderTop(team, played, coming) {
   const next = coming.find((match) => match.kickoff && !OPEN[match.status] && Date.parse(match.kickoff) > Date.now());
   const line = (id, text) => { const node = el("p", null, text); node.id = id; return node; };
   const { date, time } = next ? whenOf(next) : {};
-  const go = next?.forecast ? el("a", "main press", "Open the match", spoken(`: ${team.name} and ${next.opponent}`)) : null;
+  const go = next?.forecast ? diveLink(`: ${team.name} and ${next.opponent}`) : null;
   if (go) go.href = matchAddress(next.forecast.id);
   return renderStage(team.name, null, pieces.length ? pieces : [piece("place", { name: team.name, value: String(played.length), word: `${played.length === 1 ? "match" : "matches"} played in our data`, share: 100 })],
     [line("question", next ? `Next: ${next.opponent}, ${VENUES[next.venue].toLowerCase()}` : coming.length ? "No date for the next match yet" : "No matches to come in our data"),
