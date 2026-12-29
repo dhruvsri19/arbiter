@@ -1,6 +1,6 @@
 import { renderBoard, shortNames } from "./board.js";
 import { renderLastTen, renderScoreMap, renderSideBySide } from "./charts.js";
-import { crest, dressIn, el, glassy, loadData, percentsOf, renderProblem, sheet, spoken, teamAddress } from "./dom.js";
+import { crest, diveLink, dressIn, el, glassy, loadData, percentsOf, renderProblem, sheet, spoken, teamAddress } from "./dom.js";
 import { enDash, formatDate, formatShortDate, kickoffInIndia } from "./format.js";
 import { flagsOf } from "./opening.js";
 import { $, goTo, openScene, piece, renderStage, setUpTouch, startScene } from "./scene.js";
@@ -69,7 +69,7 @@ function renderTop(league, fixture, plan, pages) {
   const chance = (i, side, word) => piece(side, { name: side === "draw" ? null : fixture[side], value: `${percents[i]}%`, word, share: percents[i], lead: side === "draw" ? null : `for ${fixture[side]} `,
     href: teamAddress(pages[i / 2]), about: pages[i / 2] ? ", the team's season" : null });
   const line = (id, text) => { const node = el("p", null, text); node.id = id; return node; };
-  const go = el("a", "main press", plan ? "See both game plans" : "See the forecast");
+  const go = diveLink();
   go.href = "#app";
   go.addEventListener("click", (event) => {
     event.preventDefault();

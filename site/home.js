@@ -1,5 +1,5 @@
 // Every coming match, one competition at a time. The open one is in the address, as in "#SP1".
-import { crest, el, loadData, markDrop, matchAddress, percentsOf, renderProblem, sheet, spoken } from "./dom.js";
+import { crest, diveLink, el, loadData, markDrop, matchAddress, percentsOf, renderProblem, sheet, spoken } from "./dom.js";
 import { leagueToOpen, matchesOf, openingLabel, savedTeams, saveTeams, teamsByLeague } from "./favourites.js";
 import { formatDate, groupByDate, kickoffInIndia } from "./format.js";
 import { flagsOf } from "./opening.js";
@@ -46,7 +46,7 @@ function closestCall(matches) {
 /** The match that opens the page. */
 function renderFeature(fixture, label) {
   const { date, time } = fixture.kickoff;
-  const go = el("a", "main press", fixture.headline ? "See both game plans" : "Open the match", spoken(`: ${fixture.home} v ${fixture.away}`));
+  const go = diveLink(`: ${fixture.home} v ${fixture.away}`);
   go.href = matchAddress(fixture.id);
   return sheet(el("section", "part feature", el("p", "feature-label", label),
     el("h2", null, crest(fixture.home), crest(fixture.away), el("span", null, `${fixture.home} v ${fixture.away}`)),

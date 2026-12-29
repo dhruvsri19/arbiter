@@ -44,7 +44,7 @@ export function poster(m) {
   const top = 86, room = footTop - top - 12, small = narrow();
   const canvas = document.createElement("canvas"), scale = Math.min(glass?.scale ?? 1, 2, 4096 / Math.max(W, H));
   canvas.width = W * scale; canvas.height = H * scale;
-  const ink = canvas.getContext("2d");
+  const ink = canvas.getContext("2d", { willReadFrequently: true }); // it goes straight on to the graphics card as a texture
   ink.scale(scale, scale); ink.fillStyle = "#fff";
   const stack = slab.children.length * ((parseFloat(getComputedStyle(slab.firstElementChild).minHeight) || 0) + 8) - 8; // the least that pieces on top of each other need
   const slabH = small ? Math.min(Math.max(room * 0.46, Math.min(Math.max(stack, 176), room)), 320) : Math.min(Math.max(room * 0.3, Math.min(140, room * 0.62)), 184);
@@ -70,14 +70,15 @@ export function poster(m) {
   const asWords = (node, side, y, { size, percent }) => { // without WebGL: the same names as plain words
     if (!glass) Object.assign(node.style, { opacity: each < 14 ? 0 : 1, [side]: `${pad}px`, top: `${y}px`, fontSize: `${size}px`, fontStretch: `${percent}%` });
   };
-  const hang = /[gjpqyQ]/.test(m.home) ? 0.2 : 0; // letters that hang below the line must not run behind the numbers
+  const below = /[gjpqyQ,\u0323-\u0328]/; // also the tail of a ç or ş
+  const hang = below.test(m.home.normalize("NFD")) ? 0.2 : 0; // letters that hang below the line must not run behind the numbers
   const home = fit(m.home, 0.78 + hang), line = -hang * home.size + dip;
   const spare = m.away ? 0 : Math.max(each + dip - home.size * (0.78 + hang), 0); // a short name alone: name and glass move to the middle
   const slabTop = top + each - spare / 2;
   ink.textAlign = "left"; ink.fillText(m.home, pad - home.size * 0.05, slabTop + line);
   asWords(first, "left", slabTop + line, home);
   if (m.away) {
-    const away = fit(m.away, /[gjpqyQ,]/.test(m.away) ? 0.95 : 0.78), foot = slabTop + slabH - dip + away.size * 0.735;
+    const away = fit(m.away, below.test(m.away.normalize("NFD")) ? 0.95 : 0.78), foot = slabTop + slabH - dip + away.size * 0.735;
     ink.textAlign = "right"; ink.fillText(m.away, W - pad - away.size * 0.01, foot);
     asWords(second, "right", foot, away);
   }
@@ -125,7 +126,7 @@ export function setUpTouch() {
 export let lenis = null;
 export function setUpScroll() {
   if (calm.matches || !matchMedia("(pointer: fine)").matches) return null;
-  lenis = new Lenis({ autoRaf: false });
+  lenis = new Lenis({ autoRaf: false, lerp: 0.14 });
   const lx = gsap.quickTo(look, "lx", { duration: 0.9 }), ly = gsap.quickTo(look, "ly", { duration: 0.9 });
   addEventListener("pointermove", (e) => { lx((e.clientX / innerWidth - 0.5) * 1.8); ly(-0.55 - (1 - e.clientY / innerHeight) * 0.5); }, { passive: true });
   return lenis;
@@ -159,12 +160,13 @@ export function clock(before) {
     lenis?.raf(time * 1000);
     before();
     if (!glass || document.hidden) return;
-    const state = [look.mix, look.split, look.dim, look.k, look.textA, look.textB, look.scroll, look.lx.toFixed(3), look.ly.toFixed(3)].join() + JSON.stringify(glass.colours) + glass.shapes().join();
+    const shapes = glass.shapes();
+    const state = [look.mix, look.split, look.dim, look.k, look.textA, look.textB, look.scroll, look.lx.toFixed(3), look.ly.toFixed(3)].join() + JSON.stringify(glass.colours) + shapes.join();
     const busy = state !== drawn; drawn = state;
     odd = !odd;
     if (!busy && (calm.matches || odd)) { last = 0; return; } // at rest the cloth needs only half the frames
     if (busy && last) glass.pace((time - last) * 1000); // before drawing, because a new size empties the picture
-    glass.draw(time);
+    glass.draw(time, shapes);
     last = busy ? time : 0;
   });
 }

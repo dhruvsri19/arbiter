@@ -1,6 +1,6 @@
 /* The pages other than the starting one: what stands on the sheets of glass. base.css comes first. See DESIGN.md.
    Widths: 760px pieces side by side, 900px sections instead of tabs, 1200px orders beside the board. */
-:root{--steps:1;--h:#30333b;--a:#3d414b;--soft:rgb(255 255 255/.82);--hair:rgb(255 255 255/.22);--fill:rgb(255 255 255/.13);--lit:rgb(255 255 255/.3);
+:root{--steps:0;--h:#30333b;--a:#3d414b;--soft:rgb(255 255 255/.82);--hair:rgb(255 255 255/.22);--fill:rgb(255 255 255/.13);--lit:rgb(255 255 255/.3);
   --side:max(var(--gut),calc((100vw - 1360px)/2))}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{overflow-wrap:break-word}
