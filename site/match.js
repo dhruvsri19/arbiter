@@ -1,8 +1,10 @@
 import { renderBoard, shortNames } from "./board.js";
 import { renderLastTen, renderScoreMap, renderSideBySide } from "./charts.js";
-import { crest, dressIn, el, loadData, renderHero, renderProblem, spoken } from "./dom.js";
+import { crest, diveLink, dressIn, el, glassy, loadData, percentsOf, renderProblem, sheet, spoken, teamAddress } from "./dom.js";
 import { enDash, formatDate, formatShortDate, kickoffInIndia } from "./format.js";
-import { arrange, openedTabs } from "./tabs.js";
+import { flagsOf } from "./opening.js";
+import { $, goTo, openScene, piece, renderStage, setUpTouch, startScene } from "./scene.js";
+import { arrange, openedTabs, openTab } from "./tabs.js";
 
 const app = document.getElementById("app");
 const SIDES = ["home", "away"];
@@ -14,7 +16,7 @@ const shortDay = (date) => formatShortDate(date).replace(/ \d+$/, "");
 
 // ---------------------------------------------------------------- Layout helpers
 
-const part = (title, ...content) => el("section", "part", el("h2", null, title), ...content);
+const part = (title, ...content) => sheet(el("section", "part", el("h2", null, title), ...content));
 
 /** One tab on a phone, a run of sections on a wide screen (see tabs.js). */
 function panel(id, label, ...parts) {
@@ -38,14 +40,11 @@ const more = (label, ...content) => el("details", "more", el("summary", null, la
 // ---------------------------------------------------------------- Top of the page
 
 /** Share the page, or copy its address where sharing is not built in. */
-function setUpShare(title) {
-  const button = document.getElementById("share");
-  const word = button.querySelector(".tool-word");
-  const say = (text) => {
-    word.textContent = text;
-    button.classList.add("tool--said"); // on a phone the word is hidden until there is something to say
-  };
-  button.hidden = false;
+function renderShare(title) {
+  const word = el("span", null, "Share");
+  word.setAttribute("aria-live", "polite");
+  const button = glassy(el("button", "press share", word), { frost: 0.5 });
+  button.type = "button"; button.id = "share";
   button.addEventListener("click", async () => {
     const url = location.href.split("#")[0];
     try {
@@ -53,21 +52,37 @@ function setUpShare(title) {
         await navigator.share({ title, url });
       } else {
         await navigator.clipboard.writeText(url);
-        say("Link copied");
+        word.textContent = "Link copied";
       }
     } catch (error) {
       if (error.name !== "AbortError") { // closing the share sheet is not a failure
-        say("Copy the address above");
+        word.textContent = "Copy the address above";
       }
     }
   });
+  return button;
 }
 
-function renderTop(league, fixture, plan) {
-  const ask = plan?.headline || plan?.question ? el("div", "ask",
-    plan.question ? el("p", "question", plan.question) : null,
-    plan.headline ? el("p", "headline", plan.headline) : null) : null;
-  return renderHero(fixture, kickoffInIndia(league.code, fixture.date, fixture.time), league.name, ask);
+/** The first screen, as on the starting page: flags, names, the three chances, and the question. */
+function renderTop(league, fixture, plan, pages) {
+  const percents = percentsOf(fixture), kickoff = kickoffInIndia(league.code, fixture.date, fixture.time);
+  const chance = (i, side, word) => piece(side, { name: side === "draw" ? null : fixture[side], value: `${percents[i]}%`, word, share: percents[i], lead: side === "draw" ? null : `for ${fixture[side]} `,
+    href: teamAddress(pages[i / 2]), about: pages[i / 2] ? ", the team's season" : null });
+  const line = (id, text) => { const node = el("p", null, text); node.id = id; return node; };
+  const go = diveLink();
+  go.href = "#app";
+  go.addEventListener("click", (event) => {
+    event.preventDefault();
+    openTab("plan");
+    const target = $(".page");
+    goTo(target.getBoundingClientRect().top + scrollY - 84);
+    target.tabIndex = -1; target.focus({ preventScroll: true });
+  });
+  return renderStage(fixture.home, fixture.away, [chance(0, "home", "to win"), chance(1, "draw", "to draw"), chance(2, "away", "to win")],
+    [line("question", plan?.question ?? `Who will win, ${fixture.home} or ${fixture.away}?`),
+      plan?.headline ? el("p", "headline", plan.headline) : null,
+      line("when", `${league.name}, ${formatDate(kickoff.date).replace(/ \d{4}$/, "")}, ${kickoff.time ? `${kickoff.time} IST` : "time to come"}`)].filter(Boolean),
+    [renderShare(enDash(`${fixture.home} v ${fixture.away}: ${plan?.question ?? "the game plan for both sides"}`)), go]);
 }
 
 // ---------------------------------------------------------------- Plan
@@ -134,12 +149,12 @@ function renderScore(fixture) {
       node.setAttribute("aria-hidden", "true");
       return node;
     }));
-  const section = part("The likely score",
+  const section = el("div", "part-half", el("h2", null, "The likely score"),
     el("div", "score", team(fixture.home), digits, team(fixture.away)),
     el("p", null, scoreNote(fixture)),
     renderTopScores(fixture),
     el("p", "quiet", "An exact score is a long shot: even the likeliest one usually has about a one in ten chance. Read it as the shape of the match, not a promise."));
-  return el("div", "score-part", section, renderScoreMap(fixture));
+  return sheet(el("section", "part score-part", section, renderScoreMap(fixture)));
 }
 
 function formSentence(name, effect, today) {
@@ -173,7 +188,7 @@ function renderModel(fixture) {
 
 const renderLikelyScore = (fixture, plan) => panel("likely-score", "Likely score",
   renderScore(fixture),
-  plan?.duels.length ? part("Side by side", renderSideBySide(plan.duels),
+  plan?.duels.length ? part("Side by side", renderSideBySide(plan.duels, [fixture.home, fixture.away]),
     el("p", "quiet", "The small number is the rank in their league, 1st being the best.")) : null,
   renderModel(fixture));
 
@@ -257,17 +272,17 @@ const renderTeamNews = (names, teams, matchDate) => panel("team-news", "Team new
 // ---------------------------------------------------------------- Putting it together
 
 /**
- * "All matches" goes back to the list the visitor came from, which the browser
+ * "Matches" goes back to the list the visitor came from, which the browser
  * still has as it was left. Without one behind us it is a normal link.
  */
 function setUpBack(league) {
   const back = document.getElementById("back");
-  back.href = `index.html#${league.code}`;
-  back.setAttribute("aria-label", `All matches, ${league.name}`);
+  back.href = `matches.html#${league.code}`;
+  back.setAttribute("aria-label", `Matches, ${league.name}`);
   if (!history.state) { // just arrived: only now is it certain that the step behind us is where we came from
     const folder = new URL(".", location.href).href;
     const cameFrom = document.referrer.split(/[?#]/)[0];
-    history.replaceState({ opened: 0, list: history.length > 1 && [folder, `${folder}index.html`].includes(cameFrom) }, "");
+    history.replaceState({ opened: 0, list: history.length > 1 && cameFrom === `${folder}matches.html` }, "");
   }
   back.addEventListener("click", (event) => {
     if (history.state?.list && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
@@ -277,15 +292,13 @@ function setUpBack(league) {
   });
 }
 
-function renderMatchPage(league, fixture, plan, lineup) {
+function renderMatchPage({ league, fixture, plan, lineup, team_pages: pages = [] }) {
   const names = [fixture.home, fixture.away];
   const title = names.join(" v ");
   if (!document.documentElement.dataset.match) { // a match's own page already has its title (see footy/pack.py)
     document.title = `${title} · Arbiter`;
   }
   setUpBack(league);
-  document.getElementById("league").textContent = league.name;
-  setUpShare(enDash(`${title}: ${plan?.question ?? "the game plan for both sides"}`));
   const teams = SIDES.map((side) => lineup?.teams.find((team) => team?.side === side && team.players?.length === 11) ?? null);
   const panels = [
     renderPlan(names, teams, plan),
@@ -294,8 +307,11 @@ function renderMatchPage(league, fixture, plan, lineup) {
     renderTeamNews(names, teams, fixture.date),
   ];
   const page = dressIn(el("div", "page"), ...names);
-  app.replaceChildren(el("h1", "visually-hidden", title), renderTop(league, fixture, plan), page);
-  arrange(page, panels, ["plan", "likely-score", "last-ten", "team-news"]);
+  app.replaceChildren(renderTop(league, fixture, plan, pages), page);
+  openScene({ home: fixture.home, away: fixture.away, flags: flagsOf(fixture.home, fixture.away), percents: percentsOf(fixture) });
+  // Where the first screen has no room for the fact behind the question, it opens the page below.
+  arrange(page, panels, ["plan", "likely-score", "last-ten", "team-news"], plan?.headline ? el("p", "headline-below", plan.headline) : null);
+  setUpTouch();
 }
 
 async function start() {
@@ -304,15 +320,16 @@ async function start() {
     // Only a plain file name: an address must not be able to point elsewhere.
     const match = /^[\p{L}\p{M}\d_-]+$/u.test(id) ? await loadData(`matches/${encodeURIComponent(id)}`) : null;
     if (match) {
-      renderMatchPage(match.league, match.fixture, match.plan, match.lineup);
+      renderMatchPage(match);
       return;
     }
     app.replaceChildren(el("div", "status", el("h1", null, "This match is not on the list"),
-      el("p", null, "It has probably been played already, or the link is wrong. Upcoming matches are on the front page.")));
+      el("p", null, "It has probably been played already, or the link is wrong. Upcoming matches are on the list of matches.")));
   } catch (error) {
     console.error(error);
     app.replaceChildren(renderProblem("The match could not be loaded. Check your connection and try again."));
   }
 }
 
+startScene();
 start();

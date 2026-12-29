@@ -1,4 +1,4 @@
-import { brighten, enDash, fieldGradient, formatDate, inkOn, matchColours, roundPercents, UNKNOWN_CLUB } from "./format.js";
+import { brighten, enDash, inkOn, matchColours, roundPercents, UNKNOWN_CLUB } from "./format.js";
 import { CREST_BASE, TEAM_COLOURS, TEAM_CRESTS, TEAM_FIELDS } from "./teams.js";
 
 const HYPHENATED = /([\p{L}\d]+(?:[-–][\p{L}\d]+)+)/u;
@@ -28,12 +28,33 @@ export function el(tag, className, ...content) {
 /** Words only a screen reader needs, because the picture already says them. */
 export const spoken = (text) => el("span", "visually-hidden", text);
 
-/** The club's crest on a white disc, or its first letter if there is no crest. */
-export function crest(name) {
+/** Makes an element a piece of glass, drawn behind it by glass.js. frost: how milky, 0 to 1; r: the corners. */
+export function glassy(node, options = {}) {
+  Object.assign(node.dataset, { glass: "", ...options });
+  return node;
+}
+
+/** A sheet of frosted glass, to read on. */
+export const sheet = (node) => glassy(node, { frost: 1, r: 44 });
+
+/** The lighter drop of glass in a row of buttons that marks the chosen one. */
+export function markDrop(nodes, chosen) {
+  for (const node of nodes) {
+    if (node === chosen) {
+      glassy(node, { layer: 2, r: 26 });
+    } else {
+      ["glass", "layer", "r"].forEach((key) => { delete node.dataset[key]; });
+    }
+  }
+}
+
+/** The club's crest, or its first letter if there is no crest. address: for a club that we have none of. */
+export function crest(name, address) {
   const disc = el("span", "crest");
   disc.setAttribute("aria-hidden", "true"); // the name is always written beside it
   const letter = () => disc.replaceChildren(el("span", "crest-letter", [...name][0]));
-  if (!Object.hasOwn(TEAM_CRESTS, name)) {
+  const source = Object.hasOwn(TEAM_CRESTS, name) ? CREST_BASE + TEAM_CRESTS[name] : address;
+  if (!source) {
     letter();
     return disc;
   }
@@ -42,7 +63,7 @@ export function crest(name) {
   image.referrerPolicy = "no-referrer";
   image.decoding = "async";
   image.addEventListener("error", letter, { once: true });
-  image.src = CREST_BASE + TEAM_CRESTS[name];
+  image.src = source;
   disc.append(image);
   return disc;
 }
@@ -63,43 +84,14 @@ export function dressIn(node, home, away) {
   return node;
 }
 
-/** Put the two club colours behind a match (see fieldGradient). */
-export function paintField(node, { home, away }, percents) {
-  const { fields } = matchColours(club(home), club(away));
-  node.style.backgroundImage = fieldGradient(fields, percents);
-  // Mixed in oklab the middle stays clean. A browser that does not know it keeps the line above.
-  node.style.backgroundImage = fieldGradient(fields, percents, " in oklab");
-  return node;
-}
-
 /** The three chances. They always add up to 100. */
 export const percentsOf = ({ probs }) => roundPercents([probs.home, probs.draw, probs.away]);
 
-function chance(side, percent, word, team) {
-  return el("span", `chance chance--${side}`, el("span", "num", `${percent}%`),
-    el("span", "chance-word", team ? spoken(`${team} `) : null, word));
-}
+/** The button that leads into a match (see .dive in base.css). also: what only a screen reader needs. */
+export const diveLink = (also = null) => el("a", "main dive press", "Dive into the match", also ? spoken(also) : null);
 
-/** Both clubs, the kickoff between them and the three chances. Used by the cards and the large opening. */
-export function renderFace(fixture, percents, middle, label = null) {
-  const team = (side) => el("span", `team team--${side}`, crest(fixture[side]), el("span", "team-name", fixture[side]));
-  return el("div", "face", label, team("home"), middle, team("away"),
-    chance("home", percents[0], "Win", fixture.home), chance("draw", percents[1], "Draw"), chance("away", percents[2], "Win", fixture.away));
-}
-
-/** The large opening of a page. kickoff is in Indian time; its time can be unknown. */
-export function renderHero(fixture, kickoff, label, ...content) {
-  const percents = percentsOf(fixture);
-  const long = formatDate(kickoff.date).replace(/ \d{4}$/, "");
-  const [weekday, day, month] = long.split(" ");
-  const zone = kickoff.time ? "IST, " : "";
-  const middle = el("div", "when",
-    el("span", kickoff.time ? "when-time" : "when-time when-time--unknown", kickoff.time ?? "Time to come"),
-    // A phone has room for the short date only. The hidden one is hidden from screen readers too.
-    el("span", "when-date when-date--long", zone + long),
-    el("span", "when-date when-date--short", `${zone}${weekday.slice(0, 3)} ${day} ${month.slice(0, 3)}`));
-  return paintField(el("section", "hero", el("div", "hero-inner", renderFace(fixture, percents, middle, el("p", "face-label", label)), ...content)), fixture, percents);
-}
+/** The address of a team's page. page is { id }, or nothing if the team has none; from is the table to go back to. */
+export const teamAddress = (page, from = null) => (page ? `team.html?t=${encodeURIComponent(page.id)}${from ? `&from=${from}` : ""}` : null);
 
 /** A match's address. Its id is also its file name (see footy/pack.py). */
 export function matchAddress(id) {
@@ -121,7 +113,7 @@ export async function loadData(name) {
 export function renderProblem(text) {
   const box = el("div", "status", el("p", null, text));
   box.setAttribute("role", "alert");
-  const again = el("button", "button", "Try again");
+  const again = el("button", null, "Try again");
   again.type = "button";
   again.addEventListener("click", () => location.reload());
   box.append(again);

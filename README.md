@@ -3,7 +3,7 @@
 For every upcoming Premier League, La Liga and Champions League match: what went
 wrong in each team's last ten, what each side should do about it against this
 opponent, who should play and who is injured, next to the chance of each result
-and, inside each match, the likely score. Site: https://dhruvsri19.github.io/arbiter/
+and, inside each match, the likely score. Site: https://arbiter-football.vercel.app/
 
 The forecast is a Dixon-Coles goals model, compared in backtests with a simple
 baseline (and once, in December 2026, with the bookmakers). The tactics follow
@@ -17,9 +17,11 @@ Needs Python 3.10 or newer.
 ```sh
 python3 -m pip install -r requirements.txt
 python3 -m footy.build              # forecasts
-python3 -m footy.gameplan           # what went wrong lately, and tactics
-python3 -m footy.collect_lineups    # lineups and injuries; needs free keys, see below
+python3 -m footy.collect_lineups    # lineups, injuries and cup matches; needs free keys, see below
 python3 -m footy.lineups            # who should play
+python3 -m footy.standings          # league tables; needs a free key, see below
+python3 -m footy.schedule           # the whole season's matches, cups included; same key
+python3 -m footy.gameplan           # what went wrong lately, and tactics
 python3 -m footy.pack               # splits the data into one small file per page
 python3 -m http.server -d site      # then open http://localhost:8000
 ```
@@ -27,7 +29,10 @@ python3 -m http.server -d site      # then open http://localhost:8000
 Only `build` and `pack` are essential. Without the others the pages say what is missing.
 
 The site is plain HTML, CSS and JavaScript modules in `site/`, without a build
-step: `home.js` and `match.js` draw the two pages, `board.js` the moving tactics
+step: `start.js` draws the starting page (`opening.js` picks its matches, `onestep.js` makes one scroll one match), `scene.js` holds the picture that every page has
+(`glass.js` draws the liquid glass, `lib/` holds the animation libraries), `home.js` and `match.js` draw all matches
+by league and one match, `table.js`, `team.js` and
+`past.js` those for the tables, a team's season and a match that is over, `board.js` the moving tactics
 board, `charts.js` the last ten, the score map and the side-by-side numbers,
 `tabs.js` the tabs on a phone, `picker.js` the choice of favourite teams
 (`favourites.js` remembers it in the visitor's browser), and `format.js` holds the
@@ -117,19 +122,29 @@ the ledger is read for scoring only and never written.
 
 `.github/workflows/daily.yml` runs the tests, makes the forecasts, commits new
 ones to `ledger/predictions.csv`, downloads lineups and injuries, builds the
-plans and publishes `site/` to GitHub Pages every day at 06:17 UTC (11:47 IST).
+plans and publishes `site/` to Vercel every day. It is scheduled for 06:17 UTC
+(11:47 IST), but GitHub often starts it hours later.
 If lineups or plans fail, the forecasts are still published. If the forecasts
 fail, the site stays as it was. To turn it on:
 
 1. Create a GitHub repository and push this project.
-2. In **Settings > Pages > Source**, choose **GitHub Actions**.
+2. Create a [Vercel access token](https://vercel.com/account/tokens) for your team
+   with **All Projects**, and save it as the secret `VERCEL_TOKEN`. The first run
+   creates the Vercel project `arbiter-football`. When the token expires, the
+   **vercel** job fails until you save a new one.
+   Don't import the repository into Vercel: it has no built site in it. `vercel.json`
+   turns off Vercel's own builds in case it is imported.
 3. Open the **Actions** tab and run the **Daily predictions** workflow once by
    hand (`workflow_dispatch`) to publish right away.
 
-It uses three secrets (**Settings > Secrets and variables > Actions**), all free:
-`FOOTBALL_DATA_KEY` (football-data.org: fixtures, this season's results and the
-Champions League), `HIGHLIGHTLY_KEY` (Premier League and La Liga lineups, shots and
-xG) and `API_FOOTBALL_KEY` (Champions League lineups and injuries). The first one is
+While the repository is public, the same site also goes to GitHub Pages. That part
+skips itself once the repository is private, because GitHub's free plan has no
+Pages for private repositories.
+
+The data uses three more secrets (**Settings > Secrets and variables > Actions**), all free:
+`FOOTBALL_DATA_KEY` (football-data.org: fixtures, league tables, this season's results
+and the Champions League), `HIGHLIGHTLY_KEY` (Premier League and La Liga lineups, shots
+and xG, and the cups) and `API_FOOTBALL_KEY` (Champions League lineups and injuries). The first one is
 required: without it the job stops and the site stays as it was. Without one of the
 others, only that part is left out.
 Highlightly and API-Football each allow 100 requests a day, shared between this
@@ -215,9 +230,14 @@ terms allow a public website (lineups and injuries: see `docs/lineups.md`):
 - Shots, corners, fouls and expected goals (Premier League and La Liga):
   [Highlightly](https://highlightly.net/). One request per match, 100 a day. If fewer
   than 80% of a league's matches have them, the plans use goals only.
+- Cups on the team pages (FA Cup, Carabao Cup, Copa del Rey, Europa League, Conference
+  League, Community Shield, Spanish Super Cup): Highlightly, with the lineups' key and at
+  most 10 requests a day (`footy/cups.py`). They are listed without a forecast or analysis.
 
 Until December 2026 results, shots and odds came from football-data.co.uk, whose files
 are meant for private use. The repeatability test in `docs/gameplan.md` was made with them.
+
+The model:
 
 - Method: M. Dixon and S. Coles, "Modelling Association Football Scores and
   Inefficiencies in the Football Betting Market", *Applied Statistics*, 1997.

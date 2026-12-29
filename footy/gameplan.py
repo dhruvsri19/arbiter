@@ -4,8 +4,9 @@
 
 footy/ratings.py turns the results files into numbers, footy/postmortem.py
 explains the matches already played, and this file sets the two teams against
-each other. Run footy.build first (it writes predictions.json). How every number
-and rule works is in docs/gameplan.md.
+each other. Run footy.build first (it writes predictions.json). At the end it also
+has footy/history.py describe every past match. How every number and rule works
+is in docs/gameplan.md.
 """
 import argparse
 import json
@@ -25,6 +26,7 @@ from footy.build_on import own_points
 from footy.europe import CL, MAIN_LEAGUES
 from footy.gameplan_words import BEST, CAREFUL, DIFFERENT_LEAGUES, LINKS, MEETINGS, OURS, PROBLEM, RULES, SMALL_SAMPLE, THEIRS, UNITS, WEAK_DEFENCE
 from footy.headline import write_headline
+from footy.history import write_history
 from footy.postmortem import (A_LITTLE, A_LOT, RECENT, beaten_by, day, last_matches, league_averages, possessive, problems)
 from footy.preview import match_id
 from footy.ratings import (LEAGUE_NAMES, MEASURES, MIN_MATCHES, by_team, can_drive, level, load_champions_league, load_rows,
@@ -394,8 +396,8 @@ def read_lineups(path):
         return {}
 
 
-def build(predictions, lineups=None):
-    sources, plans, left_out = Sources(), [], []
+def build(predictions, lineups=None, sources=None):
+    sources, plans, left_out = sources or Sources(), [], []
     used, crashed = Counter(), 0
     for league in predictions["leagues"]:
         made = 0
@@ -429,8 +431,10 @@ def main(argv=None):
     parser.add_argument("--lineups", type=Path, default=LINEUPS, help="for the predicted elevens; may be missing")
     args = parser.parse_args(argv)
     try:
-        result = build(json.loads(args.predictions.read_text(encoding="utf-8")), read_lineups(args.lineups))
+        sources = Sources()
+        result = build(json.loads(args.predictions.read_text(encoding="utf-8")), read_lineups(args.lineups), sources)
         write_atomically(args.out, json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n")
+        write_history(args.out.with_name("schedule.json"), args.out.with_name("history.json"), sources.read)
     except (NoSource, OSError, ValueError, KeyError) as error:
         print(f"error: {describe(error)}", file=sys.stderr)
         return 1

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="The current Premier League, La Liga and Champions League tables.">
+  <title>League tables · Arbiter</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Arbiter">
+  <meta property="og:title" content="League tables">
+  <meta property="og:description" content="The current Premier League, La Liga and Champions League tables.">
+  <meta property="og:image" content="https://arbiter-football.vercel.app/share.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="fonts/mona-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="table.js">
+  <link rel="modulepreload" href="dom.js">
+  <link rel="modulepreload" href="favourites.js">
+  <link rel="modulepreload" href="format.js">
+  <link rel="modulepreload" href="glass.js">
+  <link rel="modulepreload" href="opening.js">
+  <link rel="modulepreload" href="scene.js">
+  <link rel="modulepreload" href="teams.js">
+</head>
+<body>
+  <a class="skip" href="#app">Skip to the table</a>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <header class="bar" data-glass data-frost=".5">
+    <a class="mark" href="index.html">Arbiter</a>
+    <nav aria-label="Main"><a id="matches" href="matches.html">Matches</a><a href="table.html" aria-current="page">Tables</a><a href="index.html#team">Your team</a></nav>
+  </header>
+  <main>
+    <div class="heading">
+      <h1 id="title">League tables</h1>
+      <nav id="competitions" class="tabs" aria-label="Competitions" data-glass data-frost=".5" hidden></nav>
+    </div>
+    <div id="app" tabindex="-1">
+    <div class="status"><p>Loading the table… <a class="late" href="">Still nothing? Load the page again</a></p><noscript><p>This page needs JavaScript to show the table.</p></noscript></div>
+    </div>
+  </main>
+  <footer><a href="about.html">About Arbiter</a></footer>
+  <script src="rescue.js"></script>
+  <script src="lib/gsap.min.js" defer></script>
+  <script src="lib/motion.min.js" defer></script>
+  <script src="lib/lenis.min.js" defer></script>
+  <script type="module" src="table.js"></script>
+</body>
+</html>

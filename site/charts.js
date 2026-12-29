@@ -84,7 +84,7 @@ export function renderScoreMap(fixture) {
     el("tbody", null, ...goals.map((home) => el("tr", null, heading(home, "row"), ...goals.map((away) => cell(home, away))))));
   table.setAttribute("aria-label", `Chance of each score. ${fixture.home}'s goals run down, ${fixture.away}'s run across.`);
   return el("div", "score-chart",
-    el("p", "score-axes", el("span", null, `${fixture.home} goals, down`), el("span", null, `${fixture.away} goals, across`)),
+    el("p", "score-axes", el("span", "swatch swatch--home", `${fixture.home} goals, down`), el("span", "swatch swatch--away", `${fixture.away} goals, across`)),
     table, el("p", "quiet", "Brighter means likelier. Draws have a bright outline instead of a colour, and the outer ring marks our pick."));
 }
 
@@ -120,11 +120,11 @@ export function sideBySide(duels) {
 
 /** One row: both numbers with their league rank, and a bar split in the same proportion. The better number is brighter. */
 function renderRow(row) {
-  const print = ({ value }) => (!known(value) ? "–" : row.share ? `${Math.round(value * 100)}%` : oneDecimal(value));
+  const print = ({ value }) => (!known(value) ? "–" : row.share ? `${Math.round(value * 100)}%` : row.whole ? String(value) : oneDecimal(value));
   const [home, away] = [print(row.home), print(row.away)];
   const both = known(row.home.value) && known(row.away.value);
   const homeBetter = both && (row.home.value > row.away.value) !== row.fewer;
-  const dimmed = (better) => (both && home !== away && !better ? " num--dim" : "");
+  const dimmed = (better) => (both && !row.even && home !== away && !better ? " num--dim" : "");
   const side = (text, { rank, of }, better) => el("div", "versus-side", el("span", `num${dimmed(better)}`, text),
     known(rank) ? el("span", "quiet", ordinal(rank), spoken(` of ${of} in their league`)) : null);
   const total = both ? row.home.value + row.away.value : 0;
@@ -133,8 +133,22 @@ function renderRow(row) {
   bar.style.setProperty("--home-part", `${total ? (row.home.value / total) * 100 : 50}%`);
   return el("li", "versus",
     side(home, row.home, homeBetter),
-    el("p", "versus-name", el("strong", null, row.name), el("span", "quiet", row.unit)),
+    el("p", "versus-name", el("strong", null, row.name), row.unit ? el("span", "quiet", row.unit) : null),
     side(away, row.away, !homeBetter), bar);
 }
 
-export const renderSideBySide = (duels) => el("ul", "side-by-side", ...sideBySide(duels).map(renderRow));
+// The numbers of one match: name in the data, what to call it, a note, whether it is a count.
+const MATCH_NUMBERS = [["xg", "Expected goals", "what the chances were worth", false], ["shots", "Shots", "", true],
+  ["target", "Shots on target", "", true], ["corners", "Corners", "", true], ["fouls", "Fouls", "", true], ["reds", "Red cards", "", true]];
+
+/** Whose numbers stand on which side, with the colour of their bars. */
+const legend = ([home, away]) => el("p", "versus-legend", el("span", "swatch swatch--home", home), el("span", "swatch swatch--away", away));
+
+/** The numbers of a match that is over, both sides next to each other. Unknown ones are left out. */
+export function renderMatchNumbers(numbers, names) {
+  const rows = MATCH_NUMBERS.filter(([key]) => numbers[key] && (key !== "reds" || numbers.reds.some((count) => count > 0)));
+  return el("div", "versus-all", legend(names), el("ul", "side-by-side", ...rows.map(([key, name, unit, whole]) => renderRow({ name, unit, whole, fewer: false, even: ["fouls", "reds"].includes(key),
+    home: { value: numbers[key][0] }, away: { value: numbers[key][1] } }))));
+}
+
+export const renderSideBySide = (duels, names) => el("div", "versus-all", legend(names), el("ul", "side-by-side", ...sideBySide(duels).map(renderRow)));

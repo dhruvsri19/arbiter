@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      private: ${{ steps.visibility.outputs.private }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -101,6 +103,19 @@ jobs:
         continue-on-error: true
         run: python -m footy.lineups
 
+      # Extras too: the league tables, and every match of the season for the team pages.
+      - name: Download league tables
+        continue-on-error: true
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+        run: python -m footy.standings
+
+      - name: Download the season's matches
+        continue-on-error: true
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+        run: python -m footy.schedule
+
       # Also an extra: without it the site shows its predictions as usual.
       - name: Build game plans
         continue-on-error: true
@@ -116,13 +131,73 @@ jobs:
       - name: Stage site without sample data
         run: python -m footy.stage "$RUNNER_TEMP/site"
 
+      - name: Hand the site to the publishing jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: ${{ runner.temp }}/site
+          if-no-files-found: error
+          retention-days: 1
+
+      # GitHub's free plan has no Pages for private repositories.
+      - name: See if the repository is private
+        id: visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          private="$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)"
+          echo "private=$private" >> "$GITHUB_OUTPUT"
+
       - name: Upload Pages artifact
+        if: ${{ steps.visibility.outputs.private == 'false' }}
         uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/site
 
+  # A job of its own, so the Vercel token is never near the data steps.
+  vercel:
+    needs: predict
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      ADDRESS: https://arbiter-football.vercel.app
+    steps:
+      - name: Fetch the site
+        uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Publish to Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::The secret VERCEL_TOKEN is missing, so the site was not published to Vercel."
+            exit 1
+          fi
+          npx --yes vercel@69.10.0 deploy site --prod --yes --project arbiter-football --create-if-missing
+
+      - name: Check that visitors get today's data
+        run: |
+          for wait in 0 5 15 30; do
+            sleep "$wait"
+            if curl -fsS "$ADDRESS/data/home.json" -o live.json && cmp -s live.json site/data/home.json; then
+              echo "$ADDRESS shows this run's data."
+              exit 0
+            fi
+          done
+          echo "::error::$ADDRESS does not show this run's data. The address may belong to someone else, or the project may ask visitors to log in."
+          exit 1
+
   deploy:
     needs: predict
+    if: ${{ needs.predict.outputs.private == 'false' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write

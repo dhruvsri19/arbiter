@@ -5,17 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Page not found · Arbiter</title>
-  <link rel="icon" href="/arbiter/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/arbiter/style.css">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/mona-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/base.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="modulepreload" href="/plain.js">
+  <link rel="modulepreload" href="/dom.js">
+  <link rel="modulepreload" href="/format.js">
+  <link rel="modulepreload" href="/glass.js">
+  <link rel="modulepreload" href="/scene.js">
+  <link rel="modulepreload" href="/teams.js">
 </head>
 <body>
-  <header class="bar"><a class="wordmark" href="/arbiter/">Arbiter</a></header>
-  <main>
-    <div class="status">
-      <h1>Nothing at this address</h1>
+  <a class="skip" href="#app">Skip to the text</a>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <header class="bar" data-glass data-frost=".5">
+    <a class="mark" href="/">Arbiter</a>
+    <nav aria-label="Main"><a href="/matches.html">Matches</a><a href="/table.html">Tables</a><a href="/#team">Your team</a></nav>
+  </header>
+  <main id="app" class="page page--words" tabindex="-1">
+    <h1>Nothing at this address</h1>
+    <section class="part" data-glass data-frost="1" data-r="44">
       <p>The match may have been played, or the link is mistyped.</p>
-      <a class="button" href="/arbiter/">See the upcoming matches</a>
-    </div>
+      <a class="main press" href="/">See the upcoming matches</a>
+    </section>
   </main>
+  <script src="/lib/gsap.min.js" defer></script>
+  <script src="/lib/motion.min.js" defer></script>
+  <script src="/lib/lenis.min.js" defer></script>
+  <script type="module" src="/plain.js"></script>
 </body>
 </html>

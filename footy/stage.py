@@ -2,8 +2,8 @@
 
     python3 -m footy.stage <target folder> [--site site]
 
-GitHub Pages lets browsers cache each file for ten minutes, so without a
-version query a visitor could run a new script with an old dependency. One
+A browser may keep a copy of a file for a while, so without a version query a
+visitor could run a new script with an old dependency. One
 shared short sha256 over all .js, .css and .woff2 files keeps them in lockstep.
 """
 import argparse
@@ -17,7 +17,6 @@ from pathlib import Path
 from footy.build import ROOT
 
 SITE = ROOT / "site"
-URL_PREFIX = "/arbiter/"
 ASSET_SUFFIXES = {".js", ".css", ".woff2"}
 LEFT_OUT = {
     "data/sample.json",
@@ -25,6 +24,9 @@ LEFT_OUT = {
     "data/gameplans.json",
     "data/lineups.json",
     "data/predictions.json",
+    "data/standings.json",
+    "data/schedule.json",
+    "data/history.json",
 }
 
 EXTERNAL_RE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//)")
@@ -62,9 +64,7 @@ def rewrite_url(url, file_dir, site_dir, existing_files, version, source_rel):
         return url
     if "?" in url:
         raise StageError(f"asset address already has '?': {url} in {source_rel}")
-    if path_part.startswith(URL_PREFIX):
-        resolved = (site_dir / path_part.removeprefix(URL_PREFIX)).resolve()
-    elif path_part.startswith("/"):
+    if path_part.startswith("/"):
         resolved = (site_dir / path_part.lstrip("/")).resolve()
     else:
         resolved = (file_dir / path_part).resolve()

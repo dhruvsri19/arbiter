@@ -22,7 +22,7 @@ export function askForTeams(groups, chosen) {
   title.tabIndex = -1;
   const close = button("picker-close", spoken("Close"));
   const picked = el("ul", "picked");
-  const done = button("button");
+  const done = button("main");
 
   const search = el("input", "picker-search");
   Object.assign(search, { id: "picker-search", type: "text", autocomplete: "off", spellcheck: false, placeholder: "Search teams" });
@@ -57,6 +57,7 @@ export function askForTeams(groups, chosen) {
     el("div", "picker-field", label, search, arrow),
     options, found, done);
   dialog.setAttribute("aria-labelledby", title.id);
+  dialog.dataset.lenisPrevent = ""; // the page behind must not take the wheel (see lib/lenis)
 
   function open(on) {
     options.hidden = !on;
@@ -86,7 +87,6 @@ export function askForTeams(groups, chosen) {
     }));
     picked.hidden = !names.size;
     done.textContent = names.size ? "Show my teams" : "Continue without teams";
-    done.classList.toggle("button--quiet", !names.size);
   }
 
   function filter() {

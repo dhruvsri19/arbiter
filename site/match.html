@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0b0c0f">
+  <meta name="theme-color" content="#000000">
   <meta name="description" content="The chances, both game plans, both lineups and what decided each team's last ten matches.">
   <title>Match plan · Arbiter</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -12,32 +12,38 @@
   <meta property="og:site_name" content="Arbiter">
   <meta property="og:title" content="The game plan for both sides">
   <meta property="og:description" content="See both teams move on the tactics board, who should play, and what decided their last ten matches.">
-  <meta property="og:image" content="https://dhruvsri19.github.io/arbiter/share.png">
+  <meta property="og:image" content="https://arbiter-football.vercel.app/share.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="preload" href="fonts/numerals.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/mona-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="style.css">
   <link rel="modulepreload" href="match.js">
   <link rel="modulepreload" href="board.js">
   <link rel="modulepreload" href="charts.js">
   <link rel="modulepreload" href="dom.js">
   <link rel="modulepreload" href="format.js">
+  <link rel="modulepreload" href="glass.js">
+  <link rel="modulepreload" href="opening.js">
+  <link rel="modulepreload" href="favourites.js">
+  <link rel="modulepreload" href="scene.js">
   <link rel="modulepreload" href="tabs.js">
   <link rel="modulepreload" href="teams.js">
 </head>
-<body class="inside">
+<body>
   <a class="skip" href="#app">Skip to the match</a>
-  <header class="bar">
-    <a id="back" class="tool" href="index.html"><svg aria-hidden="true" width="10" height="18" viewBox="0 0 10 18"><path d="M9 1L1 9l8 8"/></svg><span class="tool-word">All matches</span></a>
-    <p id="league" class="bar-league"></p>
-    <a class="wordmark" href="index.html">Arbiter</a>
-    <button id="share" class="tool tool--share" type="button" hidden><svg aria-hidden="true" width="18" height="20" viewBox="0 0 18 20"><path d="M9 13V1.5M5 5l4-4 4 4M5 8.5H2v10h14v-10h-3"/></svg><span class="tool-word">Share</span></button>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <header class="bar" data-glass data-frost=".5">
+    <a class="mark" href="index.html">Arbiter</a>
+    <nav aria-label="Main"><a id="back" href="matches.html">Matches</a><a href="table.html">Tables</a><a href="index.html#team">Your team</a></nav>
   </header>
-  <main id="app">
-    <p class="status">Loading the match… <a class="late" href="">Still nothing? Load the page again</a></p>
-    <noscript><p class="status">This page needs JavaScript to show the match.</p></noscript>
+  <main id="app" tabindex="-1">
+    <div class="status"><p>Loading the match… <a class="late" href="">Still nothing? Load the page again</a></p><noscript><p>This page needs JavaScript to show the match.</p></noscript></div>
   </main>
-  <footer class="footer"><a href="about.html">About Arbiter</a></footer>
+  <footer><a href="about.html">About Arbiter</a></footer>
   <script src="rescue.js"></script>
+  <script src="lib/gsap.min.js" defer></script>
+  <script src="lib/motion.min.js" defer></script>
+  <script src="lib/lenis.min.js" defer></script>
   <script type="module" src="match.js"></script>
 </body>
 </html>

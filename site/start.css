@@ -1,0 +1,35 @@
+/* The starting page only. base.css comes first. */
+#matches,#tables,#team{padding-inline:max(var(--gut),calc((100vw - 1240px)/2))}
+#matches{padding-top:22vh}
+h2{font-size:clamp(28px,3.5vw,50px);line-height:1.12;font-weight:600;letter-spacing:-.035em;max-width:21em;text-wrap:balance}
+.list{position:relative;margin-top:clamp(36px,5vw,64px)}
+.lens{position:absolute;left:-14px;right:-14px;top:0;height:76px;border-radius:26px;opacity:0;pointer-events:none}
+.row{position:relative;width:100%;min-height:76px;display:grid;grid-template-columns:36px 36px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 8px}
+.row b{font-size:clamp(19px,2vw,26px);line-height:1.15;font-weight:600;letter-spacing:-.025em;padding-left:8px}
+.all{margin-top:28px}
+
+#tables{padding-top:18vh;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}
+.table{border-radius:44px;padding:30px 30px 24px}
+.table h2{font-size:24px;line-height:1.2;font-weight:650;letter-spacing:-.025em;margin-bottom:14px}
+.table ol{list-style:none;margin:0;padding:0}
+.table li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:14px;align-items:center;min-height:52px;font-size:18px;font-weight:500}
+.table .crest{--crest:32px}
+.table a{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;font-weight:600;text-decoration:underline;text-decoration-color:rgb(255 255 255/.45);text-underline-offset:5px}.table a:hover{text-decoration-color:#fff}
+
+#team{padding-top:18vh}
+.crests{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin-top:clamp(32px,4vw,56px)}
+.crests button{display:grid;justify-items:center;align-content:start;gap:10px;padding:14px 4px;min-height:112px;font-size:15px;line-height:1.2;text-align:center;border-radius:24px}
+.crests .crest{--crest:52px}
+.crests [aria-pressed=true]{background:rgb(255 255 255/.2);font-weight:650}
+
+#sheet{position:fixed;z-index:10;border-radius:44px;overflow:clip}
+.shut .bar,.shut #page,.shut footer{visibility:hidden}
+@media (max-width:1500px){.many .foot{flex-direction:column;align-items:stretch;gap:18px}.many .acts{justify-content:space-between}}
+@media (max-width:759px){.many .pick button{padding:0 3px;font-size:13px}.many .pick button{flex:1 0 auto}.many .pick .own{flex:1 1 0;min-width:52px;grid-template-columns:1fr 1fr}.own .league{max-width:100%;overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:759px) and (min-height:540px),(max-width:479px){
+  .row{grid-template-columns:32px 32px minmax(0,1fr);gap:0 10px;padding-block:12px}
+  .row .crest{--crest:32px;grid-row:span 2}.row b{align-self:end}.row .at{grid-column:3;padding-left:8px;font-size:16px;align-self:start}
+  .crests{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
+}
+@media (min-width:480px) and (max-width:1120px) and (max-height:539px){html.many .pick .own{min-width:88px}}
+.nogl #sheet{background:rgb(0 0 0/.6)}

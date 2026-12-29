@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from check_api_football import find_key
-from footy import collect, collect_current, injuries, tactics
+from footy import collect, collect_current, cups, injuries, tactics
 from footy.build import DEFAULT_OUT as PREDICTIONS
 from footy.build import write_atomically
 from footy.collect_current import FAILURES, MATCH_LENGTH, MAX_FAILURES, SEASON
@@ -282,6 +282,7 @@ def main(argv=None):
     key = find_key("HIGHLIGHTLY_KEY")
     if key:
         worked = collect_current.run(key, args.max_highlightly, now)
+        worked = cups.download(key, now) and worked  # with the requests left over
     else:
         print("No HIGHLIGHTLY_KEY, so no new Premier League or La Liga lineups.")
 

@@ -26,7 +26,7 @@ def B8_order_and_isolation():
 @check
 def B8_secrets():
     "each step gets only the secrets it needs, no step prints one, the raw answers are cached encrypted"
-    allowed = {r"-m footy\.build": {"FOOTBALL_DATA_KEY"}, r"-m footy\.gameplan": {"FOOTBALL_DATA_KEY"}, r"-m footy\.collect_lineups": {"HIGHLIGHTLY_KEY", "API_FOOTBALL_KEY"}, "openssl": {"HIGHLIGHTLY_KEY"}}
+    allowed = {r"-m footy\.build": {"FOOTBALL_DATA_KEY"}, r"-m footy\.gameplan": {"FOOTBALL_DATA_KEY"}, r"-m footy\.(standings|schedule)": {"FOOTBALL_DATA_KEY"}, r"-m footy\.collect_lineups": {"HIGHLIGHTLY_KEY", "API_FOOTBALL_KEY"}, "openssl": {"HIGHLIGHTLY_KEY"}}
     for s in JOB:
         keys, run = set(s.get("env", {})), s.get("run", "")
         assert keys <= next((v for k, v in allowed.items() if re.search(k, run)), set()), f"{s['name']} gets {keys}"
@@ -68,7 +68,7 @@ def site_loads_nothing_from_outside_but_crests():
     bad = []
     for f in [*(ROOT / "site").glob("*.html"), *(ROOT / "site").glob("*.js"), ROOT / "site/style.css"]:
         t = f.read_text(encoding="utf-8")
-        bad += [f"{f.name}: {u}" for u in re.findall(r"(?:src|(?<!<a )href)=\"([^\"#]+)\"|url\(\"([^\"]+)\"\)|from \"([^\"]+)\"", t) for u in u if u and (u.startswith("http") or not (ROOT / "site" / re.sub("^/arbiter/", "./", u).split("?")[0]).exists())]
+        bad += [f"{f.name}: {u}" for u in re.findall(r"(?:src|(?<!<a )href)=\"([^\"#]+)\"|url\(\"([^\"]+)\"\)|from \"([^\"]+)\"", t) for u in u if u and (u.startswith("http") or not (ROOT / "site" / re.sub("^/", "./", u).split("?")[0]).exists())]
         if re.search(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(", t): bad.append(f.name + " writes HTML from text")
     some(bad)
 

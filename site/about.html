@@ -4,39 +4,40 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0b0c0f">
-  <meta name="description" content="How far to trust Arbiter's forecasts, and where the data comes from.">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="How far to trust Arbiter's forecasts.">
   <title>About · Arbiter</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/mona-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="about.js">
+  <link rel="modulepreload" href="dom.js">
+  <link rel="modulepreload" href="format.js">
+  <link rel="modulepreload" href="glass.js">
+  <link rel="modulepreload" href="scene.js">
+  <link rel="modulepreload" href="teams.js">
 </head>
-<body class="about">
-  <header class="bar"><a class="wordmark" href="index.html">Arbiter</a></header>
-  <main id="app" class="page">
+<body>
+  <a class="skip" href="#app">Skip to the text</a>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <header class="bar" data-glass data-frost=".5">
+    <a class="mark" href="index.html">Arbiter</a>
+    <nav aria-label="Main"><a href="matches.html">Matches</a><a href="table.html">Tables</a><a href="index.html#team">Your team</a></nav>
+  </header>
+  <main id="app" class="page page--words" tabindex="-1">
     <h1>About Arbiter</h1>
-    <section>
+    <section class="part" data-glass data-frost="1" data-r="44">
       <h2>How far to trust the forecasts</h2>
       <p>Every forecast is written down before kickoff and never edited.</p>
       <div id="accuracy"><p>Loading the numbers…</p></div>
-    </section>
-    <section>
-      <h2>Unofficial</h2>
-      <p>Arbiter is not affiliated with any club or league, and it is not betting advice. Crests belong to their clubs and load from football-data.org.</p>
-    </section>
-    <section>
-      <h2>Where the data comes from</h2>
-      <p>Football data provided by the Football-Data.org API.</p>
-      <ul>
-        <li><a href="https://www.football-data.org/">Football-Data.org</a> fixtures and this season's results</li>
-        <li><a href="https://github.com/openfootball/football.json">openfootball</a> results of past seasons</li>
-        <li><a href="https://highlightly.net/">Highlightly</a> lineups, shots, corners and expected goals</li>
-        <li><a href="https://www.api-football.com/">API-Football</a> lineups and injuries</li>
-        <li><a href="https://www.thesportsdb.com/">TheSportsDB</a> match list</li>
-      </ul>
-      <p><a href="https://github.com/dhruvsri19/arbiter">How it works, and the code</a></p>
+      <p class="quiet">Unofficial, and not betting advice. Crests belong to their clubs. Football data provided by the Football-Data.org API.</p>
     </section>
   </main>
   <script src="rescue.js"></script>
+  <script src="lib/gsap.min.js" defer></script>
+  <script src="lib/motion.min.js" defer></script>
+  <script src="lib/lenis.min.js" defer></script>
   <script type="module" src="about.js"></script>
 </body>
 </html>
