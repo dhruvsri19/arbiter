@@ -29,7 +29,7 @@ python3 -m http.server -d site      # then open http://localhost:8000
 Only `build` and `pack` are essential. Without the others the pages say what is missing.
 
 The site is plain HTML, CSS and JavaScript modules in `site/`, without a build
-step: `start.js` draws the starting page (`opening.js` picks its matches), `scene.js` holds the picture that every page has
+step: `start.js` draws the starting page (`opening.js` picks its matches, `onestep.js` makes one scroll one match), `scene.js` holds the picture that every page has
 (`glass.js` draws the liquid glass, `lib/` holds the animation libraries), `home.js` and `match.js` draw all matches
 by league and one match, `table.js`, `team.js` and
 `past.js` those for the tables, a team's season and a match that is over, `board.js` the moving tactics
