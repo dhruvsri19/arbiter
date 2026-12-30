@@ -22,7 +22,8 @@ FOLDER = "injuries"
 FINAL = "9999-12-31"  # sorts after every real day
 DAYS_AHEAD = 5
 KEEP_DAYS = 35  # older lists are not read
-OLD_DAYS = 10  # after this many days an injury is still news, but no reason to leave a player out
+OLD_DAYS = 10  # after this many days we say that an injured player may be fit again
+LONG_ABSENCE = 2  # a regular who missed this many matches has to start one before we pick him again
 MAX_RETURNS = 3  # if one list clears more players of a team than this, it is not finished
 
 # Letters that are not a plain letter plus an accent, so unicodedata keeps them.
@@ -186,7 +187,8 @@ class Item:
     as_of: str          # the day of the match he was listed for, or missed
     still: bool = False  # also on the list before
     evidence: str = ""  # for "back": what makes us think so
-    old: bool = False   # the list is too old to leave a player out for
+    old: bool = False   # the list is old enough that he may have recovered
+    missed: int = 0     # matches without him in the squad since his last start
     upcoming: bool = False  # the match he is listed for has not been played yet
 
 
@@ -224,6 +226,25 @@ def is_clear_regular(player, squads):
 def played_since(player, squads, day):
     """True once he was in the squad for that match after all, or started a later one."""
     return any(player in s.starters or (s.day == day and player in s) for s in squads if s.day >= day)
+
+
+def matches_missed(player, squads):
+    """Squads without him since he last started. He may have been on the bench in between."""
+    if player in (None, UNSURE):
+        return 0
+    last_start = max((n for n, squad in enumerate(squads) if player in squad.starters), default=-1)
+    return sum(player not in squad for squad in squads[last_start + 1:])
+
+
+def must_wait(item):
+    """Is this regular too likely to begin on the bench, or miss out again, to be picked?
+
+    Measured on past seasons in docs/lineups.md: whoever has missed matches is
+    then less likely to start than the man who comes in for him.
+    """
+    if mentions(item.reason, NOT_FITNESS):
+        return False  # a rested or banned player is fit
+    return item.missed >= (LONG_ABSENCE if item.status == "back" else 1)
 
 
 def merge_lists(entries, squads, find):
@@ -271,15 +292,18 @@ def listed_item(row, player, squads, day, competition):
         status, evidence = "back", "that is for one match only"
     elif not coming and is_ban:
         status = "doubt"  # a red card can cost one match or several
-    if old and (status == "doubt" or mentions(reason, NOT_FITNESS)):
-        return None  # doubts and bans do not last this long
+    if old and (mentions(reason, NOT_FITNESS) or status == "doubt" and not matches_missed(player, squads)):
+        return None  # bans do not last this long, nor do doubts about someone who has missed nothing
     return Item(player, row["name"], status, reason, row["day"], row["still"], evidence,
                 old and not is_long_term(reason))
 
 
-def bench_items(entries, squads, names):
+def bench_items(entries, squads, names, find):
     """Players who missed two or more matches and have since been seen again."""
     items, off_the_list = [], []
+    # A ban or a rest is worth knowing: whoever comes back from one is fit.
+    fit = {(find(row), entry["day"]): row["reason"] for entry in entries for row in entry["rows"]
+           if mentions(row["reason"], NOT_FITNESS)}
     for player, name in names.items():
         where = [player in s for s in squads]
         starts = [player in s.starters for s in squads]
@@ -289,7 +313,8 @@ def bench_items(entries, squads, names):
         missed = [n for n in range(last_start + 1, len(squads)) if not where[n]]
         if len(missed) < 2:
             continue
-        item = Item(player, name, "back", "", squads[missed[-1]].day)
+        day = squads[missed[-1]].day
+        item = Item(player, name, "back", fit.get((player, day), ""), day)
         if where[-1]:
             items.append(replace(item, evidence=f"was back on the bench on {spoken(squads[-1].day)}"))
         elif entries and entries[-1]["complete"] and entries[-1]["day"] > squads[-1].day:
@@ -312,10 +337,19 @@ def read_news(entries, squads, names, same_ids, day, competition, today):
         if not played_since(find(row), squads, row["day"]):
             items.append(Item(find(row), row["name"], "back", row["reason"], row["day"], evidence=(
                 f"is not on the list for the match on {spoken(row['cleared'])}")))
-    on_a_list = {find(row) for row in current + cleared}
+    # Someone listed as injured who sat on the bench after all is still on his way back.
+    on_a_list = {find(row) for row in current + cleared
+                 if mentions(row["reason"], NOT_FITNESS) or not played_since(find(row), squads, row["day"])}
     items = ([item for item in items if item]
-             + [item for item in bench_items(entries, squads, names) if item.player not in on_a_list])
-    return [replace(item, upcoming=item.as_of >= today) for item in items]
+             + [item for item in bench_items(entries, squads, names, find) if item.player not in on_a_list])
+    last_squad = squads[-1].day if squads else ""
+
+    def missed(item):
+        # He also missed the match he was listed out for, if we don't have its lineup yet.
+        unseen = item.status != "doubt" and last_squad < item.as_of < today
+        return matches_missed(item.player, squads) + unseen
+
+    return [replace(item, upcoming=item.as_of >= today, missed=missed(item)) for item in items]
 
 
 # ---------------------------------------------------------------- Putting it into words
@@ -341,12 +375,11 @@ def because(reason):
     return f" ({reason.lower()})" if reason else ""
 
 
-def tell(item, name, regular, day, squads_seen, starts, picked, rival):
+def tell(item, name, regular, day, squads_seen, picked, rival):
     """The news as a fan would like to read it.
 
-    day: when the match is. squads_seen: how many past squads we have. starts: how
-    many of those he started. picked: he is in our eleven. rival: who loses his
-    place, or keeps it.
+    day: when the match is. squads_seen: how many past squads we have. picked: he
+    is in our eleven. rival: who loses his place, or keeps it.
     """
     listed, injury = spoken(item.as_of), injury_of(item.reason)
     known, is_ban = item.player not in (None, UNSURE), mentions(item.reason, SUSPENSIONS)
@@ -360,6 +393,9 @@ def tell(item, name, regular, day, squads_seen, starts, picked, rival):
         if picked:
             return text + (f" He is a regular, so we put him straight back in for {rival}." if rival
                            else " He is a regular, so we pick him.")
+        if rival and regular and must_wait(item):
+            return text + (f" He could come back in for {rival}, but a regular who has missed {LONG_ABSENCE} matches or more "
+                           "often begins on the bench, so we wait until he has started again.")
         if rival:
             return text + f" He could come back in for {rival}, but we wait until he has played again."
         return text + " He could be available again."
@@ -367,13 +403,11 @@ def tell(item, name, regular, day, squads_seen, starts, picked, rival):
     regular_note = regular and injury and not is_ban
     subject = f"{name}, a regular before his {injury}," if regular_note else name
     detail = "" if regular_note else because(item.reason)
-    # Old news about a player we pick is a doubt to us, but the list said "out".
-    said_out = item.status == "out" or item.old
     if is_ban:
         text = f"{name} is suspended for {match}{detail}." if ahead else f"{name} was suspended on {listed}{detail}."
         if not this_match:
             text += " The length of the ban is not known."
-    elif not said_out:
+    elif item.status == "doubt":
         text = f"{subject} {'is' if ahead else 'was'} a doubt for {match}{detail}."
     elif ahead:
         state = "still out" if item.still else "out" if this_match else "listed as out"
@@ -387,13 +421,15 @@ def tell(item, name, regular, day, squads_seen, starts, picked, rival):
         text += (f" This match is {gap} days later, so he may be fit by then." if ahead
                  else f" That was {gap} days before this match, so he may be fit again.")
         if picked:
-            text += f" We pick him because he started {starts} of the last {squads_seen} matches we have, but he is a doubt."
+            text += " We have nobody else for his place, so he stays in our eleven."
         elif known:
             text += " He is not in our eleven for now."
         return text
     if item.status == "doubt":
         if picked:
             text += " We still pick him, because he is a clear first choice when " + ("free." if is_ban else "fit.")
+        elif known and regular and must_wait(item):
+            text += " He has already missed a match, so we leave him out until he is back."
         elif known:
             text += " We leave him out until there is better news."
     elif not ahead and not is_ban and not is_long_term(item.reason):
