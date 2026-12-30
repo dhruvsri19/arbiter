@@ -163,7 +163,12 @@ then moves on. Matches on the same day never inform each other.
 The settings (half-life, regularisation strength and promoted teams' starting
 value) are a quieter way to leak the future. They were chosen on 2021/22 to
 2023/24 only, before the backtest period begins. `python3 -m footy.backtest`
-repeats that search in a couple of minutes.
+repeats that search in a couple of minutes, without shots.
+
+Ideas added later, such as shots on target, had their own settings chosen on seasons
+before August 2024, but several ideas were compared on the backtest matches before one
+was kept. So the results below may look slightly better than the model really is. The
+live track record is the clean test.
 
 Three forecasts are scored on exactly the same matches:
 

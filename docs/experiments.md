@@ -203,16 +203,17 @@ recent shots move its next forecast.
 
 **Method.** Two changes, on top of the goal form of section 7:
 
-- *Fit.* 40% shots, 60% goals, the mix chosen in section 1 on 2021/22 to 2023/24.
+- *Fit.* 40% shots, 60% goals, the mix chosen in section 1 on 2021/22 to 2023/24, where it came
+  with a shorter half-life and a weaker prior. We kept the current two.
 - *Recent shots.* Each team's last 20 matches of shots on target, for and against,
-  next to the league average, with 4 average matches mixed in. Home average times
+  next to the league average, with 4 average matches mixed in (set by judgement). Home average times
   `own ** 0.2 * allowed by the opponent ** 0.14`, and the same for the away side.
   The weights and the 20 matches were chosen on 2023/24 only, in all nine leagues.
 
-Then one walk-forward test on every match from August 2024 to 21 December 2026 in
+No rule for adopting it was written down beforehand, unlike in sections 1 to 3.
+Then came a walk-forward test on every match from August 2024 to 21 December 2026 in
 the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga,
-Belgian Pro League and Super Lig. Ranges
-resample whole match days. Several candidate ideas were compared on these same
+Belgian Pro League and Super Lig. Ranges resample whole match days. Several candidate ideas were compared on these same
 matches before this version was settled, so the gain may look slightly better than
 it is. The live track record stays the clean test.
 
@@ -225,11 +226,15 @@ Over all nine leagues the likeliest result was right in 52.6% of matches instead
 52.1% (range of the gain 0.1 to 0.9 points). The result gain is positive in each of the
 three seasons. For our two leagues alone, the range for results just includes zero.
 
-**Exact scores.** The headline score was right in 11.0% of matches instead of 10.8%,
-which could be luck. In our two leagues one of the three likeliest scores was right in
+**Exact scores: no proven gain in the headline score.** It was right in 11.0% of
+matches instead of 10.8% in all nine leagues, and 11.6% instead of 11.5% in our two.
+Both could be luck. In our two leagues one of the three likeliest scores was right in
 34.0% instead of 34.8%, which could be luck too. Average bookmaker odds from a few
 days before the match, turned into scores the same way, got 12.4% in our two leagues
-and 11.7% in all nine. So about one in eight is close to the limit for anyone.
+and 11.7% in all nine, so with this headline rule even the bookmakers get about one in
+eight. Always taking the single likeliest score hits more often (13.8% in our two
+leagues, 14.3% with bookmaker odds), but mostly by saying 1-1: always saying 1-1 would
+get 13.4%.
 
 **Things that did not help.** Expected goals (half a season, nine leagues), rest days,
 a correction for how often each score happens, and other half-lives and priors.

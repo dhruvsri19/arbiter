@@ -322,6 +322,20 @@ def test_adjust_for_shots_matches_hand_calculation_and_ignores_the_future():
         (lam * a_own ** SHOT_FORM_ATTACK * b_allowed ** SHOT_FORM_DEFENCE, mu * b_own ** SHOT_FORM_ATTACK * a_allowed ** SHOT_FORM_DEFENCE))
 
 
+def test_shots_reach_both_the_fit_and_the_forecast():
+    rows = [(f"2025-01-{day:02d}", *pair, 1, 1) for day, pair in enumerate([("A", "B"), ("B", "A")] * 5, 1)]
+    level, cutoff = make_matches(rows), pd.Timestamp("2025-02-01")
+    shots = [(8, 2) if home == "A" else (2, 8) for _, home, *_ in rows]  # A shoots far more, the goals are level
+    history = with_shots(level, shots)
+    model, plain = fit_model(history, cutoff, "2425"), fit_model(level, cutoff, "2425")
+    assert plain.attack["A"] == pytest.approx(plain.attack["B"], abs=1e-3)
+    assert model.attack["A"] > model.attack["B"] + 0.05 and model.defence["A"] > model.defence["B"] + 0.05
+    (lam, mu), effect = adjust_for_form(model, form_history(history), "A", "B", cutoff)
+    without = adjust_for_shots(model, form_history(history), "A", "B", cutoff)
+    assert (effect["without"]["home"], effect["without"]["away"]) == without
+    assert without[0] > goal_averages(model, "A", "B")[0] and without[1] < goal_averages(model, "A", "B")[1]
+
+
 def test_only_the_last_matches_count_for_recent_shots():
     model = Model({"A": 0.0, "B": 0.0}, {"A": 0.0, "B": 0.0}, 0.1, 0.2, -0.1, shots=5.0)
     rows = [(f"2025-01-{day + 1:02d}", "A", "C", 0, 0) for day in range(SHOT_FORM_MATCHES + 3)]

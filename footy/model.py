@@ -31,7 +31,7 @@ PROMOTED_PRIOR = -0.3  # starting attack and defence of a newly promoted team
 # Goals are rare and partly luck; shots on target are more common, so they show
 # sooner how well a team plays. The fit learns from a mix of the two. Chosen in
 # section 1 of docs/experiments.md and confirmed on nine leagues in section 8.
-SHOT_WEIGHT = 0.4      # 0 learns from goals only, 1 from shots on target only
+SHOT_WEIGHT = 0.4      # 1 learns from shots on target only; 0 leaves shots out everywhere
 
 # Weak starting guesses, worth about one match of evidence. They only matter
 # when there is almost no data, where they stop the estimates running to
@@ -108,7 +108,7 @@ def goals_to_learn_from(matches, weights, shot_weight):
     goals, shots = matches[["home_goals", "away_goals"]].to_numpy(dtype=float), shots_on_target(matches)
     known = np.isfinite(shots[:, 0])
     total = weights[known] @ shots[known].sum(axis=1)
-    if total <= 0:
+    if not shot_weight or total <= 0:
         return goals, None
     rate = weights[known] @ goals[known].sum(axis=1) / total
     mixed = np.where(known[:, None], (1 - shot_weight) * goals + shot_weight * rate * shots, goals)

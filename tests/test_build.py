@@ -283,6 +283,13 @@ def test_a_forecast_says_whether_it_learned_from_shots(results, fixtures):
     assert run(results)[1]["leagues"][0]["fixtures"][0]["uses_shots"]
 
 
+def test_shots_are_read_for_the_right_side(results):
+    for path in results.glob("*.csv"):
+        pd.read_csv(path).assign(HST=5, AST=4).to_csv(path, index=False)
+    matches = data.load_matches("E0")
+    assert set(matches["home_on_target"]) == {5} and set(matches["away_on_target"]) == {4}
+
+
 def test_newcomers_keep_unadjusted_expected_goals_in_form_effect(results, fixtures):
     fixtures.rows = [("2026-09-05", "15:00", "NewHome", "NewAway")]
     code, output = run(results)
