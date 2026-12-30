@@ -2,8 +2,8 @@
 // favourites' next match and the closest one of each competition, and leads to
 // the matches, the tables and the choice of a team. opening.js decides what to
 // show, glass.js draws the glass. GSAP, Motion and Lenis (see lib/) move things.
-import { crest, el, loadData, matchAddress, renderProblem, spoken } from "./dom.js";
-import { savedTeams, saveTeams } from "./favourites.js";
+import { crest, el, loadData, matchAddress, renderProblem, spoken, teamAddress } from "./dom.js";
+import { leagueToOpen, savedTeams, saveTeams } from "./favourites.js";
 import { enDash } from "./format.js";
 import { comingMatches, openingSteps } from "./opening.js";
 import { OneStep } from "./onestep.js";
@@ -116,6 +116,8 @@ function show(m, { still = calm.matches } = {}) {
 
 // ---------------------------------------------------------------- The steps of the first screen
 let steps = [], trigger = null, step = -1, turning = false;
+let below = false; // a finger is scrolling the page itself, below the first screen
+let held = false; // a league was chosen: the first screen waits at its match, not at the last one
 const pick = $("#pick"), drop = $("i", pick);
 function moveDrop(at, still) {
   const buttons = pick.querySelectorAll("button"), button = buttons[at];
@@ -130,7 +132,10 @@ const stepAt = (part) => Math.min(Math.floor(part * steps.length), steps.length 
 const spotOf = (i) => (steps.length < 2 || !i ? 0 : i === steps.length - 1 ? travel() : (travel() * (i + 0.4)) / steps.length);
 const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
 /** Before the last step a finger must not move the page itself, or a hard swipe would run past a match. */
-const holdPage = () => { document.documentElement.style.touchAction = step < steps.length - 1 && !zoomed() ? "pan-x pinch-zoom" : ""; };
+const holdPage = () => {
+  const { style } = document.documentElement, action = step < steps.length - 1 && !zoomed() && scrollY <= travel() + 1 ? "pan-x pinch-zoom" : "";
+  if (style.touchAction !== action) style.touchAction = action;
+};
 window.visualViewport?.addEventListener("resize", holdPage);
 function atStep(i, options) {
   if (i === step && !options?.again) return;
@@ -180,9 +185,18 @@ function setUpSteps() {
   }, { capture: true });
 
   // A finger: the first screen takes the swipe itself, the rest of the page scrolls natively.
-  let from = null, ours = false, below = false, down = false, resting = 0;
-  addEventListener("touchstart", ({ touches }) => { from = touches.length === 1 && !zoomed() ? touches[0] : null; ours = below = false; down = true; }, { passive: true });
-  addEventListener("touchmove", (event) => {
+  let from = null, ours = false, down = false, resting = 0;
+  // A new match replaces the words under the finger. Their events then no longer reach the window, so the touched node is listened to as well.
+  const lifted = ({ touches }) => { down = touches.length > 0; };
+  addEventListener("touchstart", ({ touches, target }) => {
+    target.addEventListener("touchmove", drag, { passive: false });
+    for (const type of ["touchend", "touchcancel"]) target.addEventListener(type, lifted, { passive: true });
+    from = touches.length === 1 && !zoomed() ? touches[0] : null; ours = below = false; down = true;
+  }, { passive: true });
+  let seen = null;
+  function drag(event) {
+    if (event === seen) return;
+    seen = event;
     if (event.touches.length > 1 || zoomed()) { from = null; return; }
     if (!inside()) below = true;
     if (ours) stop(event);
@@ -195,8 +209,9 @@ function setUpSteps() {
       ours = true; stop(event);
     }
     if (Math.abs(dy) >= 24 && Math.abs(dy) > Math.abs(dx) * 0.7) { from = null; if (!out(way)) stepTo(step + way); }
-  }, { capture: true, passive: false });
-  for (const type of ["touchend", "touchcancel"]) addEventListener(type, ({ touches }) => { down = touches.length > 0; }, { passive: true });
+  }
+  addEventListener("touchmove", drag, { capture: true, passive: false });
+  for (const type of ["touchend", "touchcancel"]) addEventListener(type, lifted, { passive: true });
   addEventListener("click", () => { below = false; }, { capture: true });
   addEventListener("scroll", () => { // a swipe up from the list stops at the last match
     if (!below) return;
@@ -215,14 +230,18 @@ function buildSteps() {
     const short = innerWidth < 760 && !own && (many || name === "Champions League") ? SHORT[name] ?? name : name;
     const button = el("button", null, crest(match.home), crest(match.away), el("span", "league", short));
     if (own) button.className = "own";
-    button.type = "button"; button.setAttribute("aria-label", name);
-    button.onclick = () => stepTo(i);
+    button.type = "button"; button.setAttribute("aria-label", own ? name : `${name}, all matches`);
+    button.onclick = () => (own ? stepTo(i) : showLeague(i));
     return button;
   }));
   measure(); posters.clear(); prepare();
   trigger?.kill(); holdPage();
   trigger = ScrollTrigger.create({ trigger: "#top", start: "top top", end: "bottom bottom",
-    onUpdate: (self) => { if (!leaving && !turning) atStep(stepAt(self.progress)); } });
+    onUpdate: (self) => {
+      if (below) return; // the swipe is about to be stopped at the first screen
+      if (self.progress < 1) held = false;
+      if (!leaving && !turning && !held) atStep(stepAt(self.progress));
+    } });
 }
 /** The same match again, for a new size of the window or without the glass. */
 function redraw() {
@@ -251,25 +270,73 @@ function dye(m) {
   [c.h1, c.a1] = m.flags; look.mix = 0;
   gsap.to(look, { mix: 1, split: splitOf(m.percents), duration: calm.matches ? 0 : 0.8, ease: "power2.out", overwrite: "auto" });
 }
-function fillList() {
-  list.append(...coming.slice(0, LISTED).map((m) => {
+// The list shows one league, chosen in its heading or with the glass buttons of the first screen.
+const picker = $("#league"), menu = $("#leagues");
+let listed = null, whole = false; // the league's code, and whether all its matches are shown
+const matchesIn = (code) => coming.filter(({ league }) => league.code === code);
+function fillList(code = listed, all = false) {
+  const matches = matchesIn(code), { name } = matches[0].league;
+  listed = code; whole = all || matches.length <= LISTED; hovered = null;
+  Motion.animate(lens, { opacity: 0 }, { duration: 0 });
+  list.replaceChildren(lens, ...matches.slice(0, whole ? matches.length : LISTED).map((m) => {
     const row = el("a", "row", crest(m.home), crest(m.away), el("b", null, `${m.home} v ${m.away}`), el("span", "at", m.when));
     row.href = matchAddress(m.id);
     row.addEventListener("pointerenter", () => under(row, m)); row.addEventListener("focus", () => under(row, m));
     row.addEventListener("click", (event) => leave(event, row, m));
     return row;
   }));
-  $("#all").textContent = coming.length > LISTED ? `See all ${coming.length} matches` : "See the matches by league";
+  $("#leading").textContent = name === "La Liga" ? "Coming up in" : "Coming up in the";
+  picker.textContent = name;
+  menu.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.code === code)));
+  $("#more").hidden = whole; $("#more").textContent = `Show all ${matches.length} matches`;
+  $("#all").href = `matches.html#${code}`;
+  ScrollTrigger.refresh();
+}
+function openMenu(open, focus = true) {
+  menu.hidden = !open; picker.setAttribute("aria-expanded", String(open));
+  if (open) {
+    $("[aria-checked=true]", menu).focus({ preventScroll: true });
+    const hidden = menu.getBoundingClientRect().bottom + 12 - innerHeight; if (hidden > 0) goTo(scrollY + hidden);
+  } else if (focus) picker.focus({ preventScroll: true });
+}
+function fillMenu() {
+  const inTurn = leagues.filter(({ code }) => matchesIn(code).length);
+  menu.append(...inTurn.map(({ code, name }) => {
+    const count = matchesIn(code).length, item = el("button", null, el("b", null, name), el("span", null, count === 1 ? "1 match" : `${count} matches`));
+    item.type = "button"; item.tabIndex = -1; item.dataset.code = code; item.setAttribute("role", "menuitemradio");
+    item.onclick = () => { fillList(code); dye(matchesIn(code)[0]); openMenu(false); };
+    return item;
+  }));
+  picker.onclick = () => openMenu(menu.hidden);
+  picker.addEventListener("keydown", (event) => { if (event.key === "ArrowDown" && menu.hidden) { event.preventDefault(); openMenu(true); } });
+  menu.addEventListener("keydown", (event) => {
+    const items = [...menu.children], at = items.indexOf(document.activeElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1 + items.length, Home: 0, End: items.length - 1 }[event.key];
+    if (event.key === "Escape") openMenu(false); else if (event.key === "Tab") openMenu(false, false); else if (to === undefined) return;
+    if (event.key !== "Tab") event.preventDefault();
+    if (to !== undefined) items[to % items.length].focus({ preventScroll: true });
+  });
+  addEventListener("pointerdown", (event) => { if (!menu.hidden && !event.target.closest(".choose")) openMenu(false, false); });
+  $("#more").onclick = () => { const next = list.querySelectorAll(".row").length; fillList(listed, true); list.querySelectorAll(".row")[next].focus({ preventScroll: true }); };
+}
+/** A league's glass button: down to all its matches. The first screen stays at that league's match. */
+function showLeague(i) {
+  held = true; atStep(i); fillList(steps[i].match.league.code, true);
+  goTo(travel(), true); goTo(partTop($("#matches")));
+  picker.focus({ preventScroll: true });
 }
 list.addEventListener("pointerleave", () => { hovered = null; Motion.animate(lens, { opacity: 0 }, { duration: calm.matches ? 0 : 0.2 }); });
 
 // ---------------------------------------------------------------- Tables and teams
 function fillTables(tables) {
   $("#tables").append(...tables.filter(({ rows }) => rows?.length).map(({ code, name, rows }) => {
-    const full = el("a", null, spoken(`${name}: `), "Full table");
+    const full = el("a", "full", spoken(`${name}: `), "Full table");
     full.href = `table.html#${code}`;
-    const node = el("div", "table", el("h2", null, name), el("ol", null, ...rows.slice(0, LEADERS).map(({ team, points }) =>
-      el("li", null, crest(team), el("b", null, team), el("span", null, points === 1 ? "1 pt" : `${points} pts`)))), full);
+    const node = el("div", "table", el("h2", null, name), el("ol", null, ...rows.slice(0, LEADERS).map(({ team, points, page }) => {
+      const row = el(page ? "a" : "div", "place", crest(team), el("b", null, team), el("span", null, points === 1 ? "1 pt" : `${points} pts`));
+      if (page) row.href = teamAddress(page, code);
+      return el("li", null, row);
+    })), full);
     Object.assign(node.dataset, { glass: "", frost: ".62", r: "44" });
     return node;
   }));
@@ -324,7 +391,7 @@ addEventListener("pageshow", ({ persisted }) => {
 // The page is drawn by this script, so the browser cannot find the old place by itself.
 history.scrollRestoration = "manual";
 document.addEventListener("click", (event) => {
-  if (event.target.closest("a[href]")) history.replaceState({ y: scrollY }, "");
+  if (event.target.closest("a[href]")) history.replaceState({ y: scrollY, listed, whole, step }, "");
 }, true);
 
 const partTop = (node) => node.getBoundingClientRect().top + scrollY + (parseFloat(getComputedStyle(node).paddingTop) - 110);
@@ -338,10 +405,10 @@ document.querySelectorAll('a[href^="#"]:not(.skip)').forEach((a) => a.addEventLi
 function scrolled() {
   const end = travel(), past = Math.max(0, scrollY - end);
   if (past <= 0 && dyed !== shown && !leaving) dye(shown); // back from the list, which has colours of its own
-  moveOn(past, past > 0 || empty);
+  moveOn(past, past > 0 || empty); holdPage();
 }
 clock(scrolled);
-const backToPlace = keepPlace("#page h2, .row, .all, .table, #crests button");
+const backToPlace = keepPlace("#page h2, .row, .ways, .table, #crests button");
 let drawnFor = [innerWidth, innerHeight];
 addEventListener("resize", () => {
   const [width, height] = drawnFor;
@@ -371,13 +438,17 @@ async function start() {
     $(".bar nav").hidden = true;
     return;
   }
-  fillList(); fillCrests(); setUpTouch(); setUpScroll()?.on("scroll", ScrollTrigger.update); setUpSteps(); buildSteps();
-  if (history.state?.y && performance.getEntriesByType("navigation")[0]?.type === "back_forward") { scrollTo({ top: history.state.y, behavior: "instant" }); ScrollTrigger.update(); }
+  fillMenu();
+  const back = performance.getEntriesByType("navigation")[0]?.type === "back_forward" && history.state?.y ? history.state : null;
+  if (back && matchesIn(back.listed).length) fillList(back.listed, back.whole); else fillList(leagueToOpen(leagues.filter(({ code }) => matchesIn(code).length), savedTeams() ?? []).code);
+  fillCrests(); setUpTouch(); setUpScroll()?.on("scroll", ScrollTrigger.update); setUpSteps(); buildSteps();
+  if (back) { scrollTo({ top: back.y, behavior: "instant" }); ScrollTrigger.update(); }
   else if (/^#(matches|tables|team)$/.test(location.hash)) { // from another page's bar
     goTo(partTop($(location.hash)), true); ScrollTrigger.update();
     history.replaceState(null, "", location.pathname); // used up: a reload later on starts at the top
   }
-  atStep(stepAt(Math.min(scrollY / Math.max(travel(), 1), 1)), scrollY ? { still: true } : undefined);
+  held = Boolean(back && steps[back.step] && scrollY >= travel());
+  atStep(held ? back.step : stepAt(Math.min(scrollY / Math.max(travel(), 1), 1)), scrollY ? { still: true } : undefined);
   document.fonts.ready.then(() => moveDrop(step, true));
 }
 
