@@ -298,9 +298,12 @@ def listed_item(row, player, squads, day, competition):
                 old and not is_long_term(reason))
 
 
-def bench_items(entries, squads, names):
+def bench_items(entries, squads, names, find):
     """Players who missed two or more matches and have since been seen again."""
     items, off_the_list = [], []
+    # A ban or a rest is worth knowing: whoever comes back from one is fit.
+    fit = {(find(row), entry["day"]): row["reason"] for entry in entries for row in entry["rows"]
+           if mentions(row["reason"], NOT_FITNESS)}
     for player, name in names.items():
         where = [player in s for s in squads]
         starts = [player in s.starters for s in squads]
@@ -310,7 +313,8 @@ def bench_items(entries, squads, names):
         missed = [n for n in range(last_start + 1, len(squads)) if not where[n]]
         if len(missed) < 2:
             continue
-        item = Item(player, name, "back", "", squads[missed[-1]].day)
+        day = squads[missed[-1]].day
+        item = Item(player, name, "back", fit.get((player, day), ""), day)
         if where[-1]:
             items.append(replace(item, evidence=f"was back on the bench on {spoken(squads[-1].day)}"))
         elif entries and entries[-1]["complete"] and entries[-1]["day"] > squads[-1].day:
@@ -333,9 +337,11 @@ def read_news(entries, squads, names, same_ids, day, competition, today):
         if not played_since(find(row), squads, row["day"]):
             items.append(Item(find(row), row["name"], "back", row["reason"], row["day"], evidence=(
                 f"is not on the list for the match on {spoken(row['cleared'])}")))
-    on_a_list = {find(row) for row in current + cleared}
+    # Someone listed as injured who sat on the bench after all is still on his way back.
+    on_a_list = {find(row) for row in current + cleared
+                 if mentions(row["reason"], NOT_FITNESS) or not played_since(find(row), squads, row["day"])}
     items = ([item for item in items if item]
-             + [item for item in bench_items(entries, squads, names) if item.player not in on_a_list])
+             + [item for item in bench_items(entries, squads, names, find) if item.player not in on_a_list])
     last_squad = squads[-1].day if squads else ""
 
     def missed(item):
@@ -414,7 +420,9 @@ def tell(item, name, regular, day, squads_seen, picked, rival):
         gap = (date.fromisoformat(day) - date.fromisoformat(item.as_of)).days
         text += (f" This match is {gap} days later, so he may be fit by then." if ahead
                  else f" That was {gap} days before this match, so he may be fit again.")
-        if known:
+        if picked:
+            text += " We have nobody else for his place, so he stays in our eleven."
+        elif known:
             text += " He is not in our eleven for now."
         return text
     if item.status == "doubt":

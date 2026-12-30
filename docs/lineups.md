@@ -101,7 +101,7 @@ past matches. We expect them to help, but have not shown it.
 Mostly not. Measured on 30 December 2026 on 1,517 matches of 2015/16 (Premier
 League, La Liga, Serie A and Ligue 1, StatsBomb open data). "Regular" is the
 clear regular above. The data does not say why someone was missing, so bans of
-one match are in it, but not absences after a red card.
+one match are in it, but in the rows from 1 on not absences after a red card.
 
 | Squads missed in a row | Times | Started the next match | Started, if he was in that squad |
 |---|---|---|---|
@@ -115,14 +115,14 @@ one match are in it, but not absences after a red card.
 We then replayed those matches with this method. When nothing is known about the
 missing regular, the man who would come in for him starts more often: 55% against
 47% after one missed match, 61% against 23% after two. When the regular is known
-to be in the squad, he is the better guess up to three missed matches (60% against
-49%), and not from five. A regular who is back on the bench but has not started
+to be in the squad, he is still the better guess after two missed matches (65%
+against 49%). From three on it is about even, and from five he is not. A regular who is back on the bench but has not started
 again starts 49% of the time, his replacement 58% (97 cases).
 
 An injury list never says that someone will be in the squad. That is why a
 player who was cleared after one match is picked, and one who missed more is
 not. This last choice is partly judgement: if every cleared player were in the
-squad, picking those who missed two or three matches would be slightly better.
+squad, picking those who missed exactly two matches would be better.
 
 We could check only 13 players listed as questionable, all from 19 to 21 December
 2026. None of the seven who had missed the match before started, and three of

@@ -182,6 +182,28 @@ def test_a_rest_or_a_ban_is_not_a_long_injury():
     assert "P102" in eleven(entry).values() and entry["news"][0]["status"] == "back"
 
 
+@pytest.mark.parametrize("reason", ["Red Card", "National selection"])
+def test_a_longer_ban_that_has_ended_is_not_a_long_injury(reason):
+    lists = [injury_list(day, ("P102", reason)) for day in ("2026-12-05", "2026-12-06")]
+    entry = with_news(source(*[side(1)] * 4, missing(2, 13), missing(2, 13)), *lists, OTHERS_ONLY)
+    assert "P102" in eleven(entry).values()
+
+
+@pytest.mark.parametrize("doubt", [True, False])
+def test_being_listed_and_then_on_the_bench_is_not_a_start(doubt):
+    bench = side(1, swaps={2: 13}, bench=[(12, "G"), (2, "D")])
+    src = source(*[side(1)] * 4, missing(2, 13), missing(2, 13), bench)
+    for lists in ([], [OTHERS_ONLY]):
+        entry = with_news(src, injury_list("2026-12-07", ("P102", "Knee Injury", doubt)), *lists)
+        assert "P102" not in eleven(entry).values() and entry["contests"][0]["other"] == "P102"
+        assert "but was back on the bench on 7 December" in next(n["text"] for n in entry["news"] if n["name"] == "P102")
+
+
+def test_the_only_goalkeeper_is_not_said_to_be_left_out():
+    entry = with_news(source(*[side(1, bench=[(13, "D")])] * 4), injury_list("2026-12-05", ("P101", "Knee Injury")), day="2027-01-02")
+    assert "P101" in eleven(entry).values() and "nobody else for his place" in entry["news"][0]["text"]
+
+
 @pytest.mark.parametrize("listed, day", [("2026-12-14", "2026-12-14"), ("2026-12-04", "2026-12-14"), ("2026-12-04", "2026-12-20")])
 def test_a_doubtful_regular_who_already_missed_a_match_is_left_out(listed, day):
     src = source(side(1), side(1), side(1), missing(2, 13))  # not in the squad on 4 December
