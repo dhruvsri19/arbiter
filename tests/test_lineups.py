@@ -146,14 +146,54 @@ def test_a_doubt_is_picked_and_marked_only_if_he_is_a_clear_first_choice():
     assert "We still pick him" in entry["news"][0]["text"] and "We leave him out" in entry["news"][1]["text"]
 
 
-def test_a_returning_regular_comes_straight_back_in():
-    absent = side(1, swaps={2: 13}, bench=[(12, "G")])
-    src = source(side(1), side(1), side(1), absent, absent)
-    entry = with_news(src, injury_list("2026-12-04", ("P102", "Knee Injury")), injury_list("2026-12-14", ("Other", "Illness")))
+def missing(number, instead):
+    return side(1, swaps={number: instead}, bench=[(12, "G")])
+
+
+OTHERS_ONLY = injury_list("2026-12-14", ("Other", "Illness"))  # a complete list that no longer names the player
+
+
+def test_a_regular_who_missed_one_match_comes_straight_back_in():
+    src = source(side(1), side(1), side(1), side(1), missing(2, 13))
+    entry = with_news(src, injury_list("2026-12-05", ("P102", "Knee Injury")), OTHERS_ONLY)
     assert "P102" in eleven(entry).values() and entry["absent"] == []
     news = entry["news"][0]
     assert news["status"] == "back" and "is not on the list for the match on 14 December" in news["text"]
     assert "He is a regular, so we put him straight back in for P113." in news["text"]
+
+
+def test_a_regular_back_from_a_longer_injury_has_to_start_a_match_first():
+    absent = missing(2, 13)
+    lists = injury_list("2026-12-05", ("P102", "Knee Injury")), OTHERS_ONLY
+    on_the_bench = side(1, swaps={2: 13}, bench=[(12, "G"), (2, "D")])
+    for games in ([absent, absent], [absent, absent, on_the_bench]):
+        entry = with_news(source(*[side(1)] * 4, *games), *lists)
+        assert "P102" not in eleven(entry).values() and "P113" in eleven(entry).values()
+        assert [(c["pick"], c["other"]) for c in entry["contests"]] == [("P113", "P102")] and entry["absent"] == []
+        assert entry["news"][0]["status"] == "back"
+        assert "missed 2 matches or more often begins on the bench, so we wait until he has started again." in entry["news"][0]["text"]
+    entry = with_news(source(*[side(1)] * 4, absent, absent, side(1)), *lists)
+    assert "P102" in eleven(entry).values() and "P102" not in {n["name"] for n in entry["news"]}
+
+
+def test_a_rest_or_a_ban_is_not_a_long_injury():
+    absent = missing(2, 13)
+    entry = with_news(source(*[side(1)] * 4, absent, absent), injury_list("2026-12-06", ("P102", "Yellow Cards")))
+    assert "P102" in eleven(entry).values() and entry["news"][0]["status"] == "back"
+
+
+@pytest.mark.parametrize("listed, day", [("2026-12-14", "2026-12-14"), ("2026-12-04", "2026-12-14"), ("2026-12-04", "2026-12-20")])
+def test_a_doubtful_regular_who_already_missed_a_match_is_left_out(listed, day):
+    src = source(side(1), side(1), side(1), missing(2, 13))  # not in the squad on 4 December
+    entry = with_news(src, injury_list(listed, ("P102", "Knock", True)), day=day)
+    assert "P102" not in eleven(entry).values() and not any(p.get("doubt") for p in entry["players"])
+    assert [(c["pick"], c["other"]) for c in entry["contests"]] == [("P113", "P102")]
+    assert entry["news"][0]["status"] == "doubt" and " a doubt " in entry["news"][0]["text"]
+
+
+def test_an_old_doubt_about_a_player_who_missed_nothing_is_forgotten():
+    entry = with_news(source(*[side(1)] * 4), injury_list("2026-12-06", ("P102", "Knock", True), ("Stranger", "Knock", True)), day="2026-12-20")
+    assert "P102" in eleven(entry).values() and entry["news"] == []
 
 
 def test_a_returning_squad_player_is_a_close_call():
@@ -197,31 +237,23 @@ def test_a_list_asked_for_too_early_clears_nobody():
     assert with_news(src, early)["news_as_of"] is None  # nothing complete, so no claim about the others
 
 
-def test_an_old_list_is_told_but_no_longer_decides():
+def test_after_an_old_list_a_player_is_a_close_call_until_he_is_seen_again():
     out = injury_list("2026-12-04", ("P102", "Knee Injury"), ("P103", "Broken Leg"))
     src = source(side(1), side(1), side(1), side(1, swaps={2: 13, 3: 16}, bench=[(12, "G")]))
     entry = with_news(src, out, day="2027-01-02", competition="CL")  # an injury counts in every competition
-    assert "P102" in eleven(entry).values() and "P103" not in eleven(entry).values()
+    assert not {"P102", "P103"} & set(eleven(entry).values())
     text = {n["name"]: n["text"] for n in entry["news"]}
     assert text["P102"] == ("P102, a regular before his knee injury, was out on 4 December. That was 29 days before "
-                            "this match, so he may be fit again. We pick him because he started 3 of the last 4 "
-                            "matches we have, but he is a doubt.")
-    assert {n["name"]: n["status"] for n in entry["news"]} == {"P102": "doubt", "P103": "out"}
-    assert [p["name"] for p in entry["players"] if p.get("doubt")] == ["P102"]
+                            "this match, so he may be fit again. He is not in our eleven for now.")
+    assert {n["name"]: n["status"] for n in entry["news"]} == {"P102": "out", "P103": "out"}
+    assert "P102" in {c["other"] for c in entry["contests"]} and "P103" not in {c["other"] for c in entry["contests"]}
     assert "may be fit" not in text["P103"]
 
 
-@pytest.mark.parametrize("starts_injured, picked", [(2, False), (3, True)])
-def test_with_old_injury_news_a_near_tie_goes_to_the_fit_player(starts_injured, picked):
-    # P111 is hurt after the last match. P115 started the matches P111 did not: 2 or 1 of 4.
-    games = [side(1, swaps={11: 15})] * (4 - starts_injured) + [side(1)] * starts_injured
-    src = source(*games)
-    entry = with_news(src, injury_list("2026-12-05", ("P111", "Leg Injury")), day="2027-01-02")
-    assert ("P111" in eleven(entry).values()) == picked
-    assert entry["news"][0]["status"] == ("doubt" if picked else "out")
-    if not picked:
-        assert "P115" in eleven(entry).values() and entry["absent"] == []
-        assert [(c["pick"], c["other"]) for c in entry["contests"]] == [("P115", "P111")]
+def test_a_match_without_its_lineup_yet_counts_as_missed():
+    # Hurt after the last lineup we have, then listed out for a match we have no lineup of, then off the list.
+    entry = with_news(source(*[side(1)] * 3, missing(2, 13)), injury_list("2026-12-08", ("P102", "Knee Injury")), OTHERS_ONLY)
+    assert "P102" not in eleven(entry).values() and entry["news"][0]["status"] == "back"
 
 
 def test_a_match_that_is_still_to_come_is_not_told_in_the_past_tense():
