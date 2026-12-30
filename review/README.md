@@ -31,6 +31,9 @@ Known exceptions, neither caused by this work:
 Open for the owner: Santander and Crystal Palace concede the most corners in their leagues but get no corner instruction when the
 first-half one takes its place on the card.
 
+Since 30 December 2026 league forecasts also use shots on target. `score_checks.py` still holds the goals-only formula,
+so its D1 and D4 checks fit forecasts from before that date only.
+
 ## The checks do not run from a fresh clone
 They need `checks/data/`: frozen results, fixtures, lineups and injuries from the data providers, and the plans from before this work. Raw provider answers never go in this public repository, so that folder is left out. They also read `site/data/gameplans.json` and `lineups.json`, which the build makes and git ignores.
 With the data folder in place: `bash review/checks/run.sh`. `PROJECT_ROOT=...` checks another tree.

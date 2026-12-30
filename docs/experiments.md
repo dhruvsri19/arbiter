@@ -194,3 +194,52 @@ the same settings and was not tuned separately.
 zero. Adopted because it does no harm and recent form is
 something the owner wants the forecast to reflect. Both walk-forward backtests
 and published fixtures use the same adjustment.
+
+## 8. Shots on target, long and short term (30 December 2026): adopted
+
+**Idea.** Section 1 mixed shots on target into the fit and found a gain too small to
+trust in two leagues. This time we used nine leagues, and also let each team's
+recent shots move its next forecast.
+
+**Method.** Two changes, on top of the goal form of section 7:
+
+- *Fit.* 40% shots, 60% goals, the mix chosen in section 1 on 2021/22 to 2023/24, where it came
+  with a shorter half-life and a weaker prior. We kept the current two.
+- *Recent shots.* Each team's last 20 matches of shots on target, for and against,
+  next to the league average, with 4 average matches mixed in (set by judgement). Home average times
+  `own ** 0.2 * allowed by the opponent ** 0.14`, and the same for the away side.
+  The weights and the 20 matches were chosen on 2023/24 only, in all nine leagues.
+
+No rule for adopting it was written down beforehand, unlike in sections 1 to 3.
+Then came a walk-forward test on every match from August 2024 to 21 December 2026 in
+the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga,
+Belgian Pro League and Super Lig. Ranges resample whole match days. Several candidate ideas were compared on these same
+matches before this version was settled, so the gain may look slightly better than
+it is. The live track record stays the clean test.
+
+| Matches | Result log loss | Gain (95% range) | Exact-score log loss | Gain (95% range) |
+|---|---|---|---|---|
+| All nine (7,305) | 0.9838 to 0.9794 | +0.0044 (0.0030 to 0.0058) | 2.9392 to 2.9302 | +0.0090 (0.0068 to 0.0113) |
+| Premier League and La Liga (1,852) | 0.9880 to 0.9854 | +0.0026 (-0.0003 to 0.0055) | 2.8764 to 2.8699 | +0.0065 (0.0021 to 0.0110) |
+
+Over all nine leagues the likeliest result was right in 52.6% of matches instead of
+52.1% (range of the gain 0.1 to 0.9 points). The result gain is positive in each of the
+three seasons. For our two leagues alone, the range for results just includes zero.
+
+**Exact scores: no proven gain in the headline score.** It was right in 11.0% of
+matches instead of 10.8% in all nine leagues, and 11.6% instead of 11.5% in our two.
+Both could be luck. In our two leagues one of the three likeliest scores was right in
+34.0% instead of 34.8%, which could be luck too. Average bookmaker odds from a few
+days before the match, turned into scores the same way, got 12.4% in our two leagues
+and 11.7% in all nine, so with this headline rule even the bookmakers get about one in
+eight. Always taking the single likeliest score hits more often (13.8% in our two
+leagues, 14.3% with bookmaker odds), but mostly by saying 1-1: always saying 1-1 would
+get 13.4%.
+
+**Things that did not help.** Expected goals (half a season, nine leagues), rest days,
+a correction for how often each score happens, and other half-lives and priors.
+
+**Showing more unusual scores.** Real matches end 1-1, 1-0, 2-1, 1-2 or 0-1 in 43% of
+cases, but those are the likeliest single scores in most matches. Headlining the
+average score of the likeliest result gives far more variety (3-1 in 30% of matches)
+and is right in only 7.6% (nine leagues since August 2023).

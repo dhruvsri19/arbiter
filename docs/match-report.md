@@ -69,7 +69,8 @@ Built from the 25 earlier matches in the cache on 22 December 2026. The numbers
 under "lineup test" will move as more matches are downloaded.
 
 **Score.** Barcelona 48%, draw 22%, Real Madrid 29.5%, with 1.84 and 1.39 expected
-goals. The single likeliest score was 1-1, at just under 10%. It finished 4-3.
+goals (our model as it was before 30 December 2026, when it learned from goals only).
+The single likeliest score was 1-1, at just under 10%. It finished 4-3.
 Barcelona were favourites and won, but one match can't show that a model is good.
 
 **Lineups.** Correct starters out of 11:
@@ -124,7 +125,8 @@ The ones to trust least:
 ## Two different "expected goals"
 
 - **In the prediction** (1.84 for Barcelona), it is our model's forecast: the
-  average number of goals it expects in this match, worked out from past scores.
+  average number of goals it expects in this match, worked out from past scores
+  (and, since 30 December 2026, past shots on target).
 - **In the insights** (2.2 per match for Barcelona), it is API-Football's xG:
   how good the chances in matches already played were, shot by shot.
 

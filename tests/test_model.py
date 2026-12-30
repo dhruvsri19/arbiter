@@ -5,9 +5,10 @@ import pandas as pd
 import pytest
 from scipy.optimize import check_grad
 
-from footy.model import (FORM_MATCHES, FORM_PRIOR, FORM_WEIGHT, Model, adjust_for_form,
+from footy.model import (FORM_MATCHES, FORM_PRIOR, FORM_WEIGHT, SHOT_FORM_ATTACK, SHOT_FORM_DEFENCE,
+                         SHOT_FORM_MATCHES, SHOT_FORM_PRIOR, Model, adjust_for_form, adjust_for_shots,
                          at_neutral_ground, decay_weights, expected_goals, fit_model, form_history,
-                         goal_averages, likeliest_score, negative_log_posterior,
+                         goal_averages, goals_to_learn_from, likeliest_score, negative_log_posterior,
                          outcome_probabilities, score_grid, tau, top_scores)
 
 
@@ -33,14 +34,15 @@ def test_weight_halves_every_half_life_and_stays_positive():
     assert weights[3] > 0
 
 
+@pytest.mark.parametrize("learn", [lambda rng, size: (), lambda rng, size: rng.uniform(0, 3, (2, size))])
 @pytest.mark.parametrize("rho", [-0.12, 0.08, 0.9])  # 0.9 makes tau negative for some rows
-def test_gradient_matches_finite_differences(rho):
+def test_gradient_matches_finite_differences(rho, learn):
     rng = np.random.default_rng(1)
     n, size = 5, 80
     home = rng.integers(0, n, size)
     away = (home + rng.integers(1, n, size)) % n
     x, y = rng.integers(0, 3, size).astype(float), rng.integers(0, 3, size).astype(float)
-    args = (home, away, x, y, rng.uniform(0.2, 1, size), rng.normal(0, 0.2, n), 3.0)
+    args = (home, away, x, y, rng.uniform(0.2, 1, size), rng.normal(0, 0.2, n), 3.0, *learn(rng, size))
     params = np.concatenate([rng.normal(0, 0.2, 2 * n), [0.15, 0.25, rho]])
     gradient = negative_log_posterior(params, *args)[1]
     error = check_grad(lambda p: negative_log_posterior(p, *args)[0],
@@ -281,3 +283,63 @@ def test_form_ignores_matches_on_or_after_as_of_and_caps_at_last_ten():
 
     assert only_ten[0] == pytest.approx(with_extra[0])
     assert with_extra[1]["home"]["matches"] == FORM_MATCHES
+
+
+def with_shots(matches, shots):
+    return matches.assign(home_on_target=[h for h, _ in shots], away_on_target=[a for _, a in shots])
+
+
+def test_goals_to_learn_from_mixes_goals_and_shots_by_hand():
+    matches = with_shots(make_matches([("2025-01-01", "A", "B", 2, 0), ("2025-01-02", "B", "A", 1, 1),
+                                       ("2025-01-03", "A", "B", 5, 0)]), [(4, 4), (6, 2), (np.nan, 3)])
+    mixed, average = goals_to_learn_from(matches, np.array([1.0, 1.0, 1.0]), 0.4)
+    # 4 goals from 16 shots: a shot on target is worth 0.25 goals. The third match lacks shots.
+    assert mixed == pytest.approx(np.array([[0.6 * 2 + 0.4, 0.4], [0.6 + 0.6, 0.6 + 0.2], [5, 0]]))
+    assert mixed[:2].sum() == pytest.approx(4)
+    assert average == 4
+
+
+def test_without_shots_the_model_is_the_goals_only_one():
+    matches = make_matches([("2024-09-01", "A", "B", 2, 1), ("2024-09-08", "B", "A", 0, 1)])
+    cutoff = pd.Timestamp("2024-09-15")
+    plain = fit_model(matches, cutoff, "2425")
+    assert plain.shots is None
+    assert plain == fit_model(with_shots(matches, [(np.nan, np.nan)] * 2), cutoff, "2425")
+    assert plain.attack == fit_model(with_shots(matches, [(9, 1), (1, 9)]), cutoff, "2425", shot_weight=0).attack
+    assert adjust_for_shots(plain, form_history(matches), "A", "B", cutoff) == goal_averages(plain, "A", "B")
+
+
+def test_adjust_for_shots_matches_hand_calculation_and_ignores_the_future():
+    model = Model({"A": 0.2, "B": 0.0}, {"A": 0.1, "B": 0.0}, 0.1, 0.2, -0.1, shots=5.0)
+    matches = with_shots(make_matches([("2025-01-01", "A", "C", 0, 0), ("2025-01-05", "C", "A", 0, 0),
+                                       ("2025-01-06", "B", "C", 0, 0), ("2025-01-07", "C", "A", 0, 0),
+                                       ("2025-01-10", "A", "B", 0, 0)]), [(8, 2), (4, 9), (3, 7), (np.nan, 1), (50, 0)])
+    usual = 5 * SHOT_FORM_PRIOR
+    a_own, a_allowed = (8 + 9 + usual) / (10 + usual), (2 + 4 + usual) / (10 + usual)
+    b_own, b_allowed = (3 + usual) / (5 + usual), (7 + usual) / (5 + usual)
+    lam, mu = goal_averages(model, "A", "B")
+    assert adjust_for_shots(model, form_history(matches), "A", "B", pd.Timestamp("2025-01-10")) == pytest.approx(
+        (lam * a_own ** SHOT_FORM_ATTACK * b_allowed ** SHOT_FORM_DEFENCE, mu * b_own ** SHOT_FORM_ATTACK * a_allowed ** SHOT_FORM_DEFENCE))
+
+
+def test_shots_reach_both_the_fit_and_the_forecast():
+    rows = [(f"2025-01-{day:02d}", *pair, 1, 1) for day, pair in enumerate([("A", "B"), ("B", "A")] * 5, 1)]
+    level, cutoff = make_matches(rows), pd.Timestamp("2025-02-01")
+    shots = [(8, 2) if home == "A" else (2, 8) for _, home, *_ in rows]  # A shoots far more, the goals are level
+    history = with_shots(level, shots)
+    model, plain = fit_model(history, cutoff, "2425"), fit_model(level, cutoff, "2425")
+    assert plain.attack["A"] == pytest.approx(plain.attack["B"], abs=1e-3)
+    assert model.attack["A"] > model.attack["B"] + 0.05 and model.defence["A"] > model.defence["B"] + 0.05
+    (lam, mu), effect = adjust_for_form(model, form_history(history), "A", "B", cutoff)
+    without = adjust_for_shots(model, form_history(history), "A", "B", cutoff)
+    assert (effect["without"]["home"], effect["without"]["away"]) == without
+    assert without[0] > goal_averages(model, "A", "B")[0] and without[1] < goal_averages(model, "A", "B")[1]
+
+
+def test_only_the_last_matches_count_for_recent_shots():
+    model = Model({"A": 0.0, "B": 0.0}, {"A": 0.0, "B": 0.0}, 0.1, 0.2, -0.1, shots=5.0)
+    rows = [(f"2025-01-{day + 1:02d}", "A", "C", 0, 0) for day in range(SHOT_FORM_MATCHES + 3)]
+    shots = [(30, 0)] * 3 + [(6, 4)] * SHOT_FORM_MATCHES
+    cutoff, every = pd.Timestamp("2025-02-01"), with_shots(make_matches(rows), shots)
+    assert (adjust_for_shots(model, form_history(every), "A", "B", cutoff)
+            == adjust_for_shots(model, form_history(every.iloc[3:]), "A", "B", cutoff))
