@@ -28,6 +28,11 @@ HALF_LIFE_DAYS = 365   # a match this old counts half as much as one today
 PRIOR_STRENGTH = 8.0   # how firmly strengths are pulled towards their prior
 PROMOTED_PRIOR = -0.3  # starting attack and defence of a newly promoted team
 
+# Goals are rare and partly luck; shots on target are more common, so they show
+# sooner how well a team plays. The fit learns from a mix of the two. Chosen in
+# section 1 of docs/experiments.md and confirmed on nine leagues in section 8.
+SHOT_WEIGHT = 0.4      # 0 learns from goals only, 1 from shots on target only
+
 # Weak starting guesses, worth about one match of evidence. They only matter
 # when there is almost no data, where they stop the estimates running to
 # infinity. exp(0.2) = 1.2 goals per team, and exp(0.2) = 1.2x more at home.
@@ -44,12 +49,20 @@ FORM_MATCHES = 10
 FORM_WEIGHT = 0.1
 FORM_PRIOR = 15
 
+# Recent shots on target adjust them too. Chosen on 2023/24 in nine leagues (section 8).
+SHOT_FORM_MATCHES = 20
+SHOT_FORM_PRIOR = 4     # average matches mixed in, so that a few matches move little
+SHOT_FORM_ATTACK = 0.2     # weight of a team's own recent shots
+SHOT_FORM_DEFENCE = 0.14   # weight of the shots its opponent recently allowed
+
 
 @dataclass(frozen=True)
 class Model:
     """Fitted numbers. Teams missing from the dicts are treated as promoted.
 
     competitions is only set by europe.fit: {code: (base, home_advantage)}.
+    shots is the average number of shots on target per team and match, or None
+    without shot data (as in the Champions League): then shots change nothing.
     """
     attack: dict
     defence: dict
@@ -58,6 +71,7 @@ class Model:
     rho: float
     unseen: float = PROMOTED_PRIOR
     competitions: dict | None = None
+    shots: float | None = None
 
 
 def tau(x, y, lam, mu, rho):
@@ -76,7 +90,33 @@ def decay_weights(dates, as_of, half_life):
     return 0.5 ** (age_in_days / half_life)
 
 
-def negative_log_posterior(params, home, away, x, y, weights, prior_mean, prior_strength):
+def shots_on_target(matches):
+    """(home, away) shots on target as two columns, NaN where a match has none."""
+    columns = ["home_on_target", "away_on_target"]
+    if not set(columns) <= set(matches.columns):
+        return np.full((len(matches), 2), np.nan)
+    shots = matches[columns].to_numpy(dtype=float)
+    return np.where(np.isfinite(shots).all(axis=1)[:, None], shots, np.nan)
+
+
+def goals_to_learn_from(matches, weights, shot_weight):
+    """((home, away) goals mixed with the goals their shots usually bring, average shots).
+
+    The scoring rate per shot on target comes from the same matches, so the mix
+    keeps the total number of goals. Matches without shots keep their real goals.
+    """
+    goals, shots = matches[["home_goals", "away_goals"]].to_numpy(dtype=float), shots_on_target(matches)
+    known = np.isfinite(shots[:, 0])
+    total = weights[known] @ shots[known].sum(axis=1)
+    if total <= 0:
+        return goals, None
+    rate = weights[known] @ goals[known].sum(axis=1) / total
+    mixed = np.where(known[:, None], (1 - shot_weight) * goals + shot_weight * rate * shots, goals)
+    return mixed, float(total / (2 * weights[known].sum()))
+
+
+def negative_log_posterior(params, home, away, x, y, weights, prior_mean, prior_strength,
+                           learn_x=None, learn_y=None):
     """What the fit minimises, together with its gradient (slope).
 
     params = [attack of each team, defence of each team, base, home adv, rho].
@@ -85,11 +125,14 @@ def negative_log_posterior(params, home, away, x, y, weights, prior_mean, prior_
     The first part is the weighted log-likelihood: how well do these numbers
     explain the scores we saw? log(Poisson(x; lam)) = x*log(lam) - lam, minus
     log(x!), which is dropped because it doesn't depend on the parameters.
+    learn_x and learn_y take the place of the goals there when we also learn from
+    shots; they need not be whole numbers. tau always uses the real score.
 
     The second part (the "prior") charges strengths for moving away from
     prior_mean. A team with many matches can afford it; a team with few stays
     close to its prior. This is ridge regularisation.
     """
+    learn_x, learn_y = x if learn_x is None else learn_x, y if learn_y is None else learn_y
     n = len(prior_mean)
     attack, defence = params[:n], params[n:2 * n]
     base, home_advantage, rho = params[2 * n:]
@@ -104,7 +147,7 @@ def negative_log_posterior(params, home, away, x, y, weights, prior_mean, prior_
     safe_t = np.maximum(t, MIN_TAU)
     log_t = np.log(safe_t) + (t - safe_t) / MIN_TAU
 
-    log_likelihood = np.sum(weights * (x * log_lam - lam + y * log_mu - mu + log_t))
+    log_likelihood = np.sum(weights * (learn_x * log_lam - lam + learn_y * log_mu - mu + log_t))
     attack_gap, defence_gap = attack - prior_mean, defence - prior_mean
     base_gap, home_gap = base - TYPICAL_BASE, home_advantage - TYPICAL_HOME_ADVANTAGE
     penalty = 0.5 * (prior_strength * (attack_gap @ attack_gap + defence_gap @ defence_gap)
@@ -117,8 +160,8 @@ def negative_log_posterior(params, home, away, x, y, weights, prior_mean, prior_
     tau_by_log_lam = -lam * mu * rho * is_00 + lam * rho * is_01
     tau_by_log_mu = -lam * mu * rho * is_00 + mu * rho * is_10
     tau_by_rho = -lam * mu * is_00 + lam * is_01 + mu * is_10 - 1.0 * is_11
-    by_log_lam = weights * (x - lam + tau_by_log_lam / safe_t)
-    by_log_mu = weights * (y - mu + tau_by_log_mu / safe_t)
+    by_log_lam = weights * (learn_x - lam + tau_by_log_lam / safe_t)
+    by_log_mu = weights * (learn_y - mu + tau_by_log_mu / safe_t)
 
     # Each team's slope adds up its matches: bincount sums values per team.
     by_attack = np.bincount(home, by_log_lam, n) + np.bincount(away, by_log_mu, n)
@@ -134,7 +177,7 @@ def negative_log_posterior(params, home, away, x, y, weights, prior_mean, prior_
 
 
 def fit_model(matches, as_of, season, half_life=HALF_LIFE_DAYS,
-              prior_strength=PRIOR_STRENGTH, promoted_prior=PROMOTED_PRIOR):
+              prior_strength=PRIOR_STRENGTH, promoted_prior=PROMOTED_PRIOR, shot_weight=SHOT_WEIGHT):
     """Fit using only matches played before the date as_of.
 
     season is the one being predicted. A team that did not play in the season
@@ -154,6 +197,8 @@ def fit_model(matches, as_of, season, half_life=HALF_LIFE_DAYS,
         established = set(teams)  # no history, so we can't tell who is new
     prior_mean = np.array([0.0 if team in established else promoted_prior for team in teams])
 
+    weights = decay_weights(matches["date"], as_of, half_life)
+    learn, shots = goals_to_learn_from(matches, weights, shot_weight)
     start = np.concatenate([prior_mean, prior_mean, [TYPICAL_BASE, TYPICAL_HOME_ADVANTAGE, 0.0]])
     result = minimize(
         negative_log_posterior, start, jac=True, method="L-BFGS-B",
@@ -162,8 +207,7 @@ def fit_model(matches, as_of, season, half_life=HALF_LIFE_DAYS,
               matches["away"].map(number).to_numpy(dtype=int),
               matches["home_goals"].to_numpy(dtype=float),
               matches["away_goals"].to_numpy(dtype=float),
-              decay_weights(matches["date"], as_of, half_life),
-              prior_mean, prior_strength),
+              weights, prior_mean, prior_strength, learn[:, 0], learn[:, 1]),
     )
     if not np.all(np.isfinite(result.x)):
         raise RuntimeError(f"the model fit failed: {result.message}")
@@ -171,7 +215,7 @@ def fit_model(matches, as_of, season, half_life=HALF_LIFE_DAYS,
     return Model(
         attack=dict(zip(teams, result.x[:n].tolist())),
         defence=dict(zip(teams, result.x[n:2 * n].tolist())),
-        base=base, home_advantage=home_advantage, rho=rho, unseen=promoted_prior,
+        base=base, home_advantage=home_advantage, rho=rho, unseen=promoted_prior, shots=shots,
     )
 
 
@@ -226,14 +270,41 @@ def recent_goals(model, history, team, as_of):
     return total
 
 
+def recent_shots(model, history, team, as_of):
+    """(own, allowed) shots on target in a team's last matches, next to an average team's: 1.1 is 10% more."""
+    played = history.get(team, [])
+    own, allowed, count = 0.0, 0.0, 0
+    for match in reversed(played[:bisect_left(played, as_of, key=lambda match: match.date)]):  # never look at the future
+        shots = getattr(match, "home_on_target", np.nan), getattr(match, "away_on_target", np.nan)
+        if not np.isfinite(shots).all():
+            continue
+        us, them = (0, 1) if match.home == team else (1, 0)
+        own, allowed, count = own + shots[us], allowed + shots[them], count + 1
+        if count == SHOT_FORM_MATCHES:
+            break
+    usual = model.shots * (count + SHOT_FORM_PRIOR)
+    return (own + model.shots * SHOT_FORM_PRIOR) / usual, (allowed + model.shots * SHOT_FORM_PRIOR) / usual
+
+
+def adjust_for_shots(model, history, home, away, as_of):
+    """The goal averages, moved a little by both teams' recent shots on target."""
+    lam, mu = goal_averages(model, home, away)
+    if not model.shots:
+        return lam, mu
+    (ours, ours_allowed), (theirs, theirs_allowed) = (recent_shots(model, history, team, as_of) for team in (home, away))
+    return (lam * ours ** SHOT_FORM_ATTACK * theirs_allowed ** SHOT_FORM_DEFENCE,
+            mu * theirs ** SHOT_FORM_ATTACK * ours_allowed ** SHOT_FORM_DEFENCE)
+
+
 def adjust_for_form(model, history, home, away, as_of):
     """(home average, away average, the numbers behind them).
 
     A team that has scored more than expected lately gets a little more now, and
     so does the opponent of a team that has conceded more. FORM_PRIOR pulls each
-    ratio towards 1 and the small FORM_WEIGHT keeps the effect modest.
+    ratio towards 1 and the small FORM_WEIGHT keeps the effect modest. Recent
+    shots on target are already in "without": it leaves out the goals only.
     """
-    lam, mu = goal_averages(model, home, away)
+    lam, mu = adjust_for_shots(model, history, home, away, as_of)
     ours, theirs = (recent_goals(model, history, team, as_of) for team in (home, away))
 
     def ratio(form, side):

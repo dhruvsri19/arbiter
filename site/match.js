@@ -177,10 +177,10 @@ function renderModel(fixture) {
   const meetings = fixture.head_to_head ?? [];
   return part("Behind the score", el("div", "sides",
     block("What the model expects",
-      `Our model expects about ${number(goals.home)} goals for ${fixture.home} and ${number(goals.away)} for ${fixture.away}. It rates every team's attack and defence from years of results, counting recent ones most.`,
+      `Our model expects about ${number(goals.home)} goals for ${fixture.home} and ${number(goals.away)} for ${fixture.away}. It rates every team's attack and defence from years of ${fixture.uses_shots ? "results and shots on target" : "results"}, counting recent ones most.`,
       "Lineups shape the advice on this page but not the score: we have too few of them to prove they would improve it."),
     effect ? block("What form changed",
-      `Without the last ten matches it would have been ${number(effect.without.home, 2)} and ${number(effect.without.away, 2)}, instead of ${number(goals.home, 2)} and ${number(goals.away, 2)}. Form moves the forecast only a little, because in past seasons bigger adjustments made it worse.`,
+      `Without the goals of the last ten matches it would have been ${number(effect.without.home, 2)} and ${number(effect.without.away, 2)}, instead of ${number(goals.home, 2)} and ${number(goals.away, 2)}. Form moves the forecast only a little, because in past seasons bigger adjustments made it worse.`,
       more("The goals behind it", el("p", null, formSentence(fixture.home, effect.home, fixture.date)), el("p", null, formSentence(fixture.away, effect.away, fixture.date)))) : null,
     meetings.length ? block("Last meetings", el("ul", "meetings", ...meetings.map((m) => el("li", null,
       el("span", null, `${m.home} ${m.home_goals}–${m.away_goals} ${m.away}`), el("span", "quiet", formatShortDate(m.date)))))) : null));

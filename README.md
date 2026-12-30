@@ -96,13 +96,18 @@ The code is in `footy/model.py`.
 7. **The last ten matches move it a little.** Goals in each team's last ten are
    compared with what the model expected in those matches. Bigger nudges made past
    forecasts worse (`docs/experiments.md`, section 7).
+8. **In the leagues it also learns from shots on target.** They are more common than
+   goals, so they show sooner how well a team plays. In step 5 the goals are mixed
+   with 40% of what the shots usually bring, and each team's last 20 matches of
+   shots move the averages a little (section 8). Matches without shot data, and the
+   Champions League, use goals only.
 
 ## Form and head-to-heads
 
 Each fixture in the output includes both teams' recent league matches across
 seasons and their latest head-to-head meetings (`footy/form.py`). These are for
-display. The model already weights every past result by age, and uses the last ten
-only for the small adjustment above.
+display. The model already weights every past result by age, and uses recent
+matches only for the small adjustments above.
 
 ## The prediction ledger
 
@@ -181,13 +186,13 @@ Three forecasts are scored on exactly the same matches:
 
 ## Results
 
-Measured on 22 December 2026.
+Measured on 30 December 2026, on results up to 21 December.
 
 **Premier League**, 920 matches, 16 August 2024 to 21 December 2026
 
 | | Accuracy | Brier | Log loss |
 |---|---|---|---|
-| Model | 50.0% | 0.6021 | 1.0056 |
+| Model | 50.8% | 0.6005 | 1.0030 |
 | Bookmaker | 51.6% | 0.5963 | 0.9964 |
 | Baseline | 42.0% | 0.6570 | 1.0845 |
 
@@ -195,7 +200,7 @@ Measured on 22 December 2026.
 
 | | Accuracy | Brier | Log loss |
 |---|---|---|---|
-| Model | 52.6% | 0.5760 | 0.9711 |
+| Model | 52.8% | 0.5739 | 0.9680 |
 | Bookmaker | 55.3% | 0.5599 | 0.9472 |
 | Baseline | 45.8% | 0.6430 | 1.0646 |
 
@@ -205,7 +210,7 @@ great deal of betting money. Don't use this model to bet.
 
 ## Limits
 
-- It only sees final scores. It knows nothing about lineups, injuries,
+- It only sees final scores and shots on target. It knows nothing about lineups, injuries,
   suspensions, transfers, new managers, rest days or how much a match matters.
 - The likeliest exact score is usually wrong. It often has only a 10-15% chance,
   and it can be 1-1 even when one side is the favourite to win.

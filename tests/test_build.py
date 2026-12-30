@@ -66,7 +66,7 @@ def test_output_follows_the_contract(results, fixtures):
     assert league["backtest"]["to"] == league["trained_through"]
     assert league["track_record"].keys() == sample_league["track_record"].keys()
     for fixture, sample_fixture in zip(league["fixtures"], sample_league["fixtures"], strict=True):
-        assert fixture.keys() == sample_fixture.keys() | {"top_scores", "form_effect", "score_map"}
+        assert fixture.keys() == sample_fixture.keys() | {"top_scores", "form_effect", "score_map", "uses_shots"}
         assert sum(fixture["probs"].values()) == pytest.approx(1, abs=2e-4)
         assert all(round(p, 4) == p for p in fixture["probs"].values())
         assert len(fixture["top_scores"]) == 3
@@ -274,6 +274,13 @@ def test_predict_fixture_and_ledger_use_result_consistent_likely_score():
         prediction["likely_score"]["home"],
         prediction["likely_score"]["away"],
     )
+
+
+def test_a_forecast_says_whether_it_learned_from_shots(results, fixtures):
+    assert not run(results)[1]["leagues"][0]["fixtures"][0]["uses_shots"]  # these files have none
+    for path in results.glob("*.csv"):
+        pd.read_csv(path).assign(HST=5, AST=4).to_csv(path, index=False)
+    assert run(results)[1]["leagues"][0]["fixtures"][0]["uses_shots"]
 
 
 def test_newcomers_keep_unadjusted_expected_goals_in_form_effect(results, fixtures):
