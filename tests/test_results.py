@@ -92,6 +92,12 @@ def test_a_busy_service_is_asked_once_more(web, short_lists, monkeypatch, code):
         results.read("2627", "I1")
 
 
+def test_a_lost_connection_is_tried_once_more(web, monkeypatch):
+    monkeypatch.setenv("FOOTBALL_DATA_KEY", "test")
+    web[0]["/SA/"] = [TimeoutError("timed out")]
+    assert results.read("2627", "I1").empty
+
+
 def test_requests_are_spread_over_the_minute(web, monkeypatch):
     waits = []
     monkeypatch.setattr(results.time, "sleep", waits.append)

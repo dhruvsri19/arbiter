@@ -260,4 +260,4 @@ match, shots from seasons before its own were removed. Nothing was tuned.
 (Result log loss, lower is better.) Over nine leagues this season's shots gain 0.0040
 (95% range 0.0028 to 0.0052) on goals only. Having all shots would add 0.0004, which could be luck
 (-0.0007 to 0.0014). In our two leagues the likeliest result was right in 51.0%, 51.5% and
-51.8% of matches.
+51.8% of matches, and the gain on goals only, 0.0023, just includes zero (-0.0002 to 0.0047).

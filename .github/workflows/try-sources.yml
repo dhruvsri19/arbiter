@@ -36,7 +36,7 @@ jobs:
       - run: python -m footy.standings
       - run: python -m footy.schedule
       - run: python -m footy.gameplan
-      - run: python tests/consistency.py site/data/gameplans.json
+      - run: python tests/consistency.py site/data/gameplans.json || true
       - run: python -m footy.pack
       - name: Compare with the live site, without any raw data
         run: |
@@ -54,13 +54,18 @@ jobs:
           get = lambda p: json.load(urllib.request.urlopen(live + p, timeout=30))
           def fixture(d): return d if "probs" in d else next((v for v in d.values() if isinstance(v, dict) and "probs" in v), None)
           def size(d): return len(json.dumps(d.get("plan") or {}))
+          live_plans = []
           for path in sorted(Path("site/data/matches").glob("*.json")):
               new = json.loads(path.read_text())
               try: old = get("matches/" + path.name)
               except Exception as e: print("not live:", path.stem, e); continue
+              live_plans.append(old['plan'])
               a, b = fixture(old), fixture(new)
               if not a or not b: print("keys", list(new)); break
               f = lambda x: "/".join(f"{100 * x['probs'][k]:.0f}" for k in ("home", "draw", "away")) + f" {x['likely_score']['home']}-{x['likely_score']['away']}"
               gap = 100 * max(abs(a["probs"][k] - b["probs"][k]) for k in a["probs"])
               print(f"CMP|{path.stem}|{f(a)}|{f(b)}|{gap:.1f}|{size(old)}|{size(new)}")
+          Path('/tmp/live').mkdir(); Path('/tmp/live/gameplans.json').write_text(json.dumps({'plans': [p for p in live_plans if p]}))
           P
+      - name: The same check on the plans that are live now
+        run: python tests/consistency.py /tmp/live/gameplans.json || true

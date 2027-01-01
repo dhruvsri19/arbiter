@@ -151,7 +151,7 @@ The data uses three more secrets (**Settings > Secrets and variables > Actions**
 and the Champions League), `HIGHLIGHTLY_KEY` (Premier League and La Liga lineups, shots
 and xG, and the cups) and `API_FOOTBALL_KEY` (Champions League lineups and injuries). The first one is
 required: without it the job stops and the site stays as it was. Without one of the
-others, only that part is left out.
+others, only that part is left out (without Highlightly the forecasts also learn from goals only).
 Highlightly and API-Football each allow 100 requests a day, shared between this
 job and your computer, so don't also run the collector at home every day.
 
@@ -241,7 +241,7 @@ terms allow a public website (lineups and injuries: see `docs/lineups.md`):
   date for a while. That is why it is not used for this season.
 - Shots, corners, fouls and expected goals (Premier League and La Liga):
   [Highlightly](https://highlightly.net/). One request per match, 100 a day. If fewer
-  than 80% of a league's matches have them, the plans use goals only.
+  than 80% of a league's matches have them, the forecasts and plans use goals only.
 - Cups on the team pages (FA Cup, Carabao Cup, Copa del Rey, Europa League, Conference
   League, Community Shield, Spanish Super Cup): Highlightly, with the lineups' key and at
   most 10 requests a day (`footy/cups.py`). They are listed without a forecast or analysis.

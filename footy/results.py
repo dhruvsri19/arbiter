@@ -121,8 +121,8 @@ def org_matches(code, year, key):
         try:
             with urlopen(request, timeout=TIMEOUT) as response:
                 return json.load(response)["matches"]
-        except HTTPError as error:
-            if last_try or not (error.code == 429 or error.code >= 500):
+        except OSError as error:  # an answer with an error code, a timeout or a lost connection
+            if last_try or (isinstance(error, HTTPError) and error.code != 429 and error.code < 500):
                 raise
             time.sleep(60)  # this minute's requests are used up, or the service has a hiccup
 
