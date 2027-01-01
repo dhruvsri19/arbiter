@@ -1,6 +1,7 @@
 """Results come from sources that allow a public website, in one table."""
 import io
 import json
+from pathlib import Path
 from urllib.error import HTTPError
 
 import pandas as pd
@@ -194,6 +195,14 @@ def test_this_seasons_table_has_the_saved_numbers(web, short_lists, monkeypatch,
     web[0]["/PL/"] = [played("Arsenal FC", "Chelsea FC", (1, 0))]
     row, = results.read("2627", "E0").to_dict("records")
     assert (row["HxG"], row["AS"]) == (1.7, 6)
+    match, = data.load_matches("E0", ["2627"]).to_dict("records")  # what the forecasts learn from
+    assert (match["home_on_target"], match["away_on_target"]) == (6, 1)
+
+
+def test_the_daily_job_has_the_saved_shots_before_it_forecasts():
+    job = (Path(__file__).parent.parent / ".github/workflows/daily.yml").read_text(encoding="utf-8")
+    restored, built = job.index('tar -xzf "$RUNNER_TEMP/lineups.tgz"'), job.index("footy.build --record")
+    assert restored < built < job.index("footy.collect_lineups")
 
 
 def test_a_fixture_list_cut_short_is_refused(web, monkeypatch, capsys):

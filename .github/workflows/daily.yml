@@ -33,24 +33,8 @@ jobs:
       - name: Run tests
         run: python -m pytest
 
-      - name: Build predictions
-        env:
-          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
-        run: python -m footy.build --record
-
-      - name: Commit ledger if changed
-        run: |
-          if [ -f ledger/predictions.csv ]; then
-            git add ledger/predictions.csv
-            if ! git diff --cached --quiet -- ledger/predictions.csv; then
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git commit -m "Record daily predictions"
-              git push
-            fi
-          fi
-
-      # Lineups are an extra: if any of these steps fail, the site still updates.
+      # Before the predictions, which learn from the shots on target saved here.
+      # An extra: if any of the lineup steps fail, the site still updates.
       # Raw answers never go in the repo. They are kept between runs in the Actions
       # cache, which others may be able to read on a public repo, so it is encrypted.
       - name: Restore downloaded lineups
@@ -69,6 +53,23 @@ jobs:
         run: |
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:HIGHLIGHTLY_KEY -in lineups.enc -out "$RUNNER_TEMP/lineups.tgz"
           tar -xzf "$RUNNER_TEMP/lineups.tgz"
+
+      - name: Build predictions
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+        run: python -m footy.build --record
+
+      - name: Commit ledger if changed
+        run: |
+          if [ -f ledger/predictions.csv ]; then
+            git add ledger/predictions.csv
+            if ! git diff --cached --quiet -- ledger/predictions.csv; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git commit -m "Record daily predictions"
+              git push
+            fi
+          fi
 
       - name: Download new lineups
         continue-on-error: true

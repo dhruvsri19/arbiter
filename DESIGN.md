@@ -35,8 +35,9 @@ takes them on, and everything else is white, black or clear. There is no light v
   WebGL the browser's own blur and plain letters stand in.
 - **What it shows**: the favourites' next match, then the closest of the next ten matches of each
   competition, by scrolling (one scroll or swipe, however hard, is one match on: `site/onestep.js`) or with the glass buttons that carry the crests of the match they show.
-  Below: the next ten matches, the top four of each table, and the clubs to choose from. All
-  matches by league are on `matches.html`.
+  A league's glass button leads down to all its coming matches. Below: one league's matches, chosen
+  from the menu in the heading (ten at first), the top four of each table, where every team opens its
+  own page, and the clubs to choose from. The matches with their chances are on `matches.html`.
 - **Crests** stand without the white disc here, with a thin white edge so that dark ones are seen.
 - **Buttons**: one solid white button on each screen says where it leads. All others are glass.
 - **Motion**: the glass runs together, takes the next match's shares and parts again, and it grows

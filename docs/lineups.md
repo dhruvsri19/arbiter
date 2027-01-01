@@ -65,18 +65,19 @@ nobody, and the list of the match before still counts.
 | Status | Meaning | In the eleven? |
 |---|---|---|
 | `out` | listed as missing and not cleared since | never |
-| `doubt` | listed as questionable, sent off with a ban of unknown length, or picked in spite of old injury news | only a clear regular or a player with old news, marked `"doubt": true` |
-| `back` | on an earlier list but not on a newer complete one, or seen again after two or more missed squads | only a clear regular; others who have started are a close call |
+| `doubt` | listed as questionable, or sent off with a ban of unknown length | only a clear regular who has not missed a match with it, marked `"doubt": true` |
+| `back` | on an earlier list but not on a newer complete one, or seen again after two or more missed squads | only a clear regular who missed at most one match; others who have started are a close call |
 
 - **Clear regular**: started 3 or more matches, and at least 75% of those he was
   in the squad for. The matches a returning regular missed do not count against him.
 - **A list for the previous match** is often the newest there is. The text says
   so, and adds that the player may have recovered.
-- **Old lists.** After 10 days an injury is still shown, with its date, but no
-  longer keeps a player out: if we pick him, he is a `doubt`. But he needs at
-  least two more starts than the fit player who would replace him; otherwise the
-  fit one plays and he is a close call. If he also missed the last two squads he stays out
-  of the eleven and becomes a close call.
+- **Coming back from injury.** A regular who has missed two matches or more since
+  his last start is not picked until he has started again. One who is still a
+  doubt after missing a match is not picked either. Both are close calls. This
+  is not for bans and rests: those players are fit. The numbers are below.
+- **Old lists.** After 10 days without news of a listed player we say that he may
+  be fit again. He stays out of the eleven until he is seen, as a close call.
 - **Long-term injuries** (cruciate ligament, Achilles, broken bones, surgery)
   never end because a list is silent. The player has to be in a squad again.
 - **More than three returns at once** from one list are not believed: we treat
@@ -94,6 +95,38 @@ nobody, and the list of the match before still counts.
 
 The accuracy below was measured without injury lists, because we have none for
 past matches. We expect them to help, but have not shown it.
+
+### Do regulars start straight after an injury?
+
+Mostly not. Measured on 30 December 2026 on 1,517 matches of 2015/16 (Premier
+League, La Liga, Serie A and Ligue 1, StatsBomb open data). "Regular" is the
+clear regular above. The data does not say why someone was missing, so bans of
+one match are in it, but in the rows from 1 on not absences after a red card.
+
+| Squads missed in a row | Times | Started the next match | Started, if he was in that squad |
+|---|---|---|---|
+| none | 22,643 | 80% | 88% |
+| 1 | 1,771 | 45% | 78% |
+| 2 | 732 | 21% | 61% |
+| 3 | 457 | 13% | 50% |
+| 4 | 335 | 14% | 56% |
+| 5 or more | 569 | 8% | 44% |
+
+We then replayed those matches with this method. When nothing is known about the
+missing regular, the man who would come in for him starts more often: 55% against
+47% after one missed match, 61% against 23% after two. When the regular is known
+to be in the squad, he is still the better guess after two missed matches (65%
+against 49%). From three on it is about even, and from five he is not. A regular who is back on the bench but has not started
+again starts 49% of the time, his replacement 58% (97 cases).
+
+An injury list never says that someone will be in the squad. That is why a
+player who was cleared after one match is picked, and one who missed more is
+not. This last choice is partly judgement: if every cleared player were in the
+squad, picking those who missed exactly two matches would be better.
+
+We could check only 13 players listed as questionable, all from 19 to 21 December
+2026. None of the seven who had missed the match before started, and three of
+the other six did. That is weak evidence, but it points the same way.
 
 ## Which way is left
 

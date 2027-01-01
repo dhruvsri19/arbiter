@@ -101,7 +101,9 @@ def run_backtest(matches):
 #     python3 -m footy.backtest
 # It tries every combination below with the same walk-forward method on seasons
 # 2021/22 to 2023/24, for both leagues together, and ranks them by log loss.
-# The backtest we publish starts in 2024/25, so it never influenced the choice.
+# It leaves shots on target out, because the model had none when they were chosen.
+# The backtest we publish starts in 2024/25, so it never influenced these three.
+# Later ideas were compared on it: see docs/experiments.md.
 
 TUNING_SEASONS = ["1920", "2021", "2122", "2223", "2324"]  # the first two are history only
 TUNING_GRID = list(itertools.product(
@@ -116,7 +118,8 @@ def tuning_log_loss(settings, leagues):
     probs, results = [], []
     for matches in leagues:
         rows, model, _ = walk_forward(matches, "2122", half_life=half_life,
-                                      prior_strength=prior_strength, promoted_prior=promoted_prior)
+                                      prior_strength=prior_strength, promoted_prior=promoted_prior,
+                                      shot_weight=0)
         probs.append(model)
         results.extend(rows["result"])
     return metrics(np.concatenate(probs), results)["log_loss"]

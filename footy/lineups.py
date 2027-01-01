@@ -21,7 +21,7 @@ import statistics
 import sys
 import zlib
 from collections import Counter, defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -43,7 +43,6 @@ UNKNOWN_PLACE_CREDIT = 0.5  # what a start is worth anywhere if we don't know th
 MAX_SPACING = 0.3        # neighbours in a line are at most this far apart (0 to 1 is the pitch's width)
 CLOSE_CALL = 1.0         # a gap smaller than one start last match is a close call
 MAX_CONTESTS = 3
-CLEARLY_MORE_STARTS = 2  # what a player with old injury news needs over a fit one
 
 LOW_MATCHES = 3          # fewer matches than this: confidence is low
 GOOD_MATCHES = 5         # good confidence needs this many matches...
@@ -535,37 +534,14 @@ def judge_news(items, games, team):
             continue  # shown, but it does not touch the eleven
         regular = injuries.is_clear_regular(item.player, squads)
         started = any(item.player in s.starters for s in squads)
-        if item.old and item.status == "out":
-            # He has had time to recover, so the list no longer keeps him out. If
-            # his missed squads do, he is at least a close call.
-            if started:
-                returning.add(item.player)
-            continue
-        if item.status == "out" or not regular:
+        if item.status == "out" or not regular or injuries.must_wait(item):
             out.add(item.player)
-            if item.status != "out" and started:
+            # On his way back, or hurt long enough ago to have recovered: a close call.
+            if started and (item.status != "out" or item.old):
                 returning.add(item.player)
         elif item.status == "back":
             back.add(item.player)
     return frozenset(out), frozenset(back), frozenset(returning)
-
-
-def prefer_fit(old_news, pick, starts):
-    """The players with old injury news who should make way for a fit one.
-
-    We don't know if they have recovered, so each needs clearly more starts than
-    whoever would come in for him. Fewest starts are judged first, because the
-    choice for one can change who is left to replace the next.
-    """
-    rested = frozenset()
-    for player in sorted(old_news & set(starts), key=lambda p: (starts[p], p)):
-        eleven = set(pick(without=rested)[1].values())
-        if player not in eleven:
-            continue
-        comes_in = set(pick(without=rested | {player})[1].values()) - eleven
-        if all(starts[player] - starts[fit] < CLEARLY_MORE_STARTS for fit in comes_in):
-            rested |= {player}
-    return rested
 
 
 def squads_of(games, team):
@@ -596,7 +572,7 @@ def write_news(items, games, team, day, picked, pick_without, starts, names):
             "name": name, "status": item.status, "reason": item.reason or "no reason published", "as_of": item.as_of,
             "starts": None if player is injuries.UNSURE else started, "of": len(games),
             "text": injuries.tell(item, name, known and injuries.is_clear_regular(player, squads), day,
-                                  len(games), started, known and player in chosen, rival)})
+                                  len(games), known and player in chosen, rival)})
     order = {"out": 0, "doubt": 1, "back": 2}
     return sorted(entries, key=lambda e: (-(e["starts"] or 0), order[e["status"]], e["name"]))[:MAX_NEWS]
 
@@ -633,13 +609,7 @@ def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0"
     if picked is None:
         return "no formation listed in its lineups"
     starts = Counter(player for match in matches for player in tactics.starter_ids(match, team))
-    old_news = {item.player for item in items if item.old and item.status == "out"}
-    rested = prefer_fit(old_news, pick, starts)
-    picked = pick(without=rested)
     formation, eleven, credit, out = picked
-    # Picking someone in spite of old injury news makes him a doubt, not "out".
-    items = [replace(item, status="doubt") if item.status == "out" and item.old and item.player in eleven.values()
-             else item for item in items]
     if days_between(games[-1].day, day) > injuries.OLD_DAYS:
         # Whoever missed the last two squads has had time to return: close calls.
         started = set().union(*(tactics.starter_ids(match, team) for match in matches))
@@ -655,9 +625,9 @@ def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0"
     listed = {item.player: f"{item.reason.lower() or 'no reason published'}, listed as "
                            f"{'out' if item.status == 'out' else 'a doubt'} for the match on {injuries.spoken(item.as_of)}"
               for item in items if item.status != "back"}
-    # Players on their way back, or left out on a near tie, are close calls, not absentees.
+    # Players on their way back are close calls, not absentees.
     coming_back = {item.player for item in items if item.status == "back"}
-    absent = find_absent(games, team, out - coming_back - rested, listed, starts, names)
+    absent = find_absent(games, team, out - coming_back, listed, starts, names)
     doubts = {item.player for item in items if item.status == "doubt"}
     advice = (cover_advice(games, team, eleven, absent, pick, starts, names)
               + bench_advice(games, team, eleven, out, names)
@@ -676,7 +646,7 @@ def suggest(source, team, side, day, ban_applies, team_list=(), competition="E0"
         "contests": find_contests(formation, eleven, credit, out, returning, starts, names),
         "absent": [{"name": names[player], "reason": reason} for player, reason in absent],
         "advice": advice[:MAX_ADVICE],
-        "news": write_news(items, games, team, day, picked, lambda player: pick(without=rested | {player}), starts, names),
+        "news": write_news(items, games, team, day, picked, lambda player: pick(without={player}), starts, names),
         # An early list alone says too little to be called "the" news.
         "news_as_of": max((entry["day"] for entry in lists if entry["complete"]), default=None),
         "confidence": confidence, "confidence_reason": why, "source": source.name,

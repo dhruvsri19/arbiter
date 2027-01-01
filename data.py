@@ -17,14 +17,17 @@ COLUMNS = {
 
 # Expected goals. Only from 2026/27 on; blank before that.
 XG_COLUMNS = {"HxG": "home_xg", "AxG": "away_xg"}
+# Shots on target. Blank if a file doesn't have them.
+SHOT_COLUMNS = {"HST": "home_on_target", "AST": "away_on_target"}
+EXTRA_COLUMNS = {**XG_COLUMNS, **SHOT_COLUMNS}
 
 
 def load_matches(league="E0", seasons=SEASONS):
     frames = []
     for season in seasons:
         df = results.read(season, league)
-        xg = df.reindex(columns=list(XG_COLUMNS)).apply(pd.to_numeric, errors="coerce")
-        df = df.reindex(columns=list(COLUMNS)).join(xg).rename(columns={**COLUMNS, **XG_COLUMNS})
+        extra = df.reindex(columns=list(EXTRA_COLUMNS)).apply(pd.to_numeric, errors="coerce")
+        df = df.reindex(columns=list(COLUMNS)).join(extra).rename(columns={**COLUMNS, **EXTRA_COLUMNS})
         df["season"] = season
         frames.append(df)
     matches = pd.concat(frames, ignore_index=True)

@@ -292,7 +292,7 @@ def F2_news_is_what_the_lists_say():
             if not rows: bad.append("not on that list: " + x); continue
             r = rows[-1]
             if not in_reason(n, r) and not any(in_reason(n, e) and any(k in e["reason"].lower() for k in LONG) for q in ls if q["day"] < n["as_of"] for e in q["rows"] if same_player(e["name"], n["name"])): bad.append(f"reason, list says {r['reason']}: " + x)
-            if n["status"] == "out" and r["type"] != "Missing Fixture" or n["status"] == "doubt" and r["type"] != "Questionable" and not any(k in r["reason"].lower() for k in BAN) and not (gap(n["as_of"], day) > 10 and n["name"] in picked): bad.append(f"list says {r['type']}: " + x)
+            if n["status"] == "out" and r["type"] != "Missing Fixture" or n["status"] == "doubt" and r["type"] != "Questionable" and not any(k in r["reason"].lower() for k in BAN): bad.append(f"list says {r['type']}: " + x)
             if [q for q in ls if q["day"] > n["as_of"] and any(same_player(e["name"], n["name"]) for e in q["rows"])]: bad.append("a newer list has him: " + x)
             if any(k in r["reason"].lower() for k in BAN) and next(q["comp"] for q in ls if q["day"] == n["as_of"]) != code: bad.append("a ban from another competition: " + x)
             # the sentence
@@ -317,7 +317,7 @@ def F2_news_is_what_the_lists_say():
 
 @check
 def F3_no_injured_player_in_an_eleven():
-    "nobody listed as missing by the newest complete list, or by an early list for this very match, is picked, unless that list is over 10 days old or he has played since; long-term injuries never"
+    "nobody listed as missing by the newest complete list, or by an early list for this very match, is picked, unless he has played since"
     bad = []
     for l, t in entries():
         code, f = FIX[l["id"]]; day = f["date"]; gs = past(t, day); ls = [q for q in team_lists(t["name"]) if q["day"] <= day and gap(q["day"], day) <= 35]
@@ -325,8 +325,7 @@ def F3_no_injured_player_in_an_eleven():
         for q in ls:
             if q["day"] != newest and not (newest is None or q["day"] > newest): continue
             for r in q["rows"]:
-                long = any(k in r["reason"].lower() for k in LONG) and "nose" not in r["reason"].lower()
-                if r["type"] != "Missing Fixture" or gap(q["day"], day) > 10 and not long: continue
+                if r["type"] != "Missing Fixture": continue
                 if any(k in r["reason"].lower() for k in (*BAN, "loan", "rest", "coach", "national")) and (q["day"] != day or q["comp"] != code): continue
                 for p in t["players"]:
                     if same_player(r["name"], p["name"]) and sum(same_player(r["name"], v) for v in ids_of(gs)) == 1:
@@ -349,31 +348,19 @@ def F_regulars_are_mentioned():
 
 
 @check
-def F_old_news_needs_more_starts():
-    "a player we pick in spite of old injury news has at least 2 more starts than someone who would come in for him (found by marking him as long-term injured and running the command again)"
-    jobs = defaultdict(list)
+def F_no_regular_straight_back_from_a_long_absence():
+    "nobody we pick has missed a match while still a doubt, or two or more before being cleared or benched, since his last start (bans and rests aside)"
+    bad = []; seen = 0
     for l, t in entries():
+        gs = past(t, FIX[l["id"]][1]["date"]); ids = ids_of(gs); picked = {p["name"] for p in t["players"]}
         for n in t["news"]:
-            if n["status"] == "doubt" and n["name"] in {p["name"] for p in t["players"]} and "but he is a doubt" in n["text"]: jobs[t["name"]].append(n["name"])
-    jobs = {k: sorted(set(v)) for k, v in jobs.items()}; assert jobs, "no such player in the data (check problem)"; bad = []
-    for turn in range(max(map(len, jobs.values()))):
-        gone = {k: v[turn] for k, v in jobs.items() if len(v) > turn}
-        with tempfile.TemporaryDirectory() as tmp:
-            c = Path(tmp) / "cache"; shutil.copytree(CACHE, c)
-            for f in (c / "injuries").glob("*.json"):
-                rows = json.loads(f.read_text())
-                for r in rows:
-                    if any(NAMES.get(plain(r["team"]["name"]), plain(r["team"]["name"])) == k and same_player(r["player"]["name"], v) for k, v in gone.items()): r["player"]["reason"] = "Knee Injury - ACL"
-                f.write_text(json.dumps(rows))
-            code, d, err = plan_run(module="footy.lineups", extra=("--cache", str(c))); assert code == 0, err[-300:]
-        after = {(l["id"], t["name"]): t for l, t in entries(d)}
-        for l, t in entries():
-            who = gone.get(t["name"]); ps = {p["name"]: p["starts"] for p in t["players"]}
-            if who not in ps or not any(n["name"] == who and "but he is a doubt" in n["text"] for n in t["news"]): continue
-            new = {p["name"]: p["starts"] for p in after[l["id"], t["name"]]["players"]}; come = {k: v for k, v in new.items() if k not in ps}
-            assert who not in new and come, f"{who} still picked (check problem)"
-            if ps[who] - min(come.values()) < 2: bad.append(f"{l['id']} {t['name']}: {who} ({ps[who]} starts) kept ahead of {come}")
-    some(bad)
+            if n["name"] not in ids or n["status"] == "out" or any(k in n["reason"].lower() for k in (*BAN, "loan", "rest", "coach", "national", "personal", "inactive", "transfer")): continue
+            p = ids[n["name"]]; since = []
+            for g in gs: since = [] if p in starters(g) else since + [p not in g["names"]]
+            missed = sum(since) + (n["status"] == "back" and gs[-1]["date"] < n["as_of"] < TODAY)
+            seen += missed > 0
+            if n["name"] in picked and missed >= (2 if n["status"] == "back" else 1): bad.append(f"{l['id']} {t['name']}: {n['name']} missed {missed}: {n['text']}")
+    assert seen, "nobody like that in the data (check problem)"; some(bad)
 
 
 def made_up(lists, day="2026-12-26", second=None):
@@ -415,14 +402,14 @@ def F4_who_is_back():
 
 @check
 def F3_made_up_lists():
-    "for the coming match: out is not picked; a doubtful regular is, and marked; a ban counts only in its own competition; old lists stop deciding; a damaged list is skipped; an unclear name changes nothing"
+    "for the coming match: out is not picked; a doubtful regular is, and marked; a ban counts only in its own competition; an old list still leaves him out, as a close call; a damaged list is skipped; an unclear name changes nothing"
     base = made_up({})[("E0", "Aston Villa")]; star = max((p for p in base["players"] if p["position"] != "G" and p["starts"] == p["of"]), key=lambda p: len(p["name"]))["name"]; key = ("E0", "Aston Villa")
     d = made_up({f"{VILLA_NEXT}_2026-12-23": [(star, OUT, "Muscle Injury")]})[key]; assert star not in eleven(d) and news(d)[star] == "out" and len(d["players"]) == 11, "out for this match, still picked"
     d = made_up({f"{VILLA_NEXT}_2026-12-25": [(star, "Questionable", "Muscle Injury")]})[key]; assert star in eleven(d) and next(p for p in d["players"] if p["name"] == star).get("doubt") is True, "doubtful regular"
     both = {"E0": [("2026-12-26", "Aston Villa", "Leeds")], "CL": [("2026-12-27", "Aston Villa", "Dortmund")]}
     d = made_up({f"{VILLA_NEXT}_2026-12-26": [(star, OUT, "Red Card")]}, second=both); assert star not in eleven(d[key]) and star in eleven(d[("CL", "Aston Villa")]) and star not in news(d[("CL", "Aston Villa")]), "a league ban in Europe"
     d = made_up({f"{VILLA_NEXT}_2026-12-26": [(star, OUT, "Muscle Injury")]}, second=both); assert star not in eleven(d[("CL", "Aston Villa")]), "an injury counts everywhere"
-    d = made_up({f"{VILLA_NEXT}_2026-12-26": [(star, OUT, "Muscle Injury")]}, second={"E0": [("2027-01-08", "Aston Villa", "Leeds")]})[key]; assert star in eleven(d) and "may be fit" in d["news"][0]["text"] and d["news"][0]["status"] == "doubt" and "was" not in d["news"][0]["text"].split(".")[0], "13 days old"
+    d = made_up({f"{VILLA_NEXT}_2026-12-26": [(star, OUT, "Muscle Injury")]}, second={"E0": [("2027-01-08", "Aston Villa", "Leeds")]})[key]; assert star not in eleven(d) and "may be fit" in d["news"][0]["text"] and d["news"][0]["status"] == "out" and "was" not in d["news"][0]["text"].split(".")[0], "13 days old"
     d = made_up({f"{VILLA_NEXT}_2026-12-26": '{"half', f"{VILLA_LAST}": "[1, 2]"})[key]; assert eleven(d) == eleven(base), "damaged lists"
     odd = "X. " + star.split()[-1]; d = made_up({f"{VILLA_NEXT}_2026-12-26": [(odd, OUT, "Muscle Injury")]})[key]; assert eleven(d) == eleven(base) and ("could not match" in str(d["news"]) or star.split()[-1] == star), f"{odd}: {d['news']}"
 
