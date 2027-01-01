@@ -17,5 +17,5 @@
 - A regular who has missed two matches or more rarely starts the next one: he is a close call, not a pick (docs/lineups.md).
 - A fact in a sentence is a claim. New wording with numbers needs an independent recalculation before it is published, and `python3 tests/consistency.py site/data/gameplans.json` must find 0 contradictions.
 - Pages read only what `footy/pack.py` writes. After changing any data step, run `python3 -m footy.pack`.
-- Order of the data steps: build, collect_lineups, lineups, standings, schedule, gameplan (which also writes the past matches), pack. The free lineup limits (100 a day each) reset at 05:30 IST.
+- Order of the data steps: build, collect_lineups, lineups, standings, schedule, gameplan (which also writes the past matches), pack. Build reads the shots that earlier runs saved in `api_cache/`, so the daily job restores that first. The free lineup limits (100 a day each) reset at 05:30 IST.
 - Run test commands with `set -o pipefail`: `| tail` hides a failure.

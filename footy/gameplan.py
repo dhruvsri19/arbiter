@@ -361,10 +361,18 @@ class Sources:
             found = [self.in_europe(name, team, date) for name, team in zip(names, found)]
         missing = [name for name, team in zip(names, found) if not team]
         if not missing:
-            return found, None
+            return (self.on_equal_terms(found) if code == CL else found), None
         failed = [LEAGUE_NAMES[league] for league in (*codes, CL) if league in self.failed]
         return None, (f"no league statistics for {' or '.join(missing)}"
                       + (f"; could not read {', '.join(failed)}" if failed else ""))
+
+    def on_equal_terms(self, teams):
+        """Both teams rated on the same measures: some leagues have goals only, others also shots and xG.
+
+        A shot count with nothing to set against it can't become advice about this opponent.
+        """
+        shared = set(teams[0]["ratings"]) & set(teams[1]["ratings"])
+        return [{**team, "ratings": {key: rating for key, rating in team["ratings"].items() if key in shared}} for team in teams]
 
     def in_europe(self, name, domestic, date):
         """Rate a team on this season's Champions League matches, as its opponent has no league statistics.

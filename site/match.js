@@ -177,7 +177,7 @@ function renderModel(fixture) {
   const meetings = fixture.head_to_head ?? [];
   return part("Behind the score", el("div", "sides",
     block("What the model expects",
-      `Our model expects about ${number(goals.home)} goals for ${fixture.home} and ${number(goals.away)} for ${fixture.away}. It rates every team's attack and defence from years of ${fixture.uses_shots ? "results and shots on target" : "results"}, counting recent ones most.`,
+      `Our model expects about ${number(goals.home)} goals for ${fixture.home} and ${number(goals.away)} for ${fixture.away}. It rates every team's attack and defence from years of ${fixture.uses_shots ? "results, and from this season's shots on target" : "results"}, counting recent ones most.`,
       "Lineups shape the advice on this page but not the score: we have too few of them to prove they would improve it."),
     effect ? block("What form changed",
       `${fixture.uses_shots ? "Recent shots on target are already part of this. " : ""}Without the adjustment for goals in the last ten matches it would have been ${number(effect.without.home, 2)} and ${number(effect.without.away, 2)}, instead of ${number(goals.home, 2)} and ${number(goals.away, 2)}. Form moves the forecast only a little, because in past seasons bigger adjustments made it worse.`,

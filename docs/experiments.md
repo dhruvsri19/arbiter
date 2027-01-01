@@ -243,3 +243,21 @@ a correction for how often each score happens, and other half-lives and priors.
 cases, but those are the likeliest single scores in most matches. Headlining the
 average score of the likeliest result gives far more variety (3-1 in 30% of matches)
 and is right in only 7.6% (nine leagues since August 2023).
+
+## 9. Only this season's shots (1 January 2027): kept
+
+**Why.** The sources we use since then have shots on target for the current season only. Does
+section 8 still help without the earlier seasons' shots?
+
+**Method.** The walk-forward test of section 8 again, same matches and settings. For each
+match, shots from seasons before its own were removed. Nothing was tuned.
+
+| Matches | Goals only | This season's shots | All shots |
+|---|---|---|---|
+| All nine (7,305) | 0.9838 | 0.9798 | 0.9794 |
+| Premier League and La Liga (1,852) | 0.9880 | 0.9857 | 0.9854 |
+
+(Result log loss, lower is better.) Over nine leagues this season's shots gain 0.0040
+(95% range 0.0028 to 0.0052) on goals only. Having all shots would add 0.0004, which could be luck
+(-0.0007 to 0.0014). In our two leagues the likeliest result was right in 51.0%, 51.5% and
+51.8% of matches, and the gain on goals only, 0.0023, just includes zero (-0.0002 to 0.0047).

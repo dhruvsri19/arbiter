@@ -12,13 +12,10 @@ is, it cancels out when two of its teams meet. Champions League matches between
 leagues measure the first. Everything is fitted together, with recent matches
 counting more, as in footy/model.py.
 
-Champions League results come from football-data.org, domestic ones from
-football-data.co.uk.
+Champions League results come from football-data.org, and domestic ones through
+footy/results.py. A club from a league that is not there counts as OTHER.
 """
-import json
 import sys
-from concurrent.futures import ThreadPoolExecutor
-from urllib.request import Request, urlopen
 
 import numpy as np
 import pandas as pd
@@ -26,6 +23,7 @@ from scipy.optimize import minimize, minimize_scalar
 from scipy.sparse import csr_matrix, diags, hstack, vstack
 
 from check_api_football import read_key
+from footy import results
 from footy.backtest import OUTCOMES, metrics
 from footy.model import (HALF_LIFE_DAYS, MIN_TAU, PRIOR_STRENGTH, RHO_LIMIT, TYPICAL_BASE,
                          TYPICAL_HOME_ADVANTAGE, Model, adjust_for_form, at_neutral_ground,
@@ -33,13 +31,9 @@ from footy.model import (HALF_LIFE_DAYS, MIN_TAU, PRIOR_STRENGTH, RHO_LIMIT, TYP
 
 CL = "CL"
 OTHER = "other"  # the "league" of teams whose domestic results we don't have
-CL_URL = "https://api.football-data.org/v4/competitions/CL/matches?season={year}"
 CL_YEARS = [2023, 2024, 2025, 2026]  # the free plan starts at 2023/24
 SEASONS = ["2223", "2324", "2425", "2526", "2627"]
-MAIN_URL = "https://www.football-data.co.uk/mmz4281/{season}/{league}.csv"
-MAIN_LEAGUES = ["E0", "SP1", "I1", "D1", "F1", "N1", "P1", "B1", "T1", "G1", "SC0"]
-EXTRA_URL = "https://www.football-data.co.uk/new/{league}.csv"  # one file for all seasons
-EXTRA_LEAGUES = ["AUT", "NOR", "DNK", "SWZ"]
+MAIN_LEAGUES = list(results.LEAGUES)
 FIRST_DAY = "2022-07-01"
 DAYS_AHEAD = 35
 
@@ -48,8 +42,8 @@ DAYS_AHEAD = 35
 LEAGUE_PRIOR = 2.0       # weaker than PRIOR_STRENGTH, so leagues can differ more easily
 COMPETITION_PRIOR = 5.0  # for each competition's scoring level and home advantage
 
-# football-data.org name -> football-data.co.uk name. Teams missing here keep
-# their name and count as OTHER.
+# football-data.org name -> the name used on the site. Teams missing here keep
+# their name.
 TEAM_NAMES = {
     "1. FC Union Berlin": "Union Berlin", "AC Milan": "Milan", "AFC Ajax": "Ajax", "AS Monaco FC": "Monaco",
     "AS Roma": "Roma", "Arsenal FC": "Arsenal", "Aston Villa FC": "Aston Villa", "Atalanta BC": "Atalanta",
@@ -77,33 +71,18 @@ TEAM_NAMES = {
 # ---------------------------------------------------------------- Loading
 
 def load_domestic():
-    def main_file(job):
-        league, season = job
-        frame = pd.read_csv(MAIN_URL.format(season=season, league=league), encoding="latin-1", on_bad_lines="skip")
-        return tidy(frame, league, ["Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG"])
+    def one_season(league, season):
+        frame = results.read(season, league)[["Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG"]]
+        frame = frame.set_axis(["date", "home", "away", "home_goals", "away_goals"], axis=1).dropna()
+        return frame.assign(competition=league, date=pd.to_datetime(frame["date"], dayfirst=True))
 
-    def extra_file(league):
-        frame = pd.read_csv(EXTRA_URL.format(league=league), encoding="utf-8-sig")
-        return tidy(frame, league, ["Date", "Home", "Away", "HG", "AG"])
-
-    def tidy(frame, league, columns):
-        frame = frame[columns].set_axis(["date", "home", "away", "home_goals", "away_goals"], axis=1).dropna()
-        return frame.assign(competition=league, date=pd.to_datetime(frame["date"], dayfirst=True, format="mixed"))
-
-    with ThreadPoolExecutor(6) as pool:
-        frames = [*pool.map(main_file, [(c, s) for c in MAIN_LEAGUES for s in SEASONS]),
-                  *pool.map(extra_file, EXTRA_LEAGUES)]
-    matches = pd.concat(frames, ignore_index=True)
+    matches = pd.concat([one_season(c, s) for c in MAIN_LEAGUES for s in SEASONS], ignore_index=True)
     return matches[matches["date"] >= FIRST_DAY]
 
 
 def load_champions_league(key):
     """Every listed match with both teams known, played or not."""
-    matches = []
-    for year in CL_YEARS:
-        with urlopen(Request(CL_URL.format(year=year), headers={"X-Auth-Token": key}), timeout=30) as response:
-            matches += json.load(response)["matches"]
-    return parse_champions_league(matches)
+    return parse_champions_league([match for year in CL_YEARS for match in results.org_matches(CL, year, key)])
 
 
 def season_label(match):
@@ -123,8 +102,7 @@ def parse_champions_league(matches):
         home, away = match["homeTeam"]["name"], match["awayTeam"]["name"]
         if not home or not away:
             continue  # a knockout tie that is not drawn yet
-        # fullTime includes extra time and even penalties, so prefer regularTime.
-        score = match["score"].get("regularTime") or match["score"]["fullTime"]
+        score, _ = results.goals_after_90(match)
         played = match["status"] == "FINISHED"
         if played and (score["home"] is None or score["away"] is None):
             # One missing number would spoil the whole fit without any error.

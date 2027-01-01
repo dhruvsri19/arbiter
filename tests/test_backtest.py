@@ -98,8 +98,13 @@ def test_odds_never_change_the_model():
 def test_nothing_to_score_gives_none():
     matches = make_league()
     assert run_backtest(matches[matches["season"] == "2324"]) is None
+
+
+def test_without_any_odds_the_model_is_still_scored():
+    matches = make_league()
+    with_odds = run_backtest(matches)
     matches["odds_h"] = np.nan
-    assert run_backtest(matches) is None
+    assert run_backtest(matches) == {**with_odds, "bookmaker": None}
 
 
 def test_walk_forward_uses_form_adjustment():

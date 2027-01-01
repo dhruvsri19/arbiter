@@ -1,11 +1,11 @@
 # The game plans
 
     python3 -m footy.gameplan      # writes site/data/gameplans.json
-    python3 -m footy.ratings       # repeats the repeatability test below
+    python3 -m footy.ratings       # the repeatability test below (needs your own files)
 
 For each upcoming match: what went wrong for both teams, and what each could do
-about this opponent. The numbers come from the football-data.co.uk results files,
-the same ones the predictions use. No lineups are needed. Some Champions League
+about this opponent. The numbers come from `footy/results.py` (goals for every league, shots, corners, fouls and
+xG for the Premier League and La Liga), the same results the predictions use. No lineups are needed. Some Champions League
 teams need one request to football-data.org (see below).
 
 | File | Job |
@@ -34,6 +34,9 @@ stayed the same, 0 means the first half told us nothing.
 Teams are compared **within one league and season** and only then pooled.
 Otherwise, a league where everyone shoots more would look like repeatability. The
 rule, fixed before writing any advice: a measure needs **0.3 or more**.
+
+The test was run in December 2026 on football-data.co.uk's files, which also have past shots and corners. To repeat
+it, point `FOOTY_RESULTS_URL` at files of that kind.
 
 "Repeats" uses the Premier League and La Liga, 2022/23 to 2025/26 (n = 160 team
 seasons). Expected goals (xG) exist only from 2026/27, so the rows marked * use 11
@@ -276,6 +279,10 @@ For teams such as Bodo/Glimt or LASK, no file has shots or xG. Both sides of suc
 this season's Champions League matches from football-data.org: goals and
 half-time goals of all 36 teams, so ranks are "of 36". That is only 6 matches each by
 December, and the text says so. Repeatability was measured on leagues, not here.
+
+Other leagues than the Premier League and La Liga have goals but no shots, corners or xG. In a Champions League
+match both teams are rated only on the measures that both have, because a number with nothing to set against it
+says little about this opponent.
 
 A team that does have league statistics keeps its league matches for the verdicts and
 problems, because they say much more. `last_matches_label` says which matches are

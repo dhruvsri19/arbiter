@@ -16,13 +16,13 @@ from pathlib import Path
 import pandas as pd
 
 from check_api_football import find_key
-from footy import collect, cups, europe, fixtures
+from footy import collect, cups, europe, fixtures, results
 from footy.build import DEFAULT_OUT, describe, write_atomically
 from footy.standings import fetch
 
 OUT = DEFAULT_OUT.parent / "schedule.json"
 # league -> (football-data.org code, time zone of its match days, team names)
-LEAGUES = {**{league: (*api, fixtures.TEAM_NAMES) for league, api in fixtures.API_LEAGUES.items()},
+LEAGUES = {**{league: (*results.LEAGUES[league][1:], fixtures.TEAM_NAMES) for league in ("E0", "SP1")},
            europe.CL: ("CL", "Europe/Paris", europe.TEAM_NAMES)}
 STATUS = {"FINISHED": "played", "AWARDED": "played", "TIMED": "to come", "SCHEDULED": "to come",
           "IN_PLAY": "under way", "PAUSED": "under way", "POSTPONED": "moved", "SUSPENDED": "moved", "CANCELLED": "off"}

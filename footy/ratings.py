@@ -7,21 +7,20 @@ to stay true. So every measure is tested on past seasons: do teams that were
 high in the first half of a season stay high in the second half? Measures that
 fail may describe what happened, but may not drive a plan.
 """
-import json
 import os
 import statistics
 from collections import defaultdict
 from typing import Callable, NamedTuple
-from urllib.request import Request, urlopen
 from zlib import crc32
 
 import pandas as pd
 
 import data
 from check_api_football import find_key
-from footy.europe import CL, CL_URL, CL_YEARS, MAIN_LEAGUES, TEAM_NAMES
+from footy import results
+from footy.europe import CL, CL_YEARS, MAIN_LEAGUES, TEAM_NAMES
 
-# football-data.co.uk columns, home then away. Each becomes <name>_for and
+# The columns of footy/results.py, home then away. Each becomes <name>_for and
 # <name>_against, seen from one team. "fouls_for" is fouls that team committed.
 STATISTICS = {"goals": ("FTHG", "FTAG"), "half": ("HTHG", "HTAG"), "xg": ("HxG", "AxG"), "shots": ("HS", "AS"),
               "target": ("HST", "AST"), "corners": ("HC", "AC"), "fouls": ("HF", "AF"), "reds": ("HR", "AR")}
@@ -40,8 +39,7 @@ TOO_CLOSE = {"conversion"}
 
 def load_rows(code, season):
     """One dictionary per team and match, oldest first. Blank cells become None."""
-    frame = pd.read_csv(data.URL.format(season=season, league=code), encoding="latin-1", on_bad_lines="skip")
-    return team_rows(frame)
+    return team_rows(results.read(season, code))
 
 
 def team_rows(frame):
@@ -71,14 +69,13 @@ def load_champions_league():
     key = find_key("FOOTBALL_DATA_KEY")
     if not key or os.environ.get("FOOTY_RESULTS_URL"):  # no key, or working offline
         raise ValueError("no football-data.org key")
-    with urlopen(Request(CL_URL.format(year=CL_YEARS[-1]), headers={"X-Auth-Token": key}), timeout=30) as response:
-        return champions_league_rows(json.load(response)["matches"])
+    return champions_league_rows(results.org_matches(CL, CL_YEARS[-1], key))
 
 
 def champions_league_rows(matches):
     table = []
     for match in matches:
-        full, half = match["score"].get("regularTime") or match["score"]["fullTime"], match["score"].get("halfTime") or {}
+        full, half = results.goals_after_90(match)
         if match["status"] != "FINISHED" or full["home"] is None or full["away"] is None:
             continue
         home, away = (match[side]["name"] for side in ("homeTeam", "awayTeam"))
@@ -309,7 +306,7 @@ def main():
     current = [load_rows(code, data.SEASONS[-1]) for code in data.LEAGUES]
     everywhere = [load_rows(code, data.SEASONS[-1]) for code in MAIN_LEAGUES]
     goal_difference = per_match("goals_for", "goals_against")
-    samples = {"2022/23-2025/26": past, "2026/27 PL + La Liga": current, "2026/27, 11 leagues": everywhere}
+    samples = {"2022/23-2025/26": past, "2026/27 PL + La Liga": current, f"2026/27, {len(MAIN_LEAGUES)} leagues": everywhere}
 
     def show(result):
         return f"{result[0]:5.2f} (n={result[1]})" if result[1] else "    no data"

@@ -292,7 +292,7 @@ def _use_api(monkeypatch, answer):
     import io
     import json
 
-    from footy import fixtures
+    from footy import fixtures, results
 
     def fake_urlopen(request, timeout):
         if isinstance(answer, Exception):
@@ -301,7 +301,9 @@ def _use_api(monkeypatch, answer):
 
     monkeypatch.delenv("FOOTY_FIXTURES_URL", raising=False)
     monkeypatch.setattr(fixtures, "find_key", lambda name: "test")
-    monkeypatch.setattr(fixtures, "urlopen", fake_urlopen)
+    monkeypatch.setattr(results, "urlopen", fake_urlopen)
+    if not isinstance(answer, Exception) and answer:  # these lists are not whole seasons
+        monkeypatch.setattr(results, "org_season", lambda league, year, key: answer)
     monkeypatch.setattr(fixtures, "_rows_from_openfootball", lambda league, season: [
         {"date": pd.Timestamp("2027-01-03"), "time": None, "home": "Barcelona", "away": "Real Madrid"}])
     return fixtures

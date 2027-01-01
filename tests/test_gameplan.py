@@ -343,3 +343,25 @@ def test_verdicts_are_short_and_headlines_are_one_sentence(results):
     every = [fixture(home, away) for home in TEAMS for away in TEAMS if home != away]
     for plan in gameplan.build(predictions(*every))["plans"]:
         assert len(re.findall(r"[.?](?= |$)", plan["headline"])) == 1
+
+
+def test_european_opponents_are_rated_on_shared_measures_only():
+    ours, theirs = ({"name": name, "ratings": dict.fromkeys(keys, "rating")}
+                    for name, keys in (("A", ("goals_for", "xg_for")), ("B", ("goals_for", "half_for"))))
+    teams = gameplan.Sources().on_equal_terms([ours, theirs])
+    assert [set(team["ratings"]) for team in teams] == [{"goals_for"}, {"goals_for"}]
+    assert "xg_for" in ours["ratings"]  # the league's own ratings stay whole for its other matches
+
+
+def test_a_european_plan_never_uses_a_number_only_one_side_has(monkeypatch):
+    def load(code, _):
+        rows = ratings.team_rows(season())
+        if code == "I1":  # goals only
+            rows = [{**row, "team": row["team"].replace("Team", "Club"), **{key: None for key in row if key[:2] in ("xg", "sh", "ta", "co")}}
+                    for row in rows]
+        return rows if code in ("E0", "I1") else []
+
+    monkeypatch.setattr(gameplan, "load_rows", load)
+    teams, _ = gameplan.Sources().find_teams(("Team A", "Club B"), "CL", "2026-12-26")
+    assert "goals_for" in teams[0]["ratings"] and "xg_for" not in teams[0]["ratings"]
+    assert "xg_for" in gameplan.Sources().find_teams(("Team A", "Team B"), "E0", "2026-12-26")[0][0]["ratings"]
